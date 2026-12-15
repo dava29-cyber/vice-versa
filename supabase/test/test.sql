@@ -81,6 +81,50 @@ do $$ begin assert (select sum(amount) from public.money_entries) = 1250.50, 'Al
 do $$ begin assert (select monthly_goal from public.crews) = 800, 'goal saved'; end $$;
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 do $$ begin assert (select count(*) from public.money_entries) = 0, 'intruder sees no money'; end $$;
+
+-- places, gifts, savings: Alex adds, Sam sees, intruder sees nothing and cannot write
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.places (crew_id, user_id, name, kind, lat, lng)
+  values ((select id from code_holder), auth.uid(), 'Office', 'work', 40.74, -73.99);
+insert into public.gifts (crew_id, giver, recipient, achievement_id, text, surprise)
+  values ((select id from code_holder), auth.uid(), '22222222-2222-2222-2222-222222222222', 'ten', 'Dinner anywhere', true);
+insert into public.savings_snapshots (crew_id, user_id, owner, day, balance)
+  values ((select id from code_holder), auth.uid(), null, '2026-12-01', 12500.00);
+do $$ begin
+  begin
+    insert into public.gifts (crew_id, giver, recipient, achievement_id, text)
+      values ((select id from code_holder), auth.uid(), '22222222-2222-2222-2222-222222222222', 'ten', 'Second');
+    raise exception 'should have failed';
+  exception when unique_violation then null; end;
+end $$;
+do $$ begin
+  begin
+    insert into public.savings_snapshots (crew_id, user_id, day, balance) values ((select id from code_holder), auth.uid(), '2026-12-02', -1);
+    raise exception 'should have failed';
+  exception when check_violation then null; end;
+end $$;
+do $$ begin
+  begin
+    insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'castle', 1, 1);
+    raise exception 'should have failed';
+  exception when check_violation then null; end;
+end $$;
+update public.crews set savings_goal = 20000, savings_goal_label = 'Japan trip';
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from public.places) = 1, 'Sam sees crew places'; end $$;
+do $$ begin assert (select text from public.gifts) = 'Dinner anywhere', 'Sam sees gift'; end $$;
+do $$ begin assert (select balance from public.savings_snapshots) = 12500, 'Sam sees savings'; end $$;
+do $$ begin assert (select savings_goal_label from public.crews) = 'Japan trip', 'savings goal saved'; end $$;
+update public.gifts set unlocked_at = now();
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.places) + (select count(*) from public.gifts) + (select count(*) from public.savings_snapshots) = 0, 'intruder sees none'; end $$;
+do $$ begin
+  begin
+    insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'work', 1, 1);
+    raise exception 'should have failed';
+  exception when insufficient_privilege then null; end;
+end $$;
 reset role;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 7, 'realtime tables'; end $$;
+do $$ begin assert (select unlocked_at from public.gifts) is not null, 'recipient recorded unlock'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 10, 'realtime tables'; end $$;
 select 'ALL SQL TESTS PASSED' as result;

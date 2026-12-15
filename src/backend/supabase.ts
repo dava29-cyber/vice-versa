@@ -1,8 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
-import type { Crew, Mission, MoneyEntry, Profile, World } from '../game/types';
+import type { Crew, Mission, MoneyEntry, Profile, SavingsSnapshot, World } from '../game/types';
 
-const CREW_TABLES = ['missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles'] as const;
+const CREW_TABLES = [
+  'missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles', 'places', 'gifts', 'savings_snapshots',
+] as const;
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
   const sb: SupabaseClient = createClient(url, anonKey, {
@@ -68,7 +70,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const me = await backend.myProfile();
       if (!me?.crew_id) return null;
       const cid = me.crew_id;
-      const [crew, profiles, missions, shop, purchases, dailies, money] = await Promise.all([
+      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
@@ -76,16 +78,27 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         sb.from('purchases').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
         sb.from('daily_completions').select('*').eq('crew_id', cid),
         sb.from('money_entries').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('places').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('gifts').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('savings_snapshots').select('*').eq('crew_id', cid).order('day'),
       ]);
       const c = check(crew) as Crew;
       return {
-        crew: { ...c, monthly_goal: c.monthly_goal == null ? null : Number(c.monthly_goal) },
+        crew: {
+          ...c,
+          monthly_goal: c.monthly_goal == null ? null : Number(c.monthly_goal),
+          savings_goal: c.savings_goal == null ? null : Number(c.savings_goal),
+          savings_goal_label: c.savings_goal_label ?? '',
+        },
         profiles: check(profiles) as Profile[],
         missions: check(missions) as Mission[],
         shop: check(shop),
         purchases: check(purchases),
         dailies: check(dailies),
         money: (check(money) as MoneyEntry[]).map((e) => ({ ...e, amount: Number(e.amount) })),
+        places: check(places),
+        gifts: check(gifts),
+        savings: (check(savings) as SavingsSnapshot[]).map((x) => ({ ...x, balance: Number(x.balance) })),
       } as World;
     },
     subscribe(cid, cb) {
@@ -169,6 +182,37 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async deleteMoney(id) {
       check(await sb.from('money_entries').delete().eq('id', id));
+    },
+
+    async addPlace(pl) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      check(await sb.from('places').insert({ ...pl, crew_id: cid, user_id: id }));
+    },
+    async updatePlace(id, patch) {
+      check(await sb.from('places').update(patch).eq('id', id));
+    },
+    async deletePlace(id) {
+      check(await sb.from('places').delete().eq('id', id));
+    },
+    async setGift(g) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      check(await sb.from('gifts').upsert(
+        { ...g, crew_id: cid, giver: id, unlocked_at: null, redeemed_at: null },
+        { onConflict: 'recipient,achievement_id' },
+      ));
+    },
+    async deleteGift(id) {
+      check(await sb.from('gifts').delete().eq('id', id));
+    },
+    async patchGift(id, patch) {
+      check(await sb.from('gifts').update(patch).eq('id', id));
+    },
+    async addSavings(s) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      check(await sb.from('savings_snapshots').insert({ ...s, crew_id: cid, user_id: id }));
+    },
+    async deleteSavings(id) {
+      check(await sb.from('savings_snapshots').delete().eq('id', id));
     },
 
     async savePushSubscription(sub) {

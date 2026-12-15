@@ -47,13 +47,16 @@ export function mkWorld(p: Partial<World> = {}): World {
     share_location: false, lat: null, lng: null, location_at: null, created_at: '2026-01-01T00:00:00Z',
   });
   return {
-    crew: { id: 'c1', name: 'Crew', invite_code: 'ABC123', started_on: '2025-06-01', monthly_goal: 500, created_at: '' },
+    crew: { id: 'c1', name: 'Crew', invite_code: 'ABC123', started_on: '2025-06-01', monthly_goal: 500, savings_goal: null, savings_goal_label: '', created_at: '' },
     profiles: [prof(A, 'Alex'), prof(B, 'Sam')],
     missions: [],
     shop: [],
     purchases: [],
     dailies: [],
     money: [],
+    places: [],
+    gifts: [],
+    savings: [],
     ...p,
   };
 }

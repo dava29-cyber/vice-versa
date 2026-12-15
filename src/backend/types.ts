@@ -1,4 +1,4 @@
-import type { DailyCompletion, Mission, MoneyEntry, Profile, Purchase, ShopItem, World, Crew } from '../game/types';
+import type { DailyCompletion, Mission, MoneyEntry, Profile, Purchase, ShopItem, World, Crew, Place, Gift, SavingsSnapshot } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -15,6 +15,9 @@ export type NewShopItem = Pick<ShopItem, 'title' | 'description' | 'price' | 'ic
 export type NewPurchase = Pick<Purchase, 'item_id' | 'seller' | 'title' | 'price'>;
 export type NewMoney = Pick<MoneyEntry, 'day' | 'kind' | 'amount' | 'category' | 'note'>;
 export type NewDaily = Pick<DailyCompletion, 'day' | 'challenge_key' | 'xp' | 'cash' | 'proof_path'>;
+export type NewPlace = Pick<Place, 'name' | 'kind' | 'lat' | 'lng' | 'address'>;
+export type NewGift = Pick<Gift, 'recipient' | 'achievement_id' | 'text' | 'surprise'>;
+export type NewSavings = Pick<SavingsSnapshot, 'owner' | 'day' | 'balance' | 'note'>;
 
 export interface Backend {
   mode: 'demo' | 'live';
@@ -36,7 +39,7 @@ export interface Backend {
   patchMission(id: string, patch: Partial<Mission>): Promise<void>;
   deleteMission(id: string): Promise<void>;
   updateProfile(patch: Partial<Profile>): Promise<void>;
-  updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal'>>): Promise<void>;
+  updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal' | 'savings_goal' | 'savings_goal_label'>>): Promise<void>;
 
   uploadPhoto(blob: Blob): Promise<string>;
   photoUrl(path: string): Promise<string>;
@@ -48,6 +51,16 @@ export interface Backend {
   completeDaily(d: NewDaily): Promise<void>;
   addMoney(e: NewMoney): Promise<void>;
   deleteMoney(id: string): Promise<void>;
+
+  addPlace(p: NewPlace): Promise<void>;
+  updatePlace(id: string, patch: Partial<NewPlace>): Promise<void>;
+  deletePlace(id: string): Promise<void>;
+  /** Creates or replaces the gift for this recipient and achievement. */
+  setGift(g: NewGift): Promise<void>;
+  deleteGift(id: string): Promise<void>;
+  patchGift(id: string, patch: Partial<Pick<Gift, 'unlocked_at' | 'redeemed_at'>>): Promise<void>;
+  addSavings(s: NewSavings): Promise<void>;
+  deleteSavings(id: string): Promise<void>;
 
   savePushSubscription(sub: PushSubscriptionJSON): Promise<void>;
   /** Push notification to another player. Never throws. */

@@ -1,5 +1,5 @@
 import type { Backend } from './types';
-import type { Mission, MoneyEntry, World } from '../game/types';
+import type { Mission, MoneyEntry, SavingsSnapshot, World } from '../game/types';
 import { missionRewards } from '../game/progression';
 import { dayKey } from '../game/stats';
 
@@ -7,7 +7,7 @@ import { dayKey } from '../game/stats';
  * Demo mode: the whole crew lives in this browser's localStorage.
  * Each tab plays one player (David or Aislinn), so two tabs side by side behave like two phones.
  */
-const DB_KEY = 'vv-demo-db-v2';
+const DB_KEY = 'vv-demo-db-v3';
 const PLAYER_KEY = 'vv-demo-player';
 export const DEMO_P1 = 'demo-david';
 export const DEMO_P2 = 'demo-aislinn';
@@ -63,6 +63,24 @@ function seedMoney(crew_id: string, now: number): MoneyEntry[] {
   return out;
 }
 
+/** Monthly balance updates for the joint account and each player, over the last four months. */
+function seedSavings(crew_id: string, now: number): SavingsSnapshot[] {
+  const out: SavingsSnapshot[] = [];
+  const accounts: [string | null, string, number[]][] = [
+    [null, DEMO_P1, [8200, 9100, 9850, 10600]],
+    [DEMO_P1, DEMO_P1, [3400, 3650, 3900, 4150]],
+    [DEMO_P2, DEMO_P2, [5200, 5600, 5900, 6300]],
+  ];
+  const d = new Date(now);
+  for (let i = 0; i < 4; i++) {
+    const day = dayKey(new Date(d.getFullYear(), d.getMonth() - 3 + i, 1, 12));
+    for (const [owner, user_id, balances] of accounts) {
+      out.push({ id: uuid(), crew_id, user_id, owner, day, balance: balances[i], note: '', created_at: day + 'T18:00:00Z' });
+    }
+  }
+  return out;
+}
+
 function seed(): Db {
   const now = Date.now();
   const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
@@ -90,7 +108,7 @@ function seed(): Db {
     });
 
   return {
-    crew: { id: crew_id, name: 'Empire City', invite_code: 'NYC423', started_on: day(-612), monthly_goal: 1500, created_at: iso(-24 * 90) },
+    crew: { id: crew_id, name: 'Empire City', invite_code: 'NYC423', started_on: day(-612), monthly_goal: 1500, savings_goal: 20000, savings_goal_label: 'Japan trip', created_at: iso(-24 * 90) },
     profiles: [
       { id: DEMO_P1, crew_id, name: 'David', title: 'The Getaway Driver', color: '#5ec8ff', avatar_path: null, share_location: true, lat: 40.7411, lng: -73.9897, location_at: iso(-0.1), created_at: iso(-2000) },
       { id: DEMO_P2, crew_id, name: 'Aislinn', title: 'The Mastermind', color: '#ff7eb6', avatar_path: null, share_location: true, lat: 40.7265, lng: -73.9815, location_at: iso(-0.3), created_at: iso(-2000) },
@@ -125,6 +143,18 @@ function seed(): Db {
       id: uuid(), crew_id, user_id: DEMO_P1, day: day(-d), challenge_key: 'seed' + i, xp: 40, cash: 50, proof_path: null, created_at: iso(-24 * d),
     })),
     money: seedMoney(crew_id, now),
+    places: [
+      { id: uuid(), crew_id, user_id: DEMO_P1, name: 'Home', kind: 'home', lat: 40.672, lng: -73.9778, address: 'Park Slope, Brooklyn', created_at: iso(-500) },
+      { id: uuid(), crew_id, user_id: DEMO_P1, name: 'Office', kind: 'work', lat: 40.7411, lng: -73.9897, address: 'Flatiron', created_at: iso(-500) },
+      { id: uuid(), crew_id, user_id: DEMO_P1, name: 'Gym', kind: 'gym', lat: 40.7445, lng: -73.9965, address: 'Chelsea', created_at: iso(-400) },
+      { id: uuid(), crew_id, user_id: DEMO_P2, name: 'Studio', kind: 'work', lat: 40.7233, lng: -74.003, address: 'SoHo', created_at: iso(-500) },
+      { id: uuid(), crew_id, user_id: DEMO_P2, name: 'Pottery class', kind: 'hobby', lat: 40.715, lng: -73.96, address: 'Williamsburg', created_at: iso(-300) },
+    ],
+    gifts: [
+      { id: uuid(), crew_id, giver: DEMO_P1, recipient: DEMO_P2, achievement_id: 'ten', text: 'Dinner anywhere you like', surprise: false, unlocked_at: null, redeemed_at: null, created_at: iso(-100) },
+      { id: uuid(), crew_id, giver: DEMO_P2, recipient: DEMO_P1, achievement_id: 'streak7', text: 'Weekend upstate, all planned by me', surprise: true, unlocked_at: null, redeemed_at: null, created_at: iso(-100) },
+    ],
+    savings: seedSavings(crew_id, now),
   };
 }
 
@@ -171,8 +201,8 @@ export function createDemoBackend(): Backend {
     async createCrew() {},
     async joinCrew() {},
     async load() {
-      const db = read();
-      return structuredClone(db);
+      const db = structuredClone(read());
+      return { ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [] };
     },
     subscribe(_cid, cb) { listeners.add(cb); return () => listeners.delete(cb); },
 
@@ -240,6 +270,27 @@ export function createDemoBackend(): Backend {
       write((db) => { db.money ??= []; db.money.push({ ...e, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
     },
     async deleteMoney(id) { write((db) => { db.money = (db.money ?? []).filter((x) => x.id !== id); }); },
+    async addPlace(pl) {
+      write((db) => { (db.places ??= []).push({ ...pl, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
+    },
+    async updatePlace(id, patch) {
+      write((db) => { const x = db.places?.find((p) => p.id === id); if (x) Object.assign(x, patch); });
+    },
+    async deletePlace(id) { write((db) => { db.places = (db.places ?? []).filter((p) => p.id !== id); }); },
+    async setGift(g) {
+      write((db) => {
+        db.gifts = (db.gifts ?? []).filter((x) => !(x.recipient === g.recipient && x.achievement_id === g.achievement_id));
+        db.gifts.push({ ...g, id: uuid(), crew_id: db.crew.id, giver: me(), unlocked_at: null, redeemed_at: null, created_at: nowIso() });
+      });
+    },
+    async deleteGift(id) { write((db) => { db.gifts = (db.gifts ?? []).filter((x) => x.id !== id); }); },
+    async patchGift(id, patch) {
+      write((db) => { const x = db.gifts?.find((g) => g.id === id); if (x) Object.assign(x, patch); });
+    },
+    async addSavings(s) {
+      write((db) => { (db.savings ??= []).push({ ...s, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
+    },
+    async deleteSavings(id) { write((db) => { db.savings = (db.savings ?? []).filter((x) => x.id !== id); }); },
     async savePushSubscription() {},
     async notify() {},
     switchPlayer() {

@@ -115,6 +115,50 @@ create index if not exists money_crew_day_idx on public.money_entries(crew_id, d
 -- Added after the first release: monthly savings goal for the crew.
 alter table public.crews add column if not exists monthly_goal numeric(12,2);
 
+-- Added later: your own places on the map (work, gym, hobbies...).
+create table if not exists public.places (
+  id uuid primary key default gen_random_uuid(),
+  crew_id uuid not null references public.crews(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null,
+  kind text not null default 'other' check (kind in ('home','work','gym','hobby','food','other')),
+  lat double precision not null,
+  lng double precision not null,
+  address text not null default '',
+  created_at timestamptz not null default now()
+);
+
+-- Gifts a partner promises for one of your achievements.
+create table if not exists public.gifts (
+  id uuid primary key default gen_random_uuid(),
+  crew_id uuid not null references public.crews(id) on delete cascade,
+  giver uuid not null references public.profiles(id) on delete cascade,
+  recipient uuid not null references public.profiles(id) on delete cascade,
+  achievement_id text not null,
+  text text not null,
+  surprise boolean not null default false,
+  unlocked_at timestamptz,
+  redeemed_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (recipient, achievement_id)
+);
+
+-- Real savings balances, updated whenever you like. owner null = joint account.
+create table if not exists public.savings_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  crew_id uuid not null references public.crews(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  owner uuid references public.profiles(id) on delete cascade,
+  day date not null,
+  balance numeric(12,2) not null check (balance >= 0),
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists savings_crew_idx on public.savings_snapshots(crew_id, day);
+
+alter table public.crews add column if not exists savings_goal numeric(12,2);
+alter table public.crews add column if not exists savings_goal_label text not null default '';
+
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -210,6 +254,9 @@ alter table public.purchases enable row level security;
 alter table public.daily_completions enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.money_entries enable row level security;
+alter table public.places enable row level security;
+alter table public.gifts enable row level security;
+alter table public.savings_snapshots enable row level security;
 
 drop policy if exists crews_read on public.crews;
 create policy crews_read on public.crews for select to authenticated using (id = public.my_crew());
@@ -230,7 +277,7 @@ create policy profiles_insert on public.profiles for insert to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['missions','shop_items','purchases','daily_completions','money_entries'] loop
+  foreach t in array array['missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots'] loop
     execute format('drop policy if exists %1$s_crew on public.%1$s', t);
     execute format(
       'create policy %1$s_crew on public.%1$s for all to authenticated
@@ -264,7 +311,7 @@ create policy photos_crew_delete on storage.objects for delete to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions','money_entries'] loop
+  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

@@ -21,6 +21,8 @@ export interface Crew {
   invite_code: string;
   started_on: string | null; // YYYY-MM-DD, the day you got together
   monthly_goal: number | null; // real-money savings goal per month
+  savings_goal: number | null; // total savings target, e.g. 20000
+  savings_goal_label: string; // what it is for, e.g. "Japan trip"
   created_at: string;
 }
 
@@ -123,6 +125,47 @@ export interface MoneyEntry {
   created_at: string;
 }
 
+export type PlaceKind = 'home' | 'work' | 'gym' | 'hobby' | 'food' | 'other';
+
+/** A place one of you goes regularly, shown on the map. */
+export interface Place {
+  id: string;
+  crew_id: string;
+  user_id: string;
+  name: string;
+  kind: PlaceKind;
+  lat: number;
+  lng: number;
+  address: string;
+  created_at: string;
+}
+
+/** A gift the giver promises the recipient for unlocking an achievement. */
+export interface Gift {
+  id: string;
+  crew_id: string;
+  giver: string;
+  recipient: string;
+  achievement_id: string;
+  text: string;
+  surprise: boolean;
+  unlocked_at: string | null;
+  redeemed_at: string | null;
+  created_at: string;
+}
+
+/** A real savings balance on a given day. owner null = joint account. */
+export interface SavingsSnapshot {
+  id: string;
+  crew_id: string;
+  user_id: string;
+  owner: string | null;
+  day: string; // YYYY-MM-DD
+  balance: number;
+  note: string;
+  created_at: string;
+}
+
 export interface World {
   crew: Crew;
   profiles: Profile[];
@@ -131,4 +174,7 @@ export interface World {
   purchases: Purchase[];
   dailies: DailyCompletion[];
   money: MoneyEntry[];
+  places: Place[];
+  gifts: Gift[];
+  savings: SavingsSnapshot[];
 }
