@@ -66,7 +66,7 @@ function Incoming({ o }: { o: Extract<Overlay, { kind: 'incoming' }> }) {
         <span className="cash">+{formatCash(m.cash_reward)}</span>
       </div>
       <div className="call-buttons">
-        <button className="call-btn decline" onClick={() => { dismissOverlay(); void act(m, 'decline'); }}><Icon name="x" size={30} /><span className="hud">Decline</span></button>
+        <button className="call-btn decline" onClick={() => { if (!confirm('Turn down this mission? Your partner will be told.')) return; dismissOverlay(); void act(m, 'decline'); }}><Icon name="x" size={30} /><span className="hud">Decline</span></button>
         <button className="call-btn view" onClick={() => { dismissOverlay(); openMission(m.id); }}><Icon name="eye" size={28} /><span className="hud">Briefing</span></button>
         <button className="call-btn accept" onClick={() => { dismissOverlay(); void act(m, 'accept'); }}><Icon name="check" size={30} /><span className="hud">Accept</span></button>
       </div>
@@ -165,7 +165,7 @@ function MonthRecap({ month }: { month: string }) {
       <div className="ov-center recap-inner" onClick={(e) => e.stopPropagation()}>
         <div className="hud recap-kicker">Month complete</div>
         <div className="display recap-month">{monthLabel(month, 'long')}</div>
-        <div className="label" style={{ marginTop: 14 }}>{sm.saved >= 0 ? 'You saved together' : 'You overspent by'}</div>
+        <div className="label" style={{ marginTop: 14 }}>{sm.saved >= 0 ? 'Left over this month' : 'You overspent by'}</div>
         <div className="display recap-saved">{sm.saved < 0 ? '−' : ''}${saved.toLocaleString('en-US')}</div>
         {sm.goal != null && (
           <div className={`recap-goal hud ${sm.goalMet ? 'met' : ''}`}>
@@ -194,7 +194,7 @@ function MonthRecap({ month }: { month: string }) {
                 : `(last updated ${new Date(sv.lastUpdate + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`}
             </div>
           )}
-          {hadPrevious && <div><Icon name="stats" size={15} /> {diff >= 0 ? `${formatMoney(diff)} more saved than last month` : `${formatMoney(-diff)} less saved than last month`}</div>}
+          {hadPrevious && <div><Icon name="stats" size={15} /> {diff >= 0 ? `${formatMoney(diff)} more left over than last month` : `${formatMoney(-diff)} less left over than last month`}</div>}
           {sm.topSpend && <div><Icon name="cash" size={15} /> Biggest spend: {categoryLabel('spent', sm.topSpend.category)} ({formatMoney(sm.topSpend.amount)})</div>}
           {sm.bestDay && sm.bestDay.saved > 0 && <div><Icon name="star" size={15} /> Best day: {new Date(sm.bestDay.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} (+{formatMoney(sm.bestDay.saved)})</div>}
           <div><Icon name="target" size={15} /> {sm.missionsPassed} missions passed · {sm.daysLogged} days logged</div>

@@ -24,7 +24,7 @@ export function PlaceSheet() {
         <div className="row dim" style={{ gap: 6, marginTop: 4 }}><Icon name="pin" size={16} /> <span className="ellipsis">{d.address || 'Dropped pin'}</span></div>
         <div className="col" style={{ marginTop: 12 }}>
           <div className="field"><label>Name</label>
-            <input className="input" maxLength={40} placeholder="e.g. Office" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></div>
+            <input className="input" maxLength={40} placeholder="e.g. Office" value={name} onChange={(e) => setName(e.target.value)} data-autofocus /></div>
           <div className="field"><label>Kind</label>
             <div className="chips">
               {PLACE_KINDS.map((k) => (

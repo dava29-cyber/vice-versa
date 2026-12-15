@@ -202,8 +202,6 @@ function Plane() {
         <path d="M160 63 Q170 63 175 68 L160 68 Z" fill={INK} />
         <path d="M100 74 L80 100 L93 100 L123 75 Z" fill={CREAM} />
         <ellipse cx={42} cy={73} rx={13} ry={2.6} fill={CREAM} />
-        <circle cx={183} cy={70} r={3.2} fill={CREAM} />
-        <ellipse className="prop" cx={184} cy={70} rx={2.2} ry={15} fill={CREAM} opacity={0.4} />
       </g>
     </svg>
   );

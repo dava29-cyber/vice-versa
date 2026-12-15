@@ -30,7 +30,7 @@ export default function App() {
       {booting && <Boot />}
       {!booting && s.phase === 'signed-out' && <Auth />}
       {!booting && s.phase === 'no-crew' && <CrewSetup />}
-      {!booting && s.phase === 'ready' && <Game />}
+      {!booting && s.phase === 'ready' && <Game deferMap={!!intro} />}
       {s.phase === 'offline' && <OfflineBoot onRetry={() => void s.refresh()} />}
       {s.phase === 'ready' && s.offline && <div className="offline-bar hud" role="status">Offline. Showing what was last loaded.</div>}
       <Toasts />
@@ -38,7 +38,7 @@ export default function App() {
   );
 }
 
-function Game() {
+function Game({ deferMap }: { deferMap: boolean }) {
   const s = useStore();
   const { tab, world, session } = s;
   const badge = useMemo(() => {
@@ -60,7 +60,8 @@ function Game() {
 
   return (
     <>
-      <Suspense fallback={<div className="map-loading" />}><MapScreen visible={tab === 'map'} /></Suspense>
+      {/* the map is the heaviest start-up work: it waits until the intro is over so the intro stays smooth */}
+      {deferMap ? <div className="map-loading" /> : <Suspense fallback={<div className="map-loading" />}><MapScreen visible={tab === 'map'} /></Suspense>}
       {tab === 'jobs' && <JobsScreen />}
       {tab === 'bank' && <BankScreen />}
       {tab === 'progress' && <ProgressScreen />}

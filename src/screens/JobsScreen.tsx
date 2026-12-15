@@ -102,7 +102,7 @@ export function JobCard({ m, uid, now, onClick }: { m: Mission; uid: string; now
             <span className="cash">+{formatCash(m.cash_reward)}</span>
           </div>
         </div>
-        {!closed ? <Stars n={wantedStars(m, now)} size={11} /> : m.proof_path ? <Photo path={m.proof_path} className="job-thumb" /> : null}
+        {!closed ? <Stars n={wantedStars(m, now)} size={11} label="Urgency" /> : m.proof_path ? <Photo path={m.proof_path} className="job-thumb" /> : null}
       </div>
     </button>
   );

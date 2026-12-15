@@ -32,7 +32,8 @@ export interface Backend {
   load(): Promise<World | null>;
   /** Calls `cb` whenever something in the crew changes (other phone, other tab). A delete passes the deleted
    *  row's id, which may belong to another crew: the store checks it against what it holds. */
-  subscribe(crewId: string, cb: (deletedId?: string) => void): () => void;
+  /** `row` names the table and id of an inserted or updated row, when the backend knows it. */
+  subscribe(crewId: string, cb: (deletedId?: string, row?: { table: string; id: string }) => void): () => void;
 
   insertMission(m: NewMission): Promise<Mission>;
   patchMission(id: string, patch: Partial<Mission>): Promise<void>;

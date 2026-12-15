@@ -223,7 +223,7 @@ export function MapScreen({ visible }: { visible: boolean }) {
                     <span className="job-ico"><Icon name={locked ? 'lock' : c.icon} size={14} /></span>
                     <span className="hud" style={{ fontSize: 12, color: c.color }}>{incoming ? 'Incoming' : m.status === 'review' ? 'In review' : m.created_by === uid && m.assignee ? 'Sent' : c.label}</span>
                     <span className="grow" />
-                    <Stars n={wantedStars(m, now)} size={11} />
+                    <Stars n={wantedStars(m, now)} size={11} label="Urgency" />
                   </div>
                   <div className="display ellipsis" style={{ fontSize: 22, marginTop: 6 }}>{locked ? 'Classified' : m.title}</div>
                   <div className="hud dim row" style={{ fontSize: 12, gap: 8, marginTop: 4 }}>

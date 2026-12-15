@@ -64,13 +64,11 @@
 .intro .puff { transform-box: fill-box; transform-origin: center; animation: i-puff 0.8s ease-out infinite; }
 .intro .puff.p2 { animation-delay: -0.27s; }
 .intro .puff.p3 { animation-delay: -0.54s; }
-.intro .prop { transform-box: fill-box; transform-origin: center; animation: i-prop 0.08s linear infinite alternate; }
 @keyframes i-bob { from { transform: translateY(-1.5px); } to { transform: translateY(1.5px); } }
 @keyframes i-flap { from { transform: scaleY(1); } to { transform: scaleY(-0.55); } }
 @keyframes i-spin { to { transform: rotate(360deg); } }
 @keyframes i-gallop { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
 @keyframes i-puff { 0% { transform: translate(0, 0) scale(0.4); opacity: 0.7; } 100% { transform: translate(-22px, -26px) scale(1.4); opacity: 0; } }
-@keyframes i-prop { from { transform: scaleY(1); } to { transform: scaleY(0.4); } }
 
 /* the note: the one thing that never leaves the frame */
 .env { animation-name: i-env; animation-timing-function: ease-in-out; }
@@ -82,8 +80,8 @@
   23% { transform: translate(70px, 49px) scale(1); }
   26% { transform: translate(57px, 87px) scale(0.85); }
   35% { transform: translate(57px, 87px) scale(0.85); }
-  38% { transform: translate(13px, 74px) scale(1); }
-  47% { transform: translate(13px, 74px) scale(1); }
+  38% { transform: translate(100px, 54px) scale(1); }
+  47% { transform: translate(100px, 54px) scale(1); }
   50% { transform: translate(104px, 89px) scale(0.72); }
   58% { transform: translate(104px, 89px) scale(0.72); }
   62% { transform: translate(100px, 72px) scale(1.15); opacity: 1; }
@@ -100,8 +98,8 @@
 .intro-heart { display: block; width: 100%; overflow: visible; position: relative; }
 .intro .hearts { transform-box: view-box; transform-origin: 8px 6px; animation-name: i-hearts; animation-timing-function: ease-out; }
 @keyframes i-hearts {
-  0%, 67% { opacity: 0; transform: scale(0.6); }
-  73% { opacity: 1; transform: scale(1); }
+  0%, 70% { opacity: 0; transform: scale(0.6); }
+  75% { opacity: 1; transform: scale(1); }
   84% { transform: scale(1); }
   88% { transform: scale(1.05); }
   92%, 100% { opacity: 1; transform: scale(1); }

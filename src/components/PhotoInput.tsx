@@ -3,6 +3,7 @@ import { backend } from '../backend';
 import { compressImage } from '../lib/image';
 import { Icon } from './Icon';
 import { friendlyError } from '../lib/errors';
+import { markBusy } from '../lib/updateGate';
 
 /** Big "take photo" button: opens the iPhone camera or library, compresses, uploads, returns the stored path. */
 export function PhotoInput({ value, onChange, label = 'Add photo proof', maxDim = 1600 }: {
@@ -19,13 +20,14 @@ export function PhotoInput({ value, onChange, label = 'Add photo proof', maxDim 
         e.target.value = '';
         if (!f) return;
         setBusy(true); setErr('');
+        const done = markBusy();
         try {
           const blob = await compressImage(f, maxDim);
           setPreview(URL.createObjectURL(blob));
           onChange(await backend.uploadPhoto(blob));
         } catch (x) {
           setErr(friendlyError(x)); setPreview(null); onChange(null);
-        } finally { setBusy(false); }
+        } finally { setBusy(false); done(); }
       }} />
       {preview && value ? (
         <div className="photo-preview">

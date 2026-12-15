@@ -101,7 +101,8 @@ export function Auth() {
         <div className="col">
           {mode === 'up' && <div className="field"><label>Player name</label><input className="input" autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} placeholder="What should they call you?" /></div>}
           <div className="field"><label>Email</label><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-          <div className="field"><label>Password</label><input className="input" type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></div>
+          <div className="field"><label>Password</label><input className="input" type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+            {mode === 'up' && <div className="field-hint">At least 6 characters.</div>}</div>
           {msg && <div className="err">{msg}</div>}
           <button className="btn primary block" disabled={busy || !email || password.length < 6 || (mode === 'up' && !name.trim())} onClick={submit}>
             {busy ? 'Loading…' : mode === 'up' ? 'Create player' : 'Enter the city'}

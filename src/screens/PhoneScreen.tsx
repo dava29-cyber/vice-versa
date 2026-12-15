@@ -89,7 +89,7 @@ export function PhoneScreen() {
             </div>
           )}
         </div>
-        <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Edit profile"><Icon name="sparkles" size={18} /></button>
+        <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Edit profile"><Icon name="edit" size={18} /></button>
       </div>
 
       <div className="section-title">My places</div>
@@ -106,7 +106,7 @@ export function PhoneScreen() {
                 <div className="dim ellipsis" style={{ fontSize: 13 }}>{mine ? 'You' : owner?.name}{pl.address && pl.address !== pl.name ? ` · ${pl.address}` : ''}</div>
               </div>
               {mine && <>
-                <button className="icon-btn sm" aria-label="Rename" onClick={() => s.editPlace({ ...pl })}><Icon name="sparkles" size={15} /></button>
+                <button className="icon-btn sm" aria-label="Edit place" onClick={() => s.editPlace({ ...pl })}><Icon name="edit" size={15} /></button>
                 <button className="icon-btn sm" aria-label="Delete place" onClick={() => confirm(`Remove “${pl.name}”?`) && s.run(() => backend.deletePlace(pl.id))}><Icon name="trash" size={15} /></button>
               </>}
             </div>

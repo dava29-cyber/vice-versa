@@ -77,7 +77,7 @@ export function BankScreen() {
           <div><div className="label">Made</div><div className="money-big" title={formatMoney(dt.made)}>{formatMoneyCompact(dt.made)}</div></div>
           <div><div className="label">Spent</div><div className="money-big" title={formatMoney(dt.spent)}>{formatMoneyCompact(dt.spent)}</div></div>
           <div>
-            <div className="label">{dt.saved >= 0 ? 'Saved' : 'Over'}</div>
+            <div className="label">{dt.saved >= 0 ? 'Left over' : 'Over'}</div>
             <div className="money-big row" style={{ gap: 6, justifyContent: 'center' }}>
               <span className="dot" style={{ background: dt.saved >= 0 ? SAVED_COLOR : OVERSPENT_COLOR }} /><span title={formatMoney(Math.abs(dt.saved))}>{formatMoneyCompact(Math.abs(dt.saved))}</span>
             </div>
@@ -130,7 +130,7 @@ export function BankScreen() {
       <div className="card month-card">
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <div className="grow">
-            <div className="label">{summary.saved >= 0 ? 'Saved together' : 'Overspent'}</div>
+            <div className="label">{summary.saved >= 0 ? 'Left over this month' : 'Overspent this month'}</div>
             <div className="display money-hero">{formatMoney(Math.abs(summary.saved))}</div>
           </div>
           <div style={{ textAlign: 'right' }}>
@@ -171,7 +171,7 @@ export function BankScreen() {
                     <div className="hud dim" style={{ fontSize: 12 }}>Made {formatMoney(sm.made)} · Spent {formatMoney(sm.spent)}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div className="label">{sm.saved >= 0 ? 'Saved' : 'Over'}</div>
+                    <div className="label">{sm.saved >= 0 ? 'Left over' : 'Over'}</div>
                     <div className="row hud" style={{ gap: 6, fontSize: 18 }}><span className="dot" style={{ background: sm.saved >= 0 ? SAVED_COLOR : OVERSPENT_COLOR }} /><span className="tnum">{formatMoney(Math.abs(sm.saved))}</span></div>
                   </div>
                 </button>
@@ -189,7 +189,7 @@ export function BankScreen() {
   );
 }
 
-/** One column per day: what you saved that day (up) or overspent (down). Tap a day to open it. */
+/** One column per day: what was left over that day (up) or overspent (down). Tap a day to open it. */
 function DailyChart({ days, selected, today, onPick }: { days: { day: string; saved: number; logged: boolean }[]; selected: string; today: string; onPick: (d: string) => void }) {
   const max = Math.max(1, ...days.map((d) => Math.abs(d.saved)));
   const H = 64; // px each side of the zero line
@@ -197,22 +197,22 @@ function DailyChart({ days, selected, today, onPick }: { days: { day: string; sa
   return (
     <div className="daily-chart">
       <div className="chart-head">
-        <span className="hud dim" style={{ fontSize: 12 }}>Saved each day</span>
+        <span className="hud dim" style={{ fontSize: 12 }}>Left over each day</span>
         <span className="legend hud"><span className="dot" style={{ background: SAVED_COLOR }} />Saved <span className="dot" style={{ background: OVERSPENT_COLOR, marginLeft: 10 }} />Overspent</span>
       </div>
       {sel?.logged && (
         <div className="chart-readout hud">
-          {Number(sel.day.slice(8))} · {sel.saved >= 0 ? 'saved' : 'overspent'} <b className="tnum">{formatMoney(Math.abs(sel.saved))}</b>
+          {Number(sel.day.slice(8))} · {sel.saved >= 0 ? 'left over' : 'overspent'} <b className="tnum">{formatMoney(Math.abs(sel.saved))}</b>
         </div>
       )}
-      <div className="chart-plot" role="img" aria-label="Money saved or overspent each day this month" style={{ height: H * 2 }}>
+      <div className="chart-plot" role="img" aria-label="Money left over or overspent each day this month" style={{ height: H * 2 }}>
         <div className="chart-zero" style={{ top: H }} />
         {days.map((d) => {
           const h = d.logged ? Math.max(2, (Math.abs(d.saved) / max) * (H - 4)) : 0;
           const future = d.day > today;
           return (
             <button key={d.day} className={`chart-col ${d.day === selected ? 'sel' : ''}`} disabled={future}
-              aria-label={`${d.day}: ${d.logged ? (d.saved >= 0 ? 'saved ' : 'overspent ') + formatMoney(Math.abs(d.saved)) : 'nothing logged'}`}
+              aria-label={`${d.day}: ${d.logged ? (d.saved >= 0 ? 'left over ' : 'overspent ') + formatMoney(Math.abs(d.saved)) : 'nothing logged'}`}
               onClick={() => onPick(d.day)}>
               {d.logged ? (
                 <span className={`bar ${d.saved >= 0 ? 'up' : 'down'}`} style={{
@@ -230,7 +230,7 @@ function DailyChart({ days, selected, today, onPick }: { days: { day: string; sa
       <details className="chart-table">
         <summary className="hud dim">Show as table</summary>
         <table>
-          <thead><tr><th>Day</th><th>Saved / overspent</th></tr></thead>
+          <thead><tr><th>Day</th><th>Left over / overspent</th></tr></thead>
           <tbody>{days.filter((d) => d.logged).map((d) => <tr key={d.day}><td>{d.day}</td><td className="tnum">{formatMoney(d.saved)}</td></tr>)}</tbody>
         </table>
       </details>
@@ -263,7 +263,7 @@ function AddMoney({ kind: initial, day: initialDay, onClose }: { kind: MoneyKind
         </div>
         <div className="amount-wrap">
           <span className="display">$</span>
-          <input className="amount-input display" autoFocus inputMode="decimal" placeholder="0" value={amount}
+          <input className="amount-input display" data-autofocus inputMode="decimal" placeholder="0" value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </div>
         <div className="field"><label>{kind === 'made' ? 'From' : 'On'}</label>
@@ -313,7 +313,7 @@ function SavingsCard({ world, uid, onUpdate, onGoal }: { world: World; uid: stri
     <div className="card savings-card">
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div className="grow">
-          <div className="label">Saved in total</div>
+          <div className="label">Total savings</div>
           <div className="display money-hero savings-total tnum">{formatMoney(total)}</div>
           {change != null && since && (
             <div className={`hud savings-change ${change > 0 ? 'up' : change < 0 ? 'down' : ''}`}>
@@ -425,10 +425,10 @@ function UpdateBalance({ onClose }: { onClose: () => void }) {
         </div>
         <div className="amount-wrap">
           <span className="display">$</span>
-          <input className="amount-input display" autoFocus inputMode="decimal" placeholder={current != null ? String(current) : '0'} value={amount}
+          <input className="amount-input display" data-autofocus inputMode="decimal" placeholder={current != null ? String(current) : '0'} value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </div>
-        {current == null && <div className="hud dim center" style={{ fontSize: 12 }}>First balance for this account. It's the starting point, not counted as saved.</div>}
+        {current == null && <div className="hud dim center" style={{ fontSize: 12 }}>First balance for this account. It's the starting point, not counted as growth.</div>}
         {current != null && <div className="hud dim center" style={{ fontSize: 12 }}>Last time: {formatMoney(current)}{valid ? ` · ${value - current >= 0 ? '+' : '−'}${formatMoney(Math.abs(value - current))}` : ''}</div>}
         <div className="row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
           <div className="field grow"><label>Note</label><input className="input" maxLength={60} placeholder="e.g. Bonus went in" value={note} onChange={(e) => setNote(e.target.value)} /></div>

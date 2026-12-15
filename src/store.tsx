@@ -14,6 +14,7 @@ import { partnerOf, playerIds, playerTotals, type PlayerTotals } from './game/st
 import { distanceM, type LatLng } from './lib/geo';
 import { sfx } from './lib/sound';
 import { monthKey, prevMonth } from './game/money';
+import { markBusy } from './lib/updateGate';
 
 /** Does this world hold a row with this id? (Realtime deletes arrive for every couple, with only an id.) */
 function holds(w: World | null, id: string): boolean {
@@ -118,11 +119,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   worldRef.current = world;
   const loading = useRef<Promise<void> | null>(null);
   const reloadAgain = useRef(false);
+  const savingNow = useRef(0);
+  const locationSentAt = useRef(0);
 
   const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
     const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, text, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
+    // One message at a time: a newer one replaces the last, and each stays just long enough to read.
+    setToasts([{ id, text, tone }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), Math.min(4200, 2200 + text.length * 25));
   }, []);
 
   /** Compare the fresh world with what this player has already seen and queue overlays. */
@@ -262,8 +266,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!crewId) return;
     let t: ReturnType<typeof setTimeout> | undefined;
     const debounced = () => { clearTimeout(t); t = setTimeout(() => void refresh(), 250); };
-    const off = backend.subscribe(crewId, (deletedId) => {
+    const off = backend.subscribe(crewId, (deletedId, row) => {
       if (deletedId !== undefined && !holds(worldRef.current, deletedId)) return; // another couple's row
+      // While a save is in flight, the refresh that follows it will show this change too.
+      if (savingNow.current > 0) return;
+      // The echo of my own location update: nothing else changed. (Anything a partner does that touches
+      // my profile also changes a mission, purchase or gift row, which still triggers a refresh.)
+      if (row?.table === 'profiles' && row.id === session?.userId && Date.now() - locationSentAt.current < 3000) return;
       debounced();
     });
     const onVis = () => { if (document.visibilityState === 'visible') debounced(); };
@@ -277,6 +286,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const totals = useMemo(() => (world && session ? playerTotals(world, session.userId) : null), [world, session]);
 
   const run = useCallback(async <T,>(fn: () => Promise<T>, okText?: string) => {
+    const done = markBusy();
+    savingNow.current++;
     try {
       const r = await fn();
       if (okText) toast(okText, 'good');
@@ -287,6 +298,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (isNetworkError(e)) setOffline(true);
       else void refresh(); // undo anything shown optimistically
       return undefined;
+    } finally {
+      done();
+      savingNow.current--;
     }
   }, [refresh, toast]);
 
@@ -367,6 +381,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const last = lastSentPos.current;
       if (!last || Date.now() - last.t > 60_000 || distanceM(last.p, position) > 75) {
         lastSentPos.current = { p: position, t: Date.now() };
+        locationSentAt.current = Date.now();
         void backend.updateProfile({ lat: position.lat, lng: position.lng, location_at: new Date().toISOString() });
       }
     }
@@ -376,7 +391,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (distanceM(position, { lat: m.lat, lng: m.lng }) <= m.radius_m) {
         unlocking.current.add(m.id);
         void run(async () => { await backend.revealMission(m.id, position); return true; }).then((ok) => {
-          if (!ok) { unlocking.current.delete(m.id); return; }
+          // a failed try (weak signal at the spot) is retried after 30 s, not on every GPS fix
+          if (!ok) { setTimeout(() => unlocking.current.delete(m.id), 30_000); return; }
           sfx.levelUp();
           toast('Secret mission unlocked!', 'good');
           openMission(m.id);

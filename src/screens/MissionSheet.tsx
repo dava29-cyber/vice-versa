@@ -52,7 +52,8 @@ export function MissionSheet() {
           <span className="cat-pill hud"><Icon name={locked ? 'lock' : c.icon} size={14} /> {m.assignee === null ? 'Co-op heist' : c.label}</span>
           {m.is_secret && <span className="cat-pill hud ghost"><Icon name="eye" size={14} /> Secret</span>}
           <span className="grow" />
-          <Stars n={wantedStars(m, now)} size={14} />
+          <span className="hud dim" style={{ fontSize: 11 }}>Urgency</span>
+          <Stars n={wantedStars(m, now)} size={14} label="Urgency" />
         </div>
         <h2 className="display mission-title">{locked ? 'Classified' : m.title}</h2>
         <div className="row hud dim" style={{ fontSize: 14, gap: 12, flexWrap: 'wrap' }}>
@@ -65,7 +66,7 @@ export function MissionSheet() {
         <div className="reward-row">
           <div><div className="label">XP</div><div className="display" style={{ fontSize: 28, color: 'var(--gold)' }}>+{m.xp_reward}</div></div>
           <div><div className="label">Cash</div><div className="display cash" style={{ fontSize: 28 }}>+{formatCash(m.cash_reward)}</div></div>
-          <div><div className="label">Difficulty</div><Stars n={m.difficulty} size={16} color={c.color} /></div>
+          <div><div className="label">Difficulty</div><Stars n={m.difficulty} size={16} color={c.color} label="Difficulty" /></div>
           <div><div className="label">Time</div><div className="hud" style={{ fontSize: 17 }}>{m.status === 'completed' ? 'Done' : timeLeftLabel(m.deadline, now)}</div></div>
         </div>
         {m.reward_text && !locked && (
@@ -143,7 +144,7 @@ export function MissionSheet() {
 
         <div className="sheet-actions">
           {actions.includes('accept') && <button className="btn good grow" disabled={submitting} onClick={() => doAct('accept')}><Icon name="check" /> Accept</button>}
-          {actions.includes('decline') && <button className="btn bad" disabled={submitting} onClick={() => doAct('decline')}>Decline</button>}
+          {actions.includes('decline') && <button className="btn bad" disabled={submitting} onClick={() => confirm('Turn down this mission? Your partner will be told.') && doAct('decline')}>Decline</button>}
           {actions.includes('complete') && (
             <button className="btn primary grow" disabled={submitting || (m.requires_proof && !proof)} onClick={() => doAct('complete', { proofPath: proof, note })}>
               {m.requires_proof ? 'Submit for review' : 'Mission complete'}

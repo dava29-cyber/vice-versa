@@ -1,16 +1,18 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/anton/400.css';
-import '@fontsource/barlow-condensed/500.css';
-import '@fontsource/barlow-condensed/600.css';
-import '@fontsource/barlow-condensed/700.css';
-import '@fontsource/barlow/400.css';
-import '@fontsource/barlow/500.css';
-import '@fontsource/barlow/600.css';
+import '@fontsource/anton/latin-400.css';
+import '@fontsource/barlow-condensed/latin-500.css';
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow/latin-400.css';
+import '@fontsource/barlow/latin-500.css';
+import '@fontsource/barlow/latin-600.css';
 import './styles/base.css';
 import './styles/app.css';
 import { StoreProvider } from './store';
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { appIsIdle } from './lib/updateGate';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   // A home-screen app on iPhone is resumed from memory rather than reloaded, so it would keep
@@ -23,10 +25,18 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     reloading = true;
     location.reload();
   });
+  // The new version is only switched in while the app is in the background or idle,
+  // so a half-written mission or an upload is never cut off by the reload.
   navigator.serviceWorker.register('/sw.js').then((reg) => {
+    const tryApply = () => {
+      if (!reg.waiting || !navigator.serviceWorker.controller) return;
+      if (document.visibilityState === 'hidden' || appIsIdle()) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+    };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      tryApply();
     });
+    setInterval(tryApply, 2000);
   }).catch(() => {});
   // a tapped push notification asks the open app to show a mission
   navigator.serviceWorker.addEventListener('message', (e) => {
@@ -36,8 +46,10 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <StoreProvider>
-      <App />
-    </StoreProvider>
+    <ErrorBoundary>
+      <StoreProvider>
+        <App />
+      </StoreProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

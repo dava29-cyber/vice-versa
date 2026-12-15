@@ -74,7 +74,9 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const me = await backend.myProfile();
       if (!me?.crew_id) return null;
       const cid = me.crew_id;
-      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings] = await Promise.all([
+      // one round trip for everything, including the sealed content the server lets only its author read
+      // (my own secret missions and surprise gifts)
+      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, missionSecrets, giftSecrets] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
@@ -85,9 +87,6 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         sb.from('places').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('gifts').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('savings_snapshots').select('*').eq('crew_id', cid).order('day'),
-      ]);
-      // Sealed content the server lets only its author read: my own secret missions and surprise gifts.
-      const [missionSecrets, giftSecrets] = await Promise.all([
         sb.from('mission_secrets').select('*').eq('crew_id', cid),
         sb.from('gift_secrets').select('*').eq('crew_id', cid),
       ]);
@@ -121,7 +120,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const ch = sb.channel('crew-' + cid);
       for (const table of CREW_TABLES) {
         for (const event of ['INSERT', 'UPDATE'] as const) {
-          ch.on('postgres_changes', { event, schema: 'public', table, filter: `crew_id=eq.${cid}` }, () => cb());
+          ch.on('postgres_changes', { event, schema: 'public', table, filter: `crew_id=eq.${cid}` }, (p) => cb(undefined, { table, id: String((p.new as { id?: string })?.id ?? '') }));
         }
         // A deleted row carries only its id, so a crew filter can never match it: listen unfiltered
         // and let the store check whether the id is one of ours.

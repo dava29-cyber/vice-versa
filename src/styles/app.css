@@ -129,7 +129,7 @@
 .demo-tag { position: absolute; z-index: 21; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 132px); font-size: 11px; padding: 4px 10px; background: rgba(255, 210, 63, 0.14); border: 1px solid rgba(255, 210, 63, 0.4); color: var(--gold); white-space: nowrap; cursor: pointer; }
 
 /* ───────────── sheets ───────────── */
-.sheet-wrap { position: absolute; inset: 0; z-index: 40; background: rgba(4, 3, 10, 0.6); animation: fade-in 0.2s; display: flex; align-items: flex-end; justify-content: center; }
+.sheet-wrap { position: fixed; inset: 0; z-index: 40; background: rgba(4, 3, 10, 0.6); animation: fade-in 0.2s; display: flex; align-items: flex-end; justify-content: center; }
 .sheet {
   width: 100%; max-width: 560px; max-height: 88%; overflow-y: auto; background: var(--panel-solid);
   border-top: 2px solid var(--accent); animation: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.2, 1);
@@ -240,7 +240,8 @@
 .settings .toggle-row { cursor: pointer; }
 
 /* ───────────── toasts ───────────── */
-.toasts { position: absolute; top: calc(var(--safe-top) + 84px); left: 16px; right: 16px; z-index: 90; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.toasts { position: absolute; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 14px); left: 16px; right: 16px; z-index: 90; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.app:has(.sheet-wrap) .toasts, .app:has(.composer) .toasts { bottom: auto; top: calc(var(--safe-top) + 14px); }
 .toast { padding: 12px 18px; font-weight: 600; font-size: 15px; animation: rise 0.3s both; border-left: 3px solid var(--teal); max-width: 420px; }
 .toast.good { border-left-color: var(--green); }
 .toast.bad { border-left-color: var(--red); }
@@ -531,3 +532,11 @@
   .btn { letter-spacing: 0.06em; padding-left: 12px; padding-right: 12px; }
 }
 .map-loading { position: absolute; inset: 0; background: radial-gradient(120% 80% at 50% 30%, #1d1240, #07060f 70%); }
+.field-hint { font-size: 12px; color: var(--dim); }
+/* Small controls keep their look but get a finger-sized (44px) hit area. */
+.btn.sm, .icon-btn.sm, .chip, .seg-btn, .ach-gift-btn, .savings-goal-edit { position: relative; }
+.btn.sm::after, .icon-btn.sm::after { content: ''; position: absolute; inset: -5px; }
+.chip::after, .seg-btn::after { content: ''; position: absolute; inset: -4px; }
+.ach-gift-btn::after, .savings-goal-edit::after { content: ''; position: absolute; inset: -10px -6px; }
+.crash-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; text-align: center; }
+.crash-screen p { max-width: 320px; line-height: 1.45; }
