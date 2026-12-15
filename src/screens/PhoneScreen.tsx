@@ -159,7 +159,7 @@ export function PhoneScreen() {
         <button className="btn bad block" onClick={() => confirm(backend.mode === 'demo' ? 'Reset the demo?' : 'Sign out?') && backend.signOut()}>
           <Icon name="logout" size={18} /> {backend.mode === 'demo' ? 'Reset demo' : 'Sign out'}
         </button>
-        <div className="mute hud center" style={{ fontSize: 11, marginTop: 8 }}>VICE VERSA · {backend.mode === 'demo' ? 'Demo mode (this device only)' : 'Live'}</div>
+        <div className="mute hud center" style={{ fontSize: 11, marginTop: 8 }}>VICE VERSA · {backend.mode === 'demo' ? 'Demo mode (this device only)' : 'Live'} · version {__BUILD__}</div>
       </div>
 
       {adding && <AddItem onClose={() => setAdding(false)} />}

@@ -13,7 +13,21 @@ import { StoreProvider } from './store';
 import App from './App';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // A home-screen app on iPhone is resumed from memory rather than reloaded, so it would keep
+  // running an old version. Check for a new version whenever the app comes back to the screen,
+  // and reload once the new service worker takes over.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('/sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
   // a tapped push notification asks the open app to show a mission
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'open-url' && typeof e.data.url === 'string') location.href = e.data.url;
