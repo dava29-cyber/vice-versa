@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore, type Tab } from './store';
 import { MapScreen } from './screens/MapScreen';
 import { JobsScreen } from './screens/JobsScreen';
@@ -10,6 +10,7 @@ import { Composer } from './screens/Composer';
 import { PlaceSheet } from './components/PlaceSheet';
 import { Auth, Boot, CrewSetup } from './screens/Onboarding';
 import { Overlays } from './overlays/Overlays';
+import { Intro, shouldPlayIntro } from './screens/Intro';
 import { Icon } from './components/Icon';
 import { approverOf, participantsOf } from './game/missionFlow';
 import { playerIds } from './game/stats';
@@ -18,12 +19,12 @@ import { sfx } from './lib/sound';
 
 export default function App() {
   const s = useStore();
-  // Hold the title card for a moment on launch, like a game's loading screen.
-  const [intro, setIntro] = useState(true);
-  useEffect(() => { const t = setTimeout(() => setIntro(false), 1400); return () => clearTimeout(t); }, []);
-  const booting = s.phase === 'boot' || intro;
+  // On a cold launch, play the intro over everything while the app loads underneath.
+  const [intro, setIntro] = useState(shouldPlayIntro);
+  const booting = s.phase === 'boot';
   return (
     <div className="app" onPointerDown={() => sfx.unlock()}>
+      {intro && <Intro onDone={() => setIntro(false)} />}
       {booting && <Boot />}
       {!booting && s.phase === 'signed-out' && <Auth />}
       {!booting && s.phase === 'no-crew' && <CrewSetup />}
