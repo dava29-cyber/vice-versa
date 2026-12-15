@@ -8,10 +8,12 @@ const DB = 'vv-demo-db-v3';
 let failed = 0;
 const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) failed++; };
 const W = 1270, L = 2540, R = 28.575, RAIL = 120;
+// SHOTS=/some/dir saves a picture at each step worth seeing
+const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null);
 
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  const ctx = await b.newContext({ ...devices['iPhone 13'], ...(process.env.SHOTS ? { deviceScaleFactor: 2 } : {}) });
   const errs = [];
   const skipRecap = async (p) => { const r = p.locator('.recap .btn.primary'); if (await r.isVisible({ timeout: 2500 }).catch(() => false)) await r.click(); };
   const go = async (p, q) => { await p.goto(BASE + (q ? '&' + q : '')); await skipRecap(p); };
@@ -40,6 +42,7 @@ const W = 1270, L = 2540, R = 28.575, RAIL = 120;
   ok(await D.locator('.cabinet').count() === 3, 'the hub has three cabinets');
   for (const k of ['sea', 'pool', 'skyline']) ok(await D.locator(`.cabinet-${k} img.cabinet-art[src^="data:image"]`).count() > 0, `${k} has a picture`);
   ok(await D.isVisible('text=Finished games show up here.'), 'an empty history says what goes there');
+  await shot(D, '01-hub');
 
   // ── Skyline practice ──
   await D.click('.cabinet-skyline >> text=Practice');
@@ -51,12 +54,14 @@ const W = 1270, L = 2540, R = 28.575, RAIL = 120;
     await D.locator('.sky-stage').dispatchEvent('pointerdown');
     over = await D.isVisible('.game-skyline .arcade-result');
   }
+  await shot(D, '02-skyline-practice');
   const score = Number(await D.textContent('.sky-score'));
   ok(score > 0, `practice stacks floors (score ${score})`);
   if (!over) { // keep going until it misses: tap at once, the block starts off the tower
     for (let i = 0; i < 4 && !over; i++) { await D.locator('.sky-stage').dispatchEvent('pointerdown'); await D.waitForTimeout(1500); over = await D.isVisible('.game-skyline .arcade-result'); }
   }
   ok(over, 'a block that misses the tower ends the run');
+  await D.waitForTimeout(800); await shot(D, '03-skyline-over');
   ok(await D.isVisible('.game-skyline .arcade-result >> text=/record|best/i'), 'the end shows the personal record');
   await D.click('.game-skyline .arcade-result >> text=Play again');
   ok(await D.textContent('.sky-score') === '0', 'play again starts a new tower');
@@ -100,6 +105,7 @@ const W = 1270, L = 2540, R = 28.575, RAIL = 120;
       if (process.env.DEBUG) console.log(JSON.stringify(await db(p, 'const m = d.games.find(g => g.game === "skyline" && g.mode === "duel"); return [m.status, m.last_move, m.state.floors.map(f => [f.x, f.z, f.w, f.d].map(Math.round))]')));
     }
   }
+  await shot(A, '04-skyline-duel');
   const floors = await db(D, 'return d.games.find(g => g.game === "skyline" && g.mode === "duel").state.floors.length');
   ok(floors >= 3, `both build one tower (${floors} floors)`);
   await mine(D);
@@ -112,6 +118,7 @@ const W = 1270, L = 2540, R = 28.575, RAIL = 120;
   await go(D, 'arcade'); await D.waitForSelector('.cabinet');
   await D.click('.cabinet-sea .btn.primary');
   await D.waitForSelector('.harbor');
+  await shot(D, '05-sea-harbor');
   await D.click('.harbor >> text=Shuffle');
   await D.click('.harbor >> text=Ready');
   await D.waitForSelector('text=/Waiting for Aislinn/');
@@ -140,10 +147,12 @@ const W = 1270, L = 2540, R = 28.575, RAIL = 120;
     await A.click(`.sea-board.active .sea-cell[data-cell="${aCell++}"]`);
   }
   ok(sunkSeen, 'sinking a ship is announced');
+  await shot(D, '06-sea-battle');
   await D.waitForSelector('.game-sea[data-status="done"]', { timeout: 10000 });
   ok(await D.isVisible('text=/You win/i'), 'the last ship wins it');
   await A.waitForSelector('.game-sea[data-status="done"]', { timeout: 10000 });
   ok(await A.isVisible('text=/David wins/i'), 'she sees who won');
+  await A.waitForTimeout(800); await shot(A, '07-sea-end');
   ok(await A.locator('.sea-ship.ghost, .sea-ghost').count() > 0, 'after the game her board shows where his fleet was');
 
   // ── 8-Ball: a foul, ball in hand, call the 8 ──
@@ -184,12 +193,14 @@ const W = 1270, L = 2540, R = 28.575, RAIL = 120;
   c = await at(D, W + 0.55 * R, -0.55 * R); await D.mouse.click(c.x, c.y);
   await D.waitForTimeout(150);
   ok(/Calling the top right/i.test(await D.textContent('.pool-note')), 'the called pocket is shown');
+  await shot(D, '08-pool-call');
   await pull(D, 0.3);
   await D.waitForSelector('.game-pool[data-status="done"]', { timeout: 15000 });
   ok(await D.isVisible('text=/You win/i'), 'the called 8 wins');
   await A.waitForSelector('.game-pool[data-status="done"]', { timeout: 15000 });
   await A.waitForTimeout(3000);
   ok(await A.isVisible('text=/David wins/i'), 'she watches the shot and sees she lost');
+  await shot(D, '09-pool-win');
 
   // ── history and the phone card ──
   await go(D, 'arcade'); await D.waitForSelector('.cabinet');
@@ -216,6 +227,7 @@ const W = 1270, L = 2540, R = 28.575, RAIL = 120;
   await tap('pool_table');
   await D.waitForSelector('.confirm >> text=Play 8-Ball?', { timeout: 5000 }).catch(() => {});
   ok(await D.isVisible('.confirm >> text=Play 8-Ball?'), 'the pool table offers a game of 8-Ball');
+  await shot(D, '10-safehouse-pool-table');
   await D.keyboard.press('Escape'); await D.click('.confirm-wrap', { position: { x: 5, y: 5 } }).catch(() => {});
   await D.waitForTimeout(300);
   if (await D.isVisible('.arcade')) await D.click('.arcade [aria-label="Back"]');

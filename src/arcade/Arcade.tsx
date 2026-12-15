@@ -94,7 +94,7 @@ function StartGame({ kind }: { kind: GameKind }) {
       }
     })();
   }, [kind, s]);
-  return <div className="arcade-loading" />;
+  return null; // the room stays in view behind the question
 }
 
 // ─── the menu ───
