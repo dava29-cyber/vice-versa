@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import { levelInfo, levelThreshold, missionRewards, rankTitle } from './progression';
+import { wantedStars } from './wanted';
+import { allowedActions, applyAction, approverOf, isLocked, sweepExpired } from './missionFlow';
+import { canAfford, playerTotals, streakFrom, dayKey } from './stats';
+import { achievementsFor } from './achievements';
+import { dailyChallenges } from './daily';
+import { randomIdea } from './ideas';
+import { A, B, mkMission, mkWorld } from './fixtures';
+
+const NOW = Date.parse('2026-12-10T12:00:00Z');
+const IDS = [A, B];
+
+describe('progression', () => {
+  it('thresholds', () => {
+    expect(levelThreshold(1)).toBe(0);
+    expect(levelThreshold(2)).toBe(100);
+    expect(levelThreshold(5)).toBe(1000);
+  });
+  it('levelInfo', () => {
+    expect(levelInfo(0)).toMatchObject({ level: 1, floor: 0, next: 100, progress: 0 });
+    expect(levelInfo(150)).toMatchObject({ level: 2, floor: 100, next: 300, progress: 0.25 });
+    expect(levelInfo(1000).level).toBe(5);
+  });
+  it('rank + rewards', () => {
+    expect(rankTitle(1)).toBe('Tourist');
+    expect(rankTitle(9)).toBe('Street Legend');
+    expect(missionRewards(1)).toEqual({ xp: 50, cash: 100 });
+    expect(missionRewards(5)).toEqual({ xp: 400, cash: 2000 });
+    expect(missionRewards(9)).toEqual({ xp: 400, cash: 2000 });
+  });
+});
+
+describe('wanted stars', () => {
+  const created = '2026-12-10T00:00:00Z';
+  const at = (deadline: string) => wantedStars({ deadline, created_at: created, status: 'active' }, NOW);
+  it('scales with time left', () => {
+    expect(at('2026-12-11T12:00:00Z')).toBe(0); // 75% left
+    expect(at('2026-12-10T20:00:00Z')).toBe(1); // 40% left
+    expect(at('2026-12-10T12:30:00Z')).toBe(4); // < 1h
+    expect(at('2026-12-10T11:00:00Z')).toBe(5); // overdue
+  });
+  it('no heat when finished or no deadline', () => {
+    expect(wantedStars({ deadline: null, created_at: created, status: 'active' }, NOW)).toBe(0);
+    expect(wantedStars({ deadline: '2026-12-10T11:00:00Z', created_at: created, status: 'completed' }, NOW)).toBe(0);
+  });
+});
+
+describe('mission flow', () => {
+  it('assignee accepts, creator cancels', () => {
+    const m = mkMission();
+    expect(allowedActions(m, B, IDS, NOW)).toEqual(['accept', 'decline']);
+    expect(allowedActions(m, A, IDS, NOW)).toEqual(['cancel']);
+  });
+  it('proof required goes to review, creator approves', () => {
+    const m = mkMission({ status: 'active', requires_proof: true });
+    expect(() => applyAction(m, 'complete', B, NOW)).toThrow(/proof/);
+    const p = applyAction(m, 'complete', B, NOW, { proofPath: 'x.jpg' });
+    expect(p.status).toBe('review');
+    const r = { ...m, ...p };
+    expect(allowedActions(r, A, IDS, NOW)).toEqual(['approve', 'reject']);
+    expect(allowedActions(r, B, IDS, NOW)).toEqual([]);
+    expect(applyAction(r, 'approve', A, NOW).status).toBe('completed');
+  });
+  it('no proof completes directly', () => {
+    const p = applyAction(mkMission({ status: 'active' }), 'complete', B, NOW);
+    expect(p.status).toBe('completed');
+    expect(p.completed_at).toBe(new Date(NOW).toISOString());
+  });
+  it('co-op: approver is whoever did not submit', () => {
+    const m = mkMission({ assignee: null, status: 'review', submitted_by: A, created_by: A });
+    expect(approverOf(m, IDS)).toBe(B);
+    expect(approverOf({ ...m, submitted_by: B }, IDS)).toBe(A);
+    expect(allowedActions(mkMission({ assignee: null, status: 'active' }), A, IDS, NOW)).toContain('complete');
+  });
+  it('secret missions stay locked until unlocked', () => {
+    const m = mkMission({ is_secret: true, status: 'active', lat: 1, lng: 1 });
+    expect(isLocked(m, B, NOW)).toBe(true);
+    expect(isLocked(m, A, NOW)).toBe(false);
+    expect(allowedActions(m, B, IDS, NOW)).toEqual([]);
+    expect(isLocked({ ...m, unlock_at: '2026-12-10T11:00:00Z' }, B, NOW)).toBe(false);
+    const noPlace = mkMission({ is_secret: true });
+    expect(applyAction(noPlace, 'accept', B, NOW).unlocked_at).toBeTruthy();
+  });
+  it('sweepExpired fails overdue unfinished missions only', () => {
+    const ms = [
+      mkMission({ id: 'late', status: 'active', deadline: '2026-12-09T00:00:00Z' }),
+      mkMission({ id: 'review', status: 'review', deadline: '2026-12-09T00:00:00Z' }),
+      mkMission({ id: 'future', status: 'offered', deadline: '2026-12-11T00:00:00Z' }),
+    ];
+    expect(sweepExpired(ms, NOW)).toEqual([{ id: 'late', patch: { status: 'failed' } }]);
+  });
+});
+
+describe('stats', () => {
+  const world = mkWorld({
+    missions: [
+      mkMission({ status: 'completed', completed_at: '2026-12-10T09:00:00Z', xp_reward: 100, cash_reward: 250, submitted_by: B, proof_path: 'p.jpg', category: 'romance' }),
+      mkMission({ status: 'completed', assignee: null, xp_reward: 400, cash_reward: 2000, completed_at: '2026-12-09T09:00:00Z' }),
+      mkMission({ status: 'failed' }),
+    ],
+    dailies: [{ id: 'd', crew_id: 'c1', user_id: B, day: '2026-12-08', challenge_key: 'x', xp: 40, cash: 50, proof_path: null, created_at: '' }],
+    purchases: [{ id: 'p', crew_id: 'c1', item_id: null, buyer: B, seller: A, title: 't', price: 300, status: 'owned', created_at: '', redeemed_at: null }],
+  });
+  it('derives xp, cash and counts', () => {
+    const b = playerTotals(world, B, NOW);
+    expect(b.xp).toBe(540);
+    expect(b.cash).toBe(2000);
+    expect(b.completed).toBe(2);
+    expect(b.failed).toBe(1);
+    expect(b.proofs).toBe(1);
+    expect(b.coop).toBe(1);
+    expect(b.byCategory.romance).toBe(1);
+    const a = playerTotals(world, A, NOW);
+    expect(a.xp).toBe(400 + 15); // co-op reward + director bonus for the solo mission
+    expect(a.sent).toBe(3);
+  });
+  it('canAfford refuses when cash is short', () => {
+    expect(canAfford(world, B, 2000)).toBe(true);
+    expect(canAfford(world, B, 2001)).toBe(false);
+  });
+  it('streak counts consecutive days back from today or yesterday', () => {
+    const now = new Date(2026, 11, 10, 12).getTime();
+    const d = (day: number) => dayKey(new Date(2026, 11, day, 12));
+    expect(streakFrom(new Set([d(10), d(9), d(8)]), now)).toBe(3);
+    expect(streakFrom(new Set([d(9), d(8)]), now)).toBe(2);
+    expect(streakFrom(new Set([d(8)]), now)).toBe(0);
+  });
+  it('achievements unlock from history', () => {
+    const list = achievementsFor(world, B, NOW);
+    expect(list.find((a) => a.id === 'first')?.unlocked).toBe(true);
+    expect(list.find((a) => a.id === 'spender')?.unlocked).toBe(true);
+    expect(list.find((a) => a.id === 'ten')).toMatchObject({ progress: 2, unlocked: false });
+  });
+});
+
+describe('daily + ideas', () => {
+  it('deterministic, three distinct', () => {
+    const a = dailyChallenges(A, '2026-12-10');
+    expect(a).toHaveLength(3);
+    expect(new Set(a.map((c) => c.key)).size).toBe(3);
+    expect(dailyChallenges(A, '2026-12-10')).toEqual(a);
+    expect(dailyChallenges(A, '2026-12-11')).not.toEqual(a);
+  });
+  it('random idea respects category', () => {
+    expect(randomIdea('heist', () => 0.5).category).toBe('heist');
+  });
+});
