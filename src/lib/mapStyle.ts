@@ -6,38 +6,38 @@ const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const FALLBACK: StyleSpecification = {
   version: 8,
   sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#0a0919' } }],
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#1a1336' } }],
 };
 
 const has = (id: string, ...words: string[]) => words.some((w) => id.includes(w));
 
 function fillColor(id: string): string {
-  if (has(id, 'water', 'ocean', 'sea')) return '#0a1a35';
-  if (has(id, 'park', 'wood', 'grass', 'forest', 'landcover', 'garden', 'golf', 'cemetery')) return '#0d1b22';
-  if (has(id, 'building')) return '#181536';
-  if (has(id, 'aeroway', 'airport')) return '#12112e';
-  if (has(id, 'ice', 'glacier')) return '#151a2e';
-  return '#0d0c21';
+  if (has(id, 'water', 'ocean', 'sea')) return '#1f2a63';
+  if (has(id, 'park', 'wood', 'grass', 'forest', 'landcover', 'garden', 'golf', 'cemetery')) return '#1b2b45';
+  if (has(id, 'building')) return '#2a2150';
+  if (has(id, 'aeroway', 'airport')) return '#211a45';
+  if (has(id, 'ice', 'glacier')) return '#262a4a';
+  return '#1a1336';
 }
 
 function lineStyle(id: string): { color: string; opacity?: number } {
-  if (has(id, 'waterway', 'river', 'stream')) return { color: '#173a66' };
-  if (has(id, 'boundary', 'admin')) return { color: '#4a2f73', opacity: 0.6 };
-  if (has(id, 'rail', 'transit')) return { color: '#2c2b4f', opacity: 0.8 };
-  if (has(id, 'casing')) return { color: '#120c26' };
-  if (has(id, 'motorway', 'trunk')) return { color: '#ff2e88', opacity: 0.85 };
-  if (has(id, 'major', 'primary')) return { color: '#a63a85', opacity: 0.85 };
-  if (has(id, 'secondary', 'tertiary')) return { color: '#5b3a8c', opacity: 0.85 };
-  if (has(id, 'aeroway', 'runway', 'taxiway')) return { color: '#2a2a55' };
-  if (has(id, 'path', 'track', 'pedestrian', 'footway', 'cycle')) return { color: '#262553', opacity: 0.7 };
-  return { color: '#2a2856' };
+  if (has(id, 'waterway', 'river', 'stream')) return { color: '#33508f' };
+  if (has(id, 'boundary', 'admin')) return { color: '#6a4a9c', opacity: 0.6 };
+  if (has(id, 'rail', 'transit')) return { color: '#3c3466', opacity: 0.8 };
+  if (has(id, 'casing')) return { color: '#1a1336' };
+  if (has(id, 'motorway', 'trunk')) return { color: '#ff8ec4', opacity: 0.85 };
+  if (has(id, 'major', 'primary')) return { color: '#d77bb0', opacity: 0.85 };
+  if (has(id, 'secondary', 'tertiary')) return { color: '#8a6bc0', opacity: 0.85 };
+  if (has(id, 'aeroway', 'runway', 'taxiway')) return { color: '#3a3368' };
+  if (has(id, 'path', 'track', 'pedestrian', 'footway', 'cycle')) return { color: '#3a3368', opacity: 0.7 };
+  return { color: '#3d3470' };
 }
 
 function textColor(id: string): string {
-  if (has(id, 'place', 'city', 'town', 'country', 'state')) return '#efe9ff';
-  if (has(id, 'water')) return '#5f8fd0';
-  if (has(id, 'road', 'highway', 'street', 'transportation')) return '#8b86b8';
-  return '#a59fc7';
+  if (has(id, 'place', 'city', 'town', 'country', 'state')) return '#fff4fb';
+  if (has(id, 'water')) return '#8fb6ff';
+  if (has(id, 'road', 'highway', 'street', 'transportation')) return '#b3a8dc';
+  return '#c6bce6';
 }
 
 export function neonify(style: StyleSpecification): StyleSpecification {
@@ -48,7 +48,7 @@ export function neonify(style: StyleSpecification): StyleSpecification {
     const paint = l.paint as Record<string, unknown>;
     switch (l.type) {
       case 'background':
-        paint['background-color'] = '#0a0919';
+        paint['background-color'] = '#1a1336';
         break;
       case 'fill':
         paint['fill-color'] = fillColor(id);
@@ -57,7 +57,7 @@ export function neonify(style: StyleSpecification): StyleSpecification {
         else delete paint['fill-outline-color'];
         break;
       case 'fill-extrusion':
-        paint['fill-extrusion-color'] = '#1c1940';
+        paint['fill-extrusion-color'] = '#2f2558';
         break;
       case 'line': {
         const s = lineStyle(id);
@@ -67,7 +67,7 @@ export function neonify(style: StyleSpecification): StyleSpecification {
       }
       case 'symbol':
         paint['text-color'] = textColor(id);
-        paint['text-halo-color'] = '#07060f';
+        paint['text-halo-color'] = '#1a1336';
         paint['text-halo-width'] = 1.4;
         paint['icon-opacity'] = 0.55;
         break;

@@ -98,6 +98,23 @@ create table if not exists public.daily_completions (
   unique (user_id, day, challenge_key)
 );
 
+-- Real-life money log: what each of you made and spent, per day.
+create table if not exists public.money_entries (
+  id uuid primary key default gen_random_uuid(),
+  crew_id uuid not null references public.crews(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  day date not null,
+  kind text not null check (kind in ('made','spent')),
+  amount numeric(12,2) not null check (amount > 0),
+  category text not null default 'other',
+  note text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists money_crew_day_idx on public.money_entries(crew_id, day);
+
+-- Added after the first release: monthly savings goal for the crew.
+alter table public.crews add column if not exists monthly_goal numeric(12,2);
+
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -185,6 +202,7 @@ alter table public.shop_items enable row level security;
 alter table public.purchases enable row level security;
 alter table public.daily_completions enable row level security;
 alter table public.push_subscriptions enable row level security;
+alter table public.money_entries enable row level security;
 
 drop policy if exists crews_read on public.crews;
 create policy crews_read on public.crews for select to authenticated using (id = public.my_crew());
@@ -205,7 +223,7 @@ create policy profiles_insert on public.profiles for insert to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['missions','shop_items','purchases','daily_completions'] loop
+  foreach t in array array['missions','shop_items','purchases','daily_completions','money_entries'] loop
     execute format('drop policy if exists %1$s_crew on public.%1$s', t);
     execute format(
       'create policy %1$s_crew on public.%1$s for all to authenticated
@@ -239,7 +257,7 @@ create policy photos_crew_delete on storage.objects for delete to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions'] loop
+  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions','money_entries'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

@@ -25,6 +25,7 @@ export interface PlayerTotals {
   coop: number;
   dailies: number;
   purchases: number;
+  moneyDays: number;
   streak: number;
   byCategory: Record<Category, number>;
 }
@@ -89,6 +90,7 @@ export function playerTotals(world: World, userId: string, now = Date.now()): Pl
     coop,
     dailies: myDailies.length,
     purchases: myPurchases.length,
+    moneyDays: new Set((world.money ?? []).filter((e) => e.user_id === userId).map((e) => e.day)).size,
     streak: streakFrom(activeDays, now),
     byCategory,
   };

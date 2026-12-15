@@ -11,8 +11,8 @@ describe('neonify', () => {
   });
   it('turns the city dark', () => {
     const bg = style.layers.find((l) => l.type === 'background') as unknown as { paint: Record<string, string> };
-    expect(bg.paint['background-color']).toBe('#0a0919');
+    expect(bg.paint['background-color']).toBe('#1a1336');
     const water = style.layers.find((l) => l.type === 'fill' && l.id.includes('water')) as unknown as { paint: Record<string, string> };
-    expect(water.paint['fill-color']).toBe('#0a1a35');
+    expect(water.paint['fill-color']).toBe('#1f2a63');
   });
 });

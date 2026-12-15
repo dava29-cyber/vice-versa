@@ -1,4 +1,4 @@
-import type { DailyCompletion, Mission, Profile, Purchase, ShopItem, World, Crew } from '../game/types';
+import type { DailyCompletion, Mission, MoneyEntry, Profile, Purchase, ShopItem, World, Crew } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -13,6 +13,7 @@ export type NewMission = Omit<
 
 export type NewShopItem = Pick<ShopItem, 'title' | 'description' | 'price' | 'icon'>;
 export type NewPurchase = Pick<Purchase, 'item_id' | 'seller' | 'title' | 'price'>;
+export type NewMoney = Pick<MoneyEntry, 'day' | 'kind' | 'amount' | 'category' | 'note'>;
 export type NewDaily = Pick<DailyCompletion, 'day' | 'challenge_key' | 'xp' | 'cash' | 'proof_path'>;
 
 export interface Backend {
@@ -35,7 +36,7 @@ export interface Backend {
   patchMission(id: string, patch: Partial<Mission>): Promise<void>;
   deleteMission(id: string): Promise<void>;
   updateProfile(patch: Partial<Profile>): Promise<void>;
-  updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on'>>): Promise<void>;
+  updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal'>>): Promise<void>;
 
   uploadPhoto(blob: Blob): Promise<string>;
   photoUrl(path: string): Promise<string>;
@@ -45,6 +46,8 @@ export interface Backend {
   addPurchase(p: NewPurchase): Promise<void>;
   redeem(purchaseId: string): Promise<void>;
   completeDaily(d: NewDaily): Promise<void>;
+  addMoney(e: NewMoney): Promise<void>;
+  deleteMoney(id: string): Promise<void>;
 
   savePushSubscription(sub: PushSubscriptionJSON): Promise<void>;
   /** Push notification to another player. Never throws. */

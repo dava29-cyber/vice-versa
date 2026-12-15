@@ -12,9 +12,11 @@ require('node:fs').mkdirSync(__dirname + '/../shots', { recursive: true });
   await alex.reload();
   const sam = await ctx.newPage();
   sam.on('pageerror', (e) => errors.push('sam: ' + e.message));
-  await sam.addInitScript(() => sessionStorage.setItem('vv-demo-player', 'demo-sam'));
+  await sam.addInitScript(() => sessionStorage.setItem('vv-demo-player', 'demo-aislinn'));
   await sam.goto(BASE);
-  await alex.waitForTimeout(1500);
+  await alex.waitForTimeout(2200);
+  // both phones open on last month's money recap first
+  for (const p of [alex, sam]) { await p.bringToFront(); if (await p.$('.recap')) await p.click('.recap .btn.primary'); }
   const out = (n) => `${__dirname}/../shots/${n}.png`;
 
   // Alex sends a mission

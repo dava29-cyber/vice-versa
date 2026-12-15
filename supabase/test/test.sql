@@ -67,6 +67,21 @@ set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 do $$ begin assert (select name from public.profiles where id = '22222222-2222-2222-2222-222222222222') = 'Sam', 'cannot edit partner'; end $$;
 do $$ begin assert (select count(*) from storage.objects) = 1, 'Sam sees crew photo'; end $$;
 do $$ begin assert (select count(*) from public.push_subscriptions) = 0, 'push subs are private'; end $$;
+-- money: Sam logs, Alex can read, intruder cannot
+insert into public.money_entries (crew_id, user_id, day, kind, amount, category)
+  values ((select id from code_holder), auth.uid(), '2026-12-01', 'made', 1250.50, 'salary');
+do $$ begin
+  begin
+    insert into public.money_entries (crew_id, user_id, day, kind, amount) values ((select id from code_holder), auth.uid(), '2026-12-01', 'spent', -5);
+    raise exception 'should have failed';
+  exception when check_violation then null; end;
+end $$;
+update public.crews set monthly_goal = 800;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (select sum(amount) from public.money_entries) = 1250.50, 'Alex sees crew money'; end $$;
+do $$ begin assert (select monthly_goal from public.crews) = 800, 'goal saved'; end $$;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.money_entries) = 0, 'intruder sees no money'; end $$;
 reset role;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 6, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 7, 'realtime tables'; end $$;
 select 'ALL SQL TESTS PASSED' as result;

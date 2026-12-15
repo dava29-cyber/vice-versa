@@ -47,12 +47,19 @@ export function mkWorld(p: Partial<World> = {}): World {
     share_location: false, lat: null, lng: null, location_at: null, created_at: '2026-01-01T00:00:00Z',
   });
   return {
-    crew: { id: 'c1', name: 'Crew', invite_code: 'ABC123', started_on: '2025-06-01', created_at: '' },
+    crew: { id: 'c1', name: 'Crew', invite_code: 'ABC123', started_on: '2025-06-01', monthly_goal: 500, created_at: '' },
     profiles: [prof(A, 'Alex'), prof(B, 'Sam')],
     missions: [],
     shop: [],
     purchases: [],
     dailies: [],
+    money: [],
     ...p,
   };
+}
+
+let k = 0;
+export function mkMoney(p: Partial<import('./types').MoneyEntry>): import('./types').MoneyEntry {
+  k++;
+  return { id: `e${k}`, crew_id: 'c1', user_id: A, day: '2026-11-03', kind: 'spent', amount: 10, category: 'food', note: '', created_at: '', ...p };
 }

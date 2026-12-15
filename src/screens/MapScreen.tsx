@@ -19,7 +19,8 @@ import { distanceM, formatDistance } from '../lib/geo';
 
 maplibregl.setWorkerUrl(workerUrl);
 
-const DEFAULT_CENTER: [number, number] = [-80.1918, 25.7617];
+/** Midtown Manhattan: where the map opens before GPS answers. */
+export const DEFAULT_CENTER: [number, number] = [-73.9857, 40.7484];
 const OPEN = new Set(['offered', 'active', 'review']);
 
 type Blip =
@@ -259,7 +260,7 @@ function PickOverlay({ map }: { map: React.RefObject<maplibregl.Map | null> }) {
     if (q.trim().length < 3) { setResults([]); return; }
     const t = setTimeout(() => {
       const c = map.current?.getCenter();
-      searchPlaces(q, c ? { lat: c.lat, lng: c.lng } : position).then(setResults).catch(() => setResults([]));
+      searchPlaces(q, c ? { lat: c.lat, lng: c.lng } : position ?? { lat: DEFAULT_CENTER[1], lng: DEFAULT_CENTER[0] }).then(setResults).catch(() => setResults([]));
     }, 350);
     return () => clearTimeout(t);
   }, [q]); // eslint-disable-line react-hooks/exhaustive-deps

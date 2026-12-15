@@ -122,7 +122,7 @@ export function CrewSetup() {
         <div className="col">
           {mode === 'create' ? (
             <>
-              <div className="field"><label>Name your city</label><input className="input" placeholder="e.g. Neon Heights" value={name} onChange={(e) => setName(e.target.value)} /></div>
+              <div className="field"><label>Name your city</label><input className="input" placeholder="e.g. Empire City" value={name} onChange={(e) => setName(e.target.value)} /></div>
               <div className="field"><label>Together since (optional)</label><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
             </>
           ) : (

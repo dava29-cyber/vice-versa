@@ -1,6 +1,6 @@
 # VICE VERSA
 
-**Two players. One city. Real life.**
+**Two players. One city. Real life.** Made for David & Aislinn, New York.
 
 A private, open-world-game-style app for two people. You send each other missions:
 errands, romantic gestures, dates, adventures, dares and co-op "heists". Each one can have
@@ -22,13 +22,17 @@ It runs on iPhone as a home-screen app (a PWA), so it doesn't need the App Store
 | **Secret missions** | Hidden until you arrive at the marker, until a set time, or until accepted. |
 | **Co-op heists** | Both players are on the job and both get paid. Whoever didn't submit the proof approves it. |
 | **Wanted stars** | Heat rises as a deadline gets close. Overdue missions become **MISSION FAILED**. |
-| **Progression** | XP → levels → ranks (Tourist → Local → Hustler → Street Legend → Heartbreaker → City Icon → Living Legend → Immortal), 18 achievements, streaks, career stats, and a head-to-head comparison. |
+| **Progression** | XP → levels → ranks (Tourist → Local → Hustler → Street Legend → Heartbreaker → City Icon → Living Legend → Immortal), 19 achievements, streaks, career stats, and a head-to-head comparison. |
 | **Daily challenges** | Three per player per day, different for each of you. They reset at midnight. |
 | **Reward Shop** | Each of you stocks rewards ("20-min massage — $800"). Your partner buys them with mission cash and cashes in the voucher whenever they like. |
+| **Bank (real money)** | Each of you logs what you **made** and **spent** each day, with a category and note. You see the day's totals for each of you, the month so far, a savings goal, and a chart of what you saved or overspent each day. |
+| **Monthly recap** | The first time you open the app in a new month, a cinematic **MONTH COMPLETE** screen shows how much you saved together, how much each of you made and spent, the biggest spending category, your best day, and the comparison with the month before. Past months stay in *Monthly reports*. |
+| **Money reminders** | At about 9pm New York time, a push reminds whichever of you hasn't logged today's money yet. On the 1st, you both get a push that the monthly recap is ready. |
 | **Memories** | Every proof photo is kept in a gallery. |
 | **Cinematics** | Incoming-call screen for new missions, letterboxed MISSION PASSED / FAILED screens, rank-up screen, synthesized sound effects. |
 | **Sync & push** | Changes appear on the other phone instantly while it's open. Push notifications cover new missions, proof to review, approvals, purchases and voucher cash-ins. |
-| **Mission ideas** | The dice in the Mission Planner fills in one of 31 ready-made missions. |
+| **Mission ideas** | The dice in the Mission Planner fills in one of 39 ready-made missions, including New York ones (Staten Island Ferry at golden hour, Brooklyn Bridge at dawn, pizza crawl, Five Borough Challenge…). |
+| **New York map** | The map opens on Midtown Manhattan until GPS answers, and place search prefers New York results. |
 
 All XP, cash, streaks and achievements are **calculated from your shared mission history**,
 never stored separately, so the two phones can't disagree.
@@ -37,8 +41,8 @@ never stored separately, so the two phones can't disagree.
 
 ## Try it right now (demo mode)
 
-With no backend configured, the app runs in **demo mode**: a sample crew ("Alex" and "Sam")
-stored only in that browser. Open it in **two tabs** and play one player in each (tap
+With no backend configured, the app runs in **demo mode**: a sample crew ("David" and "Aislinn",
+with missions around Manhattan and Brooklyn and about eleven weeks of sample money) stored only in that browser. Open it in **two tabs** and play one player in each (tap
 the yellow *Demo* tag on the map to switch). Send a mission in one tab and the other tab
 "rings".
 
@@ -70,9 +74,9 @@ Create a **private** repository and push this folder to it (or let Claude push i
    - the **anon / publishable** key
    - the **service_role / secret** key (keep this private: it's only for the server)
 
-### 3. Push-notification keys
-Your key pair is already generated in `.secrets/vapid-keys.txt`. This folder is git-ignored, so it never goes to GitHub.
-To make a new pair, run `npx web-push generate-vapid-keys`.
+### 3. Secret keys
+Your push-notification keys and reminder secret are already generated in `.secrets/vercel-secrets.txt`.
+This folder is git-ignored, so it never goes to GitHub. To make a new push key pair, run `npx web-push generate-vapid-keys`.
 
 ### 4. Deploy (Vercel)
 1. Go to **vercel.com** → *Add New → Project* → import your GitHub repository. It detects Vite automatically.
@@ -83,8 +87,9 @@ To make a new pair, run `npx web-push generate-vapid-keys`.
    | `VITE_SUPABASE_URL` | Supabase Project URL |
    | `VITE_SUPABASE_ANON_KEY` | Supabase anon / publishable key |
    | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service_role / secret key |
-   | `VITE_VAPID_PUBLIC_KEY` | from `.secrets/vapid-keys.txt` |
-   | `VAPID_PRIVATE_KEY` | from `.secrets/vapid-keys.txt` |
+   | `VITE_VAPID_PUBLIC_KEY` | from `.secrets/vercel-secrets.txt` |
+   | `VAPID_PRIVATE_KEY` | from `.secrets/vercel-secrets.txt` |
+   | `CRON_SECRET` | from `.secrets/vercel-secrets.txt` (protects the scheduled money reminders) |
    | `VAPID_SUBJECT` | `mailto:` + your email, e.g. `mailto:you@example.com` |
 
 3. Click **Deploy**. You'll get a URL like `https://vice-versa-xyz.vercel.app`.
@@ -100,6 +105,10 @@ Supabase → **Authentication → URL Configuration** → set **Site URL** to yo
 5. **Player 2:** same steps, but choose *Join with code*.
 6. On each phone: **Phone tab → Push notifications → Enable**, then allow location when the map asks.
 
+Vercel runs the two scheduled reminders from `vercel.json` automatically. The free plan allows them, but may deliver each within the hour rather than to the minute.
+
+**Updating an existing setup:** after pulling a new version, run `supabase/schema.sql` in the SQL Editor again. It only adds what's missing (for example the money table) and never deletes data.
+
 That's it. To change anything later, push to GitHub and Vercel redeploys. The phones pick up the new version the next time the app is opened.
 
 ---
@@ -110,6 +119,7 @@ That's it. To change anything later, push to GitHub and Vercel redeploys. The ph
   *Workaround:* in the Shortcuts app, create a personal automation "When I arrive at [place]" → *Open URL* → your app URL. It opens the app as you arrive.
 - **The free Supabase plan pauses a project after 7 days with no activity.** Normal use keeps it awake. If it does pause, click *Restore* in the Supabase dashboard; nothing is lost.
 - **Map data** © OpenStreetMap contributors, tiles from OpenFreeMap. Place search uses Photon by Komoot. Neither needs an API key.
+- **The Bank is for real money and is separate from mission cash.** Mission cash ($ next to your name on the map) is game money for the Reward Shop. Nothing connects to a real bank account; you log amounts by hand.
 - **Privacy:** every table is locked to your crew by row-level security. Photos are in a private bucket and are only shown through short-lived signed links. A third person can't join a crew that already has two players.
 
 ---
@@ -117,13 +127,14 @@ That's it. To change anything later, push to GitHub and Vercel redeploys. The ph
 ## Project layout
 
 ```
-src/game/        rules, as plain tested functions: missions, XP/levels, wanted stars, stats, achievements, dailies, ideas
+src/game/        rules, as plain tested functions: missions, XP/levels, wanted stars, stats, achievements, dailies, ideas, money
 src/backend/     Backend interface → supabase.ts (live) and demo.ts (localStorage, two tabs = two phones)
 src/screens/     Map, Jobs, Mission sheet, Mission Planner, Stats, Phone, onboarding
 src/overlays/    Incoming call, Mission Passed/Failed, Rank up
 src/lib/         map style + place search, photo compression, push, sound effects, geo helpers
 src/sw.ts        service worker: offline app shell + push notifications
 api/notify.ts    Vercel function that sends Web Push to your partner
+api/cron.ts      scheduled money reminders (daily) and recap push (monthly)
 supabase/        schema.sql (+ tests that run it on a local Postgres)
 ```
 

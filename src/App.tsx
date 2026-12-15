@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore, type Tab } from './store';
 import { MapScreen } from './screens/MapScreen';
 import { JobsScreen } from './screens/JobsScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { PhoneScreen } from './screens/PhoneScreen';
+import { BankScreen } from './screens/BankScreen';
 import { MissionSheet } from './screens/MissionSheet';
 import { Composer } from './screens/Composer';
 import { Auth, Boot, CrewSetup } from './screens/Onboarding';
@@ -16,12 +17,16 @@ import { sfx } from './lib/sound';
 
 export default function App() {
   const s = useStore();
+  // Hold the title card for a moment on launch, like a game's loading screen.
+  const [intro, setIntro] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setIntro(false), 1400); return () => clearTimeout(t); }, []);
+  const booting = s.phase === 'boot' || intro;
   return (
-    <div className="app grain" onPointerDown={() => sfx.unlock()}>
-      {s.phase === 'boot' && <Boot />}
-      {s.phase === 'signed-out' && <Auth />}
-      {s.phase === 'no-crew' && <CrewSetup />}
-      {s.phase === 'ready' && <Game />}
+    <div className="app" onPointerDown={() => sfx.unlock()}>
+      {booting && <Boot />}
+      {!booting && s.phase === 'signed-out' && <Auth />}
+      {!booting && s.phase === 'no-crew' && <CrewSetup />}
+      {!booting && s.phase === 'ready' && <Game />}
       <Toasts />
     </div>
   );
@@ -41,6 +46,7 @@ function Game() {
   const tabs: { id: Tab; icon: string; label: string }[] = [
     { id: 'map', icon: 'map', label: 'Map' },
     { id: 'jobs', icon: 'jobs', label: 'Jobs' },
+    { id: 'bank', icon: 'bank', label: 'Bank' },
     { id: 'progress', icon: 'stats', label: 'Stats' },
     { id: 'phone', icon: 'phone', label: 'Phone' },
   ];
@@ -50,14 +56,15 @@ function Game() {
     <>
       <MapScreen visible={tab === 'map'} />
       {tab === 'jobs' && <JobsScreen />}
+      {tab === 'bank' && <BankScreen />}
       {tab === 'progress' && <ProgressScreen />}
       {tab === 'phone' && <PhoneScreen />}
 
       {!picking && (
         <nav className="tabbar">
-          {tabs.slice(0, 2).map((t) => <TabBtn key={t.id} t={t} badge={t.id === 'jobs' ? badge : 0} />)}
+          {tabs.slice(0, 3).map((t) => <TabBtn key={t.id} t={t} badge={t.id === 'jobs' ? badge : 0} />)}
           <button className="tab-plus" aria-label="New mission" onClick={() => s.openComposer()}><Icon name="plus" size={30} /></button>
-          {tabs.slice(2).map((t) => <TabBtn key={t.id} t={t} badge={0} />)}
+          {tabs.slice(3).map((t) => <TabBtn key={t.id} t={t} badge={0} />)}
         </nav>
       )}
       {backend.mode === 'demo' && !picking && tab === 'map' && <div className="demo-tag hud" onClick={() => backend.switchPlayer?.()}>Demo · playing as {s.me?.name} ⇄</div>}

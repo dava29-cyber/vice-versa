@@ -20,6 +20,7 @@ export interface Crew {
   name: string;
   invite_code: string;
   started_on: string | null; // YYYY-MM-DD, the day you got together
+  monthly_goal: number | null; // real-money savings goal per month
   created_at: string;
 }
 
@@ -107,6 +108,21 @@ export interface DailyCompletion {
   created_at: string;
 }
 
+export type MoneyKind = 'made' | 'spent';
+
+/** Real-life money, logged by hand. */
+export interface MoneyEntry {
+  id: string;
+  crew_id: string;
+  user_id: string;
+  day: string; // YYYY-MM-DD
+  kind: MoneyKind;
+  amount: number;
+  category: string;
+  note: string;
+  created_at: string;
+}
+
 export interface World {
   crew: Crew;
   profiles: Profile[];
@@ -114,4 +130,5 @@ export interface World {
   shop: ShopItem[];
   purchases: Purchase[];
   dailies: DailyCompletion[];
+  money: MoneyEntry[];
 }

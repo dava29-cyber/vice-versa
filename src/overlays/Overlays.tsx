@@ -7,6 +7,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { Photo } from '../components/Photo';
 import { sfx } from '../lib/sound';
+import { categoryLabel, formatMoney, monthLabel, monthSummary } from '../game/money';
 
 function useCountUp(target: number, ms = 1200, delay = 600) {
   const [v, setV] = useState(0);
@@ -37,6 +38,7 @@ function OverlayView({ o }: { o: Overlay }) {
     case 'passed': return <Passed o={o} />;
     case 'failed': return <Failed o={o} />;
     case 'levelup': return <LevelUp level={o.level} />;
+    case 'month': return <MonthRecap month={o.month} />;
   }
 }
 
@@ -120,6 +122,53 @@ function LevelUp({ level }: { level: number }) {
         <div className="display levelup-num sunset-text">{level}</div>
         <div className="display" style={{ fontSize: 34 }}>{rankTitle(level)}</div>
         <div className="hud mute tap-hint">Tap to continue</div>
+      </div>
+    </div>
+  );
+}
+
+function MonthRecap({ month }: { month: string }) {
+  const { world, dismissOverlay } = useStore();
+  const sm = world ? monthSummary(world, month) : null;
+  const saved = useCountUp(Math.round(Math.abs(sm?.saved ?? 0)), 1400, 700);
+  useEffect(() => { if (sm && sm.saved >= 0) sfx.passed(); else sfx.failed(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!world || !sm) return null;
+  const people = world.profiles.map((p) => ({ p, t: sm.byUser[p.id] ?? { made: 0, spent: 0, saved: 0 } }));
+  const diff = sm.saved - sm.previous.saved;
+  const hadPrevious = sm.previous.made > 0 || sm.previous.spent > 0;
+  return (
+    <div className="ov ov-cinema recap" onClick={dismissOverlay}>
+      <div className="ov-center recap-inner" onClick={(e) => e.stopPropagation()}>
+        <div className="hud recap-kicker">Month complete</div>
+        <div className="display recap-month">{monthLabel(month, 'long')}</div>
+        <div className="label" style={{ marginTop: 14 }}>{sm.saved >= 0 ? 'You saved together' : 'You overspent by'}</div>
+        <div className="display recap-saved">{sm.saved < 0 ? '−' : ''}${saved.toLocaleString('en-US')}</div>
+        {sm.goal != null && (
+          <div className={`recap-goal hud ${sm.goalMet ? 'met' : ''}`}>
+            <Icon name={sm.goalMet ? 'trophy' : 'target'} size={15} /> {sm.goalMet ? `Goal of ${formatMoney(sm.goal)} smashed` : `${formatMoney(sm.goal - sm.saved)} short of the ${formatMoney(sm.goal)} goal`}
+          </div>
+        )}
+        <div className="recap-grid">
+          <div><div className="label">Made</div><div className="hud recap-num tnum">{formatMoney(sm.made)}</div></div>
+          <div><div className="label">Spent</div><div className="hud recap-num tnum">{formatMoney(sm.spent)}</div></div>
+          <div><div className="label">Kept</div><div className="hud recap-num">{Math.round(sm.savingsRate * 100)}%</div></div>
+        </div>
+        <div className="recap-people">
+          {people.map(({ p, t }) => (
+            <div key={p.id} className="recap-person">
+              <Avatar p={p} size={34} />
+              <div className="hud" style={{ fontSize: 15 }}>{p.name}</div>
+              <div className="hud dim tnum" style={{ fontSize: 13 }}>+{formatMoney(t.made)} / −{formatMoney(t.spent)}</div>
+            </div>
+          ))}
+        </div>
+        <div className="recap-facts">
+          {hadPrevious && <div><Icon name="stats" size={15} /> {diff >= 0 ? `${formatMoney(diff)} more saved than last month` : `${formatMoney(-diff)} less saved than last month`}</div>}
+          {sm.topSpend && <div><Icon name="cash" size={15} /> Biggest spend: {categoryLabel('spent', sm.topSpend.category)} ({formatMoney(sm.topSpend.amount)})</div>}
+          {sm.bestDay && sm.bestDay.saved > 0 && <div><Icon name="star" size={15} /> Best day: {new Date(sm.bestDay.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} (+{formatMoney(sm.bestDay.saved)})</div>}
+          <div><Icon name="target" size={15} /> {sm.missionsPassed} missions passed · {sm.daysLogged} days logged</div>
+        </div>
+        <button className="btn primary" style={{ marginTop: 20 }} onClick={dismissOverlay}>Continue</button>
       </div>
     </div>
   );

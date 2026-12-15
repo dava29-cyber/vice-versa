@@ -10,15 +10,17 @@ import {
 import { partnerOf, playerIds, playerTotals, type PlayerTotals } from './game/stats';
 import { distanceM, type LatLng } from './lib/geo';
 import { sfx } from './lib/sound';
+import { monthKey, prevMonth } from './game/money';
 
-export type Tab = 'map' | 'jobs' | 'progress' | 'phone';
+export type Tab = 'map' | 'jobs' | 'bank' | 'progress' | 'phone';
 export type Phase = 'boot' | 'signed-out' | 'no-crew' | 'ready';
 
 export type Overlay =
   | { kind: 'incoming'; mission: Mission }
   | { kind: 'passed'; mission: Mission }
   | { kind: 'failed'; mission: Mission }
-  | { kind: 'levelup'; level: number };
+  | { kind: 'levelup'; level: number }
+  | { kind: 'month'; month: string };
 
 export interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info' }
 
@@ -46,6 +48,7 @@ interface Store {
   pickLocation: (initial: LatLng | null) => Promise<{ lat: number; lng: number; name: string } | null>;
   overlays: Overlay[];
   dismissOverlay: () => void;
+  showMonthRecap: (month: string) => void;
   toasts: Toast[];
   toast: (text: string, tone?: Toast['tone']) => void;
   refresh: () => Promise<void>;
@@ -65,13 +68,17 @@ export const useStore = () => {
 
 const seenKey = (uid: string) => `vv-seen-${uid}`;
 const levelKey = (uid: string) => `vv-level-${uid}`;
+const recapKey = (uid: string) => `vv-recap-${uid}`;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>('boot');
   const [session, setSession] = useState<Session | null>(null);
   const [world, setWorld] = useState<World | null>(null);
   const [myProfile, setMyProfile] = useState<Profile | null>(null);
-  const [tab, setTab] = useState<Tab>('map');
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = new URLSearchParams(location.search).get('tab');
+    return t === 'jobs' || t === 'bank' || t === 'progress' || t === 'phone' ? t : 'map';
+  });
   const [openMissionId, openMission] = useState<string | null>(
     () => new URLSearchParams(location.search).get('mission'),
   );
@@ -120,6 +127,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const prev = Number(localStorage.getItem(levelKey(uid)) ?? 0);
     if (prev && lvl > prev) queue.push({ kind: 'levelup', level: lvl });
     localStorage.setItem(levelKey(uid), String(lvl));
+
+    // First open in a new month: show last month's money recap once.
+    const lastMonth = prevMonth(monthKey(new Date()));
+    if (localStorage.getItem(recapKey(uid)) !== lastMonth && w.money.some((e) => monthKey(e.day) === lastMonth)) {
+      queue.push({ kind: 'month', month: lastMonth });
+    }
+    localStorage.setItem(recapKey(uid), lastMonth);
 
     if (queue.length) {
       const first = queue[0];
@@ -311,6 +325,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     closeComposer: () => setComposer({ open: false }),
     pick, pickLocation,
     overlays, dismissOverlay: () => setOverlays((o) => o.slice(1)),
+    showMonthRecap: (month) => setOverlays((o) => [{ kind: 'month', month }, ...o]),
     toasts, toast, refresh, act, createMission, toggleObjective, startLocation, run,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

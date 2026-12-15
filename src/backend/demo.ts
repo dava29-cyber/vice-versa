@@ -1,16 +1,16 @@
 import type { Backend } from './types';
-import type { Mission, World } from '../game/types';
+import type { Mission, MoneyEntry, World } from '../game/types';
 import { missionRewards } from '../game/progression';
 import { dayKey } from '../game/stats';
 
 /**
  * Demo mode: the whole crew lives in this browser's localStorage.
- * Each tab plays one player, so two tabs side by side behave like two phones.
+ * Each tab plays one player (David or Aislinn), so two tabs side by side behave like two phones.
  */
-const DB_KEY = 'vv-demo-db-v1';
+const DB_KEY = 'vv-demo-db-v2';
 const PLAYER_KEY = 'vv-demo-player';
-export const DEMO_P1 = 'demo-alex';
-export const DEMO_P2 = 'demo-sam';
+export const DEMO_P1 = 'demo-david';
+export const DEMO_P2 = 'demo-aislinn';
 
 type Db = World;
 
@@ -29,6 +29,38 @@ export function demoPhoto(seed: number, label: string): string {
 ${[0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="${i * 90 + 10}" y="${560 - (i % 3) * 50}" width="60" height="${240 + (i % 3) * 50}" fill="#1c1030"/>`).join('')}
 <text x="30" y="760" font-family="Arial Black,Arial" font-size="38" fill="#fff" opacity=".9">${label}</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+function rng(seedNum: number) {
+  let x = seedNum >>> 0 || 1;
+  return () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) % 10000) / 10000; };
+}
+
+/** About eleven weeks of believable New York money for the demo players. */
+function seedMoney(crew_id: string, now: number): MoneyEntry[] {
+  const r = rng(20261215);
+  const out: MoneyEntry[] = [];
+  const add = (user_id: string, day: string, kind: 'made' | 'spent', amount: number, category: string, note = '') =>
+    out.push({ id: uuid(), crew_id, user_id, day, kind, amount: Math.round(amount * 100) / 100, category, note, created_at: day + 'T20:00:00Z' });
+  for (let back = 80; back >= 0; back--) {
+    const d = new Date(now - back * 86_400_000);
+    const day = dayKey(d);
+    const dom = d.getDate();
+    const weekend = d.getDay() === 0 || d.getDay() === 6;
+    if (dom === 1) { add(DEMO_P1, day, 'spent', 1650, 'rent', 'Rent (my half)'); add(DEMO_P2, day, 'spent', 1650, 'rent', 'Rent (my half)'); }
+    if (dom === 1 || dom === 15) add(DEMO_P1, day, 'made', 2480, 'salary', 'Paycheck');
+    if (dom === 5 || dom === 20) add(DEMO_P2, day, 'made', 2260, 'salary', 'Paycheck');
+    if (dom === 12) add(DEMO_P2, day, 'spent', 89, 'rent', 'Con Ed + internet');
+    if (back % 9 === 3) add(DEMO_P2, day, 'made', 120 + Math.round(r() * 180), 'side', 'Photo shoot');
+    if (back % 13 === 6) add(DEMO_P1, day, 'made', 75 + Math.round(r() * 100), 'side', 'Sold stuff online');
+    if (!weekend) { add(DEMO_P1, day, 'spent', 5.8, 'transport', 'Subway'); add(DEMO_P2, day, 'spent', 5.8, 'transport', 'Subway'); }
+    add(DEMO_P1, day, 'spent', 9 + r() * 22, 'food', r() < 0.5 ? 'Bodega lunch' : 'Coffee + bagel');
+    add(DEMO_P2, day, 'spent', 7 + r() * 20, 'food', r() < 0.5 ? 'Lunch' : 'Matcha');
+    if (d.getDay() === 0) add(r() < 0.5 ? DEMO_P1 : DEMO_P2, day, 'spent', 85 + r() * 70, 'groceries', 'Trader Joe’s');
+    if (weekend && r() < 0.8) add(r() < 0.5 ? DEMO_P1 : DEMO_P2, day, 'spent', 60 + r() * 110, 'fun', r() < 0.5 ? 'Dinner in the Village' : 'Drinks in Williamsburg');
+    if (r() < 0.12) add(r() < 0.5 ? DEMO_P1 : DEMO_P2, day, 'spent', 30 + r() * 120, 'shopping', 'SoHo');
+  }
+  return out;
 }
 
 function seed(): Db {
@@ -58,33 +90,33 @@ function seed(): Db {
     });
 
   return {
-    crew: { id: crew_id, name: 'Neon Heights', invite_code: 'DEMO42', started_on: day(-612), created_at: iso(-24 * 90) },
+    crew: { id: crew_id, name: 'Empire City', invite_code: 'NYC423', started_on: day(-612), monthly_goal: 1500, created_at: iso(-24 * 90) },
     profiles: [
-      { id: DEMO_P1, crew_id, name: 'Alex', title: 'Getaway Driver', color: '#ff2e88', avatar_path: null, share_location: true, lat: 25.7743, lng: -80.1937, location_at: iso(-0.1), created_at: iso(-2000) },
-      { id: DEMO_P2, crew_id, name: 'Sam', title: 'The Mastermind', color: '#2de2e6', avatar_path: null, share_location: true, lat: 25.7891, lng: -80.1402, location_at: iso(-0.3), created_at: iso(-2000) },
+      { id: DEMO_P1, crew_id, name: 'David', title: 'The Getaway Driver', color: '#5ec8ff', avatar_path: null, share_location: true, lat: 40.7411, lng: -73.9897, location_at: iso(-0.1), created_at: iso(-2000) },
+      { id: DEMO_P2, crew_id, name: 'Aislinn', title: 'The Mastermind', color: '#ff7eb6', avatar_path: null, share_location: true, lat: 40.7265, lng: -73.9815, location_at: iso(-0.3), created_at: iso(-2000) },
     ],
     missions: [
-      base({ category: 'romance', title: 'Breakfast Ambush', briefing: 'Strike at dawn. Breakfast in bed before I wake up. Coffee strength: dangerous.', difficulty: 3, objectives: obj('Wake up first', 'Make breakfast', 'Serve it in bed'), deadline: iso(16), requires_proof: true, reward_text: 'I do the dishes all weekend' }),
-      base({ category: 'errand', title: 'Supply Drop', briefing: 'The safehouse fridge is empty. Restock before dinner or face the consequences.', status: 'active', accepted_at: iso(-3), objectives: [{ id: '0', text: 'Grab the list', done: true }, { id: '1', text: 'Hit the store', done: false }, { id: '2', text: 'Unload at home', done: false }], lat: 25.7682, lng: -80.2052, place_name: 'Brickell Market', deadline: iso(1.5), created_at: iso(-8) }),
-      base({ created_by: DEMO_P1, assignee: DEMO_P2, category: 'date', title: 'Rooftop Rendezvous', briefing: 'Find the best skyline view in town and take me there at sunset.', difficulty: 3, status: 'active', accepted_at: iso(-10), objectives: obj('Scout the location', 'Arrive before sunset', 'Drinks with a view'), lat: 25.7907, lng: -80.13, place_name: 'South Beach rooftops', deadline: iso(50), reward_text: 'Winner picks the next movie' }),
-      base({ created_by: DEMO_P1, assignee: null, category: 'heist', title: 'The Big Score', briefing: 'Full day trip, planned together. Route, budget, playlist, food. No loose ends.', difficulty: 5, status: 'active', accepted_at: iso(-30), objectives: obj('Choose the target town', 'Set the budget', 'Build the playlist', 'Execute the trip'), lat: 25.7617, lng: -80.1918, place_name: 'Downtown', deadline: iso(24 * 9) }),
-      base({ category: 'adventure', title: 'Classified', briefing: 'Get to the marker. The rest will be revealed when you arrive. Bring a jacket.', difficulty: 4, is_secret: true, status: 'active', accepted_at: iso(-2), lat: 25.7814, lng: -80.187, place_name: 'Somewhere in the park', radius_m: 200, deadline: iso(30) }),
-      base({ created_by: DEMO_P1, assignee: DEMO_P2, category: 'romance', title: 'Flower Run', briefing: 'Acquire flowers. Not from a gas station.', status: 'review', accepted_at: iso(-6), submitted_by: DEMO_P2, submitted_at: iso(-1), proof_path: 'demo:3:Flowers delivered', proof_note: 'Florist on 5th. You owe me.', requires_proof: true, objectives: obj('Find a florist', 'Surprise delivery') }),
-      done({ category: 'date', title: 'Arcade Showdown', difficulty: 2, lat: 25.8, lng: -80.2 }, 0, 0, 'Arcade night'),
+      base({ category: 'romance', title: 'Breakfast Ambush', briefing: 'Strike at dawn. Breakfast in bed before I wake up. Bagels from the good place, not the corner one.', difficulty: 3, objectives: obj('Wake up first', 'Bagel run', 'Serve it in bed'), deadline: iso(16), requires_proof: true, reward_text: 'I do the dishes all weekend' }),
+      base({ category: 'errand', title: 'Supply Drop', briefing: 'The fridge is empty. Restock before dinner or face the consequences.', status: 'active', accepted_at: iso(-3), objectives: [{ id: '0', text: 'Grab the list', done: true }, { id: '1', text: 'Hit Whole Foods', done: false }, { id: '2', text: 'Unload at home', done: false }], lat: 40.7353, lng: -73.9903, place_name: 'Whole Foods, Union Square', deadline: iso(1.5), created_at: iso(-8) }),
+      base({ created_by: DEMO_P1, assignee: DEMO_P2, category: 'date', title: 'Rooftop Rendezvous', briefing: 'Find the best skyline view in Manhattan and take me there at sunset.', difficulty: 3, status: 'active', accepted_at: iso(-10), objectives: obj('Scout the rooftop', 'Arrive before sunset', 'Drinks with a view'), lat: 40.7593, lng: -73.9794, place_name: 'Top of the Rock', deadline: iso(50), reward_text: 'Winner picks the next movie' }),
+      base({ created_by: DEMO_P1, assignee: null, category: 'heist', title: 'The Big Score', briefing: 'Plan the perfect Brooklyn day together: DUMBO, the bridge, pizza, sunset. No loose ends.', difficulty: 5, status: 'active', accepted_at: iso(-30), objectives: obj('Pick the route', 'Set the budget', 'Build the playlist', 'Execute the day'), lat: 40.7033, lng: -73.9881, place_name: 'DUMBO', deadline: iso(24 * 9) }),
+      base({ category: 'adventure', title: 'Classified', briefing: 'Meet me at Bow Bridge at 6. Bring a jacket. That’s all you get.', difficulty: 4, is_secret: true, status: 'active', accepted_at: iso(-2), lat: 40.7756, lng: -73.9719, place_name: 'Somewhere in Central Park', radius_m: 200, deadline: iso(30) }),
+      base({ created_by: DEMO_P1, assignee: DEMO_P2, category: 'romance', title: 'Flower Run', briefing: 'Acquire flowers. Not from the bodega.', status: 'review', accepted_at: iso(-6), submitted_by: DEMO_P2, submitted_at: iso(-1), proof_path: 'demo:3:Flowers delivered', proof_note: 'Union Square greenmarket. You owe me.', requires_proof: true, objectives: obj('Find a florist', 'Surprise delivery') }),
+      done({ category: 'date', title: 'Arcade Showdown', difficulty: 2, lat: 40.7187, lng: -73.9579, place_name: 'Williamsburg' }, 0, 0, 'Arcade night'),
       done({ category: 'romance', title: 'The Love Letter', difficulty: 3, created_by: DEMO_P1, assignee: DEMO_P2 }, 1, 1, 'Love letter'),
-      done({ category: 'adventure', title: 'Sunrise Mission', difficulty: 4, assignee: null, created_by: DEMO_P2 }, 2, 2, 'Sunrise'),
-      done({ category: 'errand', title: 'Clean Getaway', difficulty: 2 }, 3),
+      done({ category: 'adventure', title: 'Sunrise on the Bridge', difficulty: 4, assignee: null, created_by: DEMO_P2, lat: 40.7061, lng: -73.9969 }, 2, 2, 'Brooklyn Bridge'),
+      done({ category: 'errand', title: 'Laundry Heist', difficulty: 2 }, 3),
       done({ category: 'challenge', title: '10K Steps', difficulty: 2, created_by: DEMO_P1, assignee: DEMO_P2 }, 4, 4, '10,412 steps'),
-      done({ category: 'date', title: 'Night Market', difficulty: 3 }, 6, 0, 'Night market'),
+      done({ category: 'date', title: 'Pizza Crawl', difficulty: 3, lat: 40.7306, lng: -74.0027 }, 6, 0, 'Pizza crawl'),
       base({ category: 'challenge', title: 'Cold Plunge', status: 'failed', deadline: iso(-48), created_at: iso(-72) }),
     ],
     shop: [
       { id: uuid(), crew_id, owner: DEMO_P2, title: '20-min massage', description: 'Shoulders, back, no time-outs.', price: 800, icon: 'hand', created_at: iso(-100) },
       { id: uuid(), crew_id, owner: DEMO_P2, title: 'Breakfast in bed', description: 'Delivered with the good coffee.', price: 1500, icon: 'coffee', created_at: iso(-100) },
       { id: uuid(), crew_id, owner: DEMO_P2, title: 'You pick the movie', description: 'No vetoes. No complaints.', price: 300, icon: 'film', created_at: iso(-100) },
-      { id: uuid(), crew_id, owner: DEMO_P1, title: 'Dinner on me', description: 'Anywhere you want.', price: 2000, icon: 'utensils', created_at: iso(-100) },
+      { id: uuid(), crew_id, owner: DEMO_P1, title: 'Dinner on me', description: 'Anywhere in the city.', price: 2000, icon: 'utensils', created_at: iso(-100) },
       { id: uuid(), crew_id, owner: DEMO_P1, title: 'Get out of chores', description: 'One full day off chores.', price: 1000, icon: 'sparkles', created_at: iso(-100) },
-      { id: uuid(), crew_id, owner: DEMO_P1, title: 'Car wash service', description: 'Inside and out.', price: 600, icon: 'car', created_at: iso(-100) },
+      { id: uuid(), crew_id, owner: DEMO_P1, title: 'Laundry service', description: 'I carry it to the laundromat. Both ways.', price: 600, icon: 'bag', created_at: iso(-100) },
     ],
     purchases: [
       { id: uuid(), crew_id, item_id: null, buyer: DEMO_P1, seller: DEMO_P2, title: 'You pick the movie', price: 300, status: 'owned', created_at: iso(-20), redeemed_at: null },
@@ -92,6 +124,7 @@ function seed(): Db {
     dailies: [1, 2, 3, 5].map((d, i) => ({
       id: uuid(), crew_id, user_id: DEMO_P1, day: day(-d), challenge_key: 'seed' + i, xp: 40, cash: 50, proof_path: null, created_at: iso(-24 * d),
     })),
+    money: seedMoney(crew_id, now),
   };
 }
 
@@ -203,6 +236,10 @@ export function createDemoBackend(): Backend {
         db.dailies.push({ ...d, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() });
       });
     },
+    async addMoney(e) {
+      write((db) => { db.money ??= []; db.money.push({ ...e, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
+    },
+    async deleteMoney(id) { write((db) => { db.money = (db.money ?? []).filter((x) => x.id !== id); }); },
     async savePushSubscription() {},
     async notify() {},
     switchPlayer() {

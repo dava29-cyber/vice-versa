@@ -7,24 +7,18 @@ const icon = (rounded) => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1a0833"/><stop offset=".55" stop-color="#5a1050"/><stop offset="1" stop-color="#ff4e7a"/>
+      <stop offset="0" stop-color="#2b1856"/><stop offset=".4" stop-color="#6b2c7a"/><stop offset=".72" stop-color="#e8628f"/><stop offset="1" stop-color="#ffb27a"/>
     </linearGradient>
-    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff2e88"/>
-    </linearGradient>
-    <linearGradient id="txt" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ff2e88"/><stop offset=".6" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ffd23f"/>
-    </linearGradient>
-    <clipPath id="sunclip"><rect x="0" y="0" width="512" height="330"/></clipPath>
+    <radialGradient id="sun" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#ffd47a"/><stop offset=".7" stop-color="#ff9a8b" stop-opacity=".8"/><stop offset="1" stop-color="#ff6fb1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="city" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1748"/><stop offset="1" stop-color="#130c26"/></linearGradient>
   </defs>
   <rect width="512" height="512" rx="${rounded ? 110 : 0}" fill="url(#sky)"/>
-  <g clip-path="url(#sunclip)">
-    <circle cx="256" cy="300" r="150" fill="url(#sun)"/>
-    ${[0,1,2,3,4,5].map(i=>`<rect x="0" y="${232+i*18}" width="512" height="${4+i*2}" fill="#5a1050"/>`).join('')}
-  </g>
-  <path d="M0 330 L40 330 L40 270 L80 270 L80 300 L120 300 L120 230 L150 230 L150 310 L200 310 L200 255 L230 255 L230 200 L250 200 L250 255 L290 255 L290 290 L330 290 L330 240 L370 240 L370 300 L410 300 L410 262 L450 262 L450 320 L512 320 L512 512 L0 512 Z" fill="#0b0618"/>
-  <g transform="translate(256 430) skewX(-10) rotate(-5)">
-    <text x="0" y="-8" text-anchor="middle" font-family="Anton" font-size="150" fill="#fff" style="paint-order:stroke" stroke="#ff2e88" stroke-width="6">VV</text>
+  <circle cx="256" cy="300" r="210" fill="url(#sun)"/>
+  <path fill="url(#city)" d="M0 400 L26 400 L26 350 L50 350 L50 372 L72 372 L72 320 L96 320 L96 360 L116 360 L116 300 L126 300 L126 270 L131 270 L131 196 L136 270 L141 270 L141 300 L152 300 L152 352 L176 352 L176 332 L198 332 L198 372 L226 372 L226 330 L246 330 L246 380 L272 380 L272 314 L286 314 L286 286 L296 286 L296 252 L301 236 L306 252 L306 286 L316 286 L316 314 L330 314 L330 360 L356 360 L356 336 L378 336 L378 370 L404 370 L404 318 L428 318 L428 350 L456 350 L456 384 L486 384 L486 344 L512 344 L512 512 L0 512 Z"/>
+  <g transform="translate(256 470) rotate(-4)">
+    <text x="0" y="0" text-anchor="middle" font-family="Anton" font-size="120" fill="#fff" letter-spacing="4" style="filter:drop-shadow(0 6px 18px rgba(255,111,177,.8))">VV</text>
   </g>
 </svg>`;
 

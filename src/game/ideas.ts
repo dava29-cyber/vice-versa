@@ -10,6 +10,15 @@ export interface MissionIdea {
 }
 
 export const IDEAS: MissionIdea[] = [
+  // New York specials
+  { category: 'date', title: 'Ferry at Golden Hour', briefing: 'Staten Island Ferry at sunset. Free ride, best view of the skyline and the Statue. Snacks on board.', objectives: ['Get to Whitehall Terminal', 'Catch the sunset ferry', 'Photo with the skyline'], difficulty: 2 },
+  { category: 'adventure', title: 'Bridge at Dawn', briefing: 'Walk the Brooklyn Bridge before the crowds. Coffee in hand, Manhattan waking up.', objectives: ['Alarm before sunrise', 'Cross the bridge', 'Breakfast in DUMBO'], difficulty: 4 },
+  { category: 'date', title: 'Pizza Crawl', briefing: 'Three slices, three neighborhoods, one winner. Rate every slice out of 10.', objectives: ['Slice #1', 'Slice #2', 'Slice #3', 'Crown the champion'], difficulty: 3, reward: 'Loser buys the next pie' },
+  { category: 'adventure', title: 'Coney Island Run', briefing: 'Boardwalk, the Wonder Wheel and a Nathan’s hot dog. Ocean air mandatory.', objectives: ['Ride the Q to the end', 'Wonder Wheel', 'Hot dog on the boardwalk'], difficulty: 3 },
+  { category: 'romance', title: 'Central Park Picnic', briefing: 'Blanket, playlist, snacks from the good deli. Find our spot on the Great Lawn or Sheep Meadow.', objectives: ['Pack the picnic', 'Claim a spot', 'Phones away for an hour'], difficulty: 3 },
+  { category: 'errand', title: 'Bodega Run', briefing: 'Mission critical: the essentials from the corner bodega. Say hi to the cat.', objectives: ['Get the list', 'Bodega run', 'Pet the bodega cat'], difficulty: 1 },
+  { category: 'challenge', title: 'Five Borough Challenge', briefing: 'Set foot in all five boroughs in one day. Photo proof in each.', objectives: ['Manhattan', 'Brooklyn', 'Queens', 'The Bronx', 'Staten Island'], difficulty: 5 },
+  { category: 'heist', title: 'Smorgasburg Sweep', briefing: 'Hit Smorgasburg together with a strict budget. Each of us picks three stalls.', objectives: ['Agree the budget', 'Your 3 picks', 'My 3 picks', 'Rank the top dish'], difficulty: 4 },
   // errands
   { category: 'errand', title: 'Supply Drop', briefing: 'The safehouse is running dry. Restock the essentials before the crew notices.', objectives: ['Get the shopping list', 'Hit the store', 'Unload everything at home'], difficulty: 2 },
   { category: 'errand', title: 'Clean Getaway', briefing: 'The car has seen things. Make it showroom-ready.', objectives: ['Clear out the trash', 'Car wash', 'Vacuum the interior'], difficulty: 2 },

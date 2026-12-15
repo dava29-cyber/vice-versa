@@ -3,7 +3,7 @@ import {
   CalendarCheck, Flame, Banknote, Star, Trophy, Gift, Hand, Coffee, Film, Utensils, Sparkles, Car,
   Map, ListChecks, BarChart3, Smartphone, Plus, X, Check, ChevronRight, MapPin, Clock, Lock, Navigation,
   LocateFixed, Dice5, Users, Camera as Cam, Bell, Volume2, VolumeX, LogOut, Copy, Trash2, RefreshCw,
-  Search, Target, Shield, Music, Pizza, Plane, Bath, Ticket, type LucideProps,
+  Search, Target, Shield, Music, Pizza, Plane, Bath, Ticket, Landmark, PiggyBank, type LucideProps,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
@@ -16,7 +16,7 @@ const ICONS: Record<string, ComponentType<LucideProps>> = {
   chevron: ChevronRight, pin: MapPin, clock: Clock, lock: Lock, nav: Navigation, locate: LocateFixed,
   dice: Dice5, users: Users, cam: Cam, bell: Bell, sound: Volume2, mute: VolumeX, logout: LogOut,
   copy: Copy, trash: Trash2, refresh: RefreshCw, search: Search, target: Target, shield: Shield,
-  music: Music, pizza: Pizza, plane: Plane, bath: Bath, ticket: Ticket,
+  music: Music, pizza: Pizza, plane: Plane, bath: Bath, ticket: Ticket, bank: Landmark, piggy: PiggyBank,
 };
 
 export const SHOP_ICONS = ['gift', 'hand', 'coffee', 'film', 'utensils', 'sparkles', 'car', 'heart', 'music', 'pizza', 'plane', 'bath', 'ticket', 'wine'];

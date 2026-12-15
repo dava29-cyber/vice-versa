@@ -14,7 +14,7 @@ import { enablePush, pushState, type PushState, isIos, isStandalone } from '../l
 import { isMuted, setMuted, sfx } from '../lib/sound';
 import type { ShopItem } from '../game/types';
 
-const COLORS = ['#ff2e88', '#ff8a3d', '#ffd23f', '#3dff9a', '#2de2e6', '#4d7cff', '#b45cff', '#ffffff'];
+const COLORS = ['#ff7eb6', '#ffa26b', '#ffd47a', '#6ff2b2', '#6fe3e8', '#5ec8ff', '#b99bff', '#ffffff'];
 
 export function PhoneScreen() {
   const s = useStore();

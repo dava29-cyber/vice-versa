@@ -31,6 +31,7 @@ const DEFS: Def[] = [
   { id: 'daily', title: 'Daily Grind', desc: 'Finish 15 daily challenges', icon: 'calendar', target: 15, value: (t) => t.dailies },
   { id: 'streak3', title: 'On a Roll', desc: '3-day streak', icon: 'flame', target: 3, value: (t) => t.streak },
   { id: 'streak7', title: 'Unstoppable', desc: '7-day streak', icon: 'flame', target: 7, value: (t) => t.streak },
+  { id: 'money', title: 'Money Manager', desc: 'Log your money on 20 days', icon: 'cash', target: 20, value: (t) => t.moneyDays },
   { id: 'spender', title: 'Big Spender', desc: 'Buy something in the Reward Shop', icon: 'cash', target: 1, value: (t) => t.purchases },
   { id: 'level5', title: 'Made It', desc: 'Reach level 5', icon: 'star', target: 5, value: (t) => t.level.level },
   { id: 'level10', title: 'Legend', desc: 'Reach level 10', icon: 'trophy', target: 10, value: (t) => t.level.level },

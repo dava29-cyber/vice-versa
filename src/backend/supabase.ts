@@ -1,8 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
-import type { Crew, Mission, Profile, World } from '../game/types';
+import type { Crew, Mission, MoneyEntry, Profile, World } from '../game/types';
 
-const CREW_TABLES = ['missions', 'shop_items', 'purchases', 'daily_completions', 'profiles'] as const;
+const CREW_TABLES = ['missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles'] as const;
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
   const sb: SupabaseClient = createClient(url, anonKey, {
@@ -68,21 +68,24 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const me = await backend.myProfile();
       if (!me?.crew_id) return null;
       const cid = me.crew_id;
-      const [crew, profiles, missions, shop, purchases, dailies] = await Promise.all([
+      const [crew, profiles, missions, shop, purchases, dailies, money] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
         sb.from('shop_items').select('*').eq('crew_id', cid).order('price'),
         sb.from('purchases').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
         sb.from('daily_completions').select('*').eq('crew_id', cid),
+        sb.from('money_entries').select('*').eq('crew_id', cid).order('created_at'),
       ]);
+      const c = check(crew) as Crew;
       return {
-        crew: check(crew) as Crew,
+        crew: { ...c, monthly_goal: c.monthly_goal == null ? null : Number(c.monthly_goal) },
         profiles: check(profiles) as Profile[],
         missions: check(missions) as Mission[],
         shop: check(shop),
         purchases: check(purchases),
         dailies: check(dailies),
+        money: (check(money) as MoneyEntry[]).map((e) => ({ ...e, amount: Number(e.amount) })),
       } as World;
     },
     subscribe(cid, cb) {
@@ -158,6 +161,14 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     async completeDaily(d) {
       const [id, cid] = await Promise.all([uid(), crewId()]);
       check(await sb.from('daily_completions').insert({ ...d, crew_id: cid, user_id: id }));
+    },
+
+    async addMoney(e) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      check(await sb.from('money_entries').insert({ ...e, crew_id: cid, user_id: id }));
+    },
+    async deleteMoney(id) {
+      check(await sb.from('money_entries').delete().eq('id', id));
     },
 
     async savePushSubscription(sub) {
