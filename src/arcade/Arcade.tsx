@@ -15,6 +15,7 @@ import { SkylineGame, SkylinePractice } from './SkylineGame';
 import { SeaGame } from './SeaGame';
 import { PoolGame } from './PoolGame';
 import { rackBalls } from './pool';
+import { startPool } from './poolRules';
 import './arcade.css';
 
 const BLURB: Record<GameKind, string> = {
@@ -25,7 +26,7 @@ const BLURB: Record<GameKind, string> = {
 
 export function startState(kind: GameKind): object {
   if (kind === 'skyline') return { floors: startTower(), perfects: 0 } satisfies SkylineState;
-  if (kind === 'pool') return { balls: rackBalls(Math.random), groups: {}, open: true, broken: false, ballInHand: false, fouls: 0 };
+  if (kind === 'pool') return startPool(rackBalls(Math.random));
   return {};
 }
 
