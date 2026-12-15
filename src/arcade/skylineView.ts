@@ -60,6 +60,7 @@ export class SkylineView {
 
   /** Start sliding the next floor, controlled by this phone. */
   startTurn() {
+    if (this.replaying) return; // the partner's drop lands first
     this.overview = false;
     this.zoomTo = 1;
     this.sliding = { level: this.level, t0: performance.now() };

@@ -189,12 +189,12 @@ export function PoolGame({ api }: { api: GameApi }) {
       sfx.cue(Math.min(1, Math.hypot(mv.vx, mv.vy) / MAX_SPEED));
       play(simulate(start, { vx: mv.vx, vy: mv.vy, spin: mv.spin }), () => {
         setShown(next);
-        setNote(`${partner.name}: ${mv.note}`);
+        setNote(next.state.ballInHand && match.turn === me.id ? `${partner.name} fouled: ${mv.note.toLowerCase()}. Ball in hand.` : `${partner.name}: ${mv.note}`);
       });
     } else if (!anim.current) {
       setShown(next);
     }
-  }, [match, partner.id, partner.name, play, shown]);
+  }, [match, me.id, partner.id, partner.name, play, shown]);
 
   // a sensible first aim: at the nearest ball you may hit
   useEffect(() => {
@@ -215,7 +215,7 @@ export function PoolGame({ api }: { api: GameApi }) {
     const { s } = geom.current;
     if (needCall) {
       const hit = POCKETS.findIndex((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r + 26 / s);
-      if (hit >= 0) { setCall(hit); sfx.click(); haptic('light'); return; }
+      if (hit >= 0) { setCall(hit); setNote(null); sfx.click(); haptic('light'); return; }
     }
     if (ballInHand && Math.hypot(p.x - cue.x, p.y - cue.y) < R + 30 / s) {
       dragging.current = 'cue';
@@ -313,7 +313,7 @@ export function PoolGame({ api }: { api: GameApi }) {
   };
   const prompt = !match.status || match.status !== 'active' ? '' : animating ? '' : !myTurn ? `${partner.name} is lining up…`
     : needCall && call === null ? 'On the 8: tap the pocket you’re calling'
-    : ballInHand ? 'Ball in hand: drag the white ball, then aim'
+    : ballInHand && !cuePos ? 'Ball in hand: drag the white ball, then aim'
     : !shown.state.broken ? 'Break: aim, then pull the bar down and let go'
     : needCall ? `Calling the ${POCKET_NAMES[call!]} pocket` : 'Aim with your finger. Pull the bar to shoot.';
 

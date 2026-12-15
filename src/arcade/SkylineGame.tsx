@@ -49,6 +49,7 @@ export function SkylineGame({ api }: { api: GameApi }) {
   const [streak, setStreak] = useState(state.perfects ?? 0);
   const [replaying, setReplaying] = useState(false);
   const pending = useRef(false);
+  const replayingNow = useRef(false); // set at once, before the state update reaches the turn effect below
 
   const { canvas, view } = useSkyline(async (e) => {
     const next = (state.perfects ?? 0);
@@ -77,11 +78,12 @@ export function SkylineGame({ api }: { api: GameApi }) {
     } else if (match.seq === shownSeq.current + 1 && mv && mv.by !== me.id && mv.level === v.level) {
       // play the partner's drop, then settle on what the server holds
       setReplaying(true);
+      replayingNow.current = true;
       v.replay(mv.level, mv.offset, mv.t, () => {
         const placed = st.floors.length > mv.level;
         feel({ level: mv.level, offset: mv.offset, t: mv.t, drop: { placed: placed ? st.floors[mv.level] : null, cut: null, perfect: (st.perfects ?? 0) > 0 } }, st.perfects ?? 0);
         setStreak(st.perfects ?? 0);
-        setTimeout(() => { v.setTower(st.floors); setReplaying(false); if (match.status === 'done') v.showAll(); }, 250);
+        setTimeout(() => { v.setTower(st.floors); replayingNow.current = false; setReplaying(false); if (match.status === 'done') v.showAll(); }, 250);
       });
     } else if (!pending.current) {
       v.setTower(st.floors, true);
@@ -94,7 +96,7 @@ export function SkylineGame({ api }: { api: GameApi }) {
   useEffect(() => {
     const v = view.current;
     if (!v) return;
-    if (myTurn && !busy && !replaying) { if (!v.isSliding()) v.startTurn(); } else if (!myTurn) v.stopTurn();
+    if (myTurn && !busy && !replaying && !replayingNow.current) { if (!v.isSliding()) v.startTurn(); } else if (!myTurn) v.stopTurn();
   }, [myTurn, busy, replaying, view, match.seq]);
 
   useEffect(() => { if (match.status === 'done') view.current?.showAll(); }, [match.status, view]);
