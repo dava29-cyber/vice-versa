@@ -10,4 +10,3 @@ create function storage.foldername(name text) returns text[] language sql immuta
   $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 create publication supabase_realtime;
 grant usage on schema public, auth, storage to authenticated, anon;
-alter default privileges in schema public grant all on tables to authenticated;

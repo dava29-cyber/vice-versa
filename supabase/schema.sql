@@ -193,6 +193,13 @@ grant execute on function public.my_crew() to authenticated;
 grant execute on function public.create_crew(text, date) to authenticated;
 grant execute on function public.join_crew(text) to authenticated;
 
+-- New Supabase projects no longer grant table access automatically, so do it explicitly.
+-- Row level security below decides which rows each player can actually see and change.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
 -- ───────────────────────── row level security ─────────────────────────
 
 alter table public.crews enable row level security;

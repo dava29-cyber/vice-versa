@@ -1,5 +1,4 @@
 \set ON_ERROR_STOP on
-grant all on all tables in schema public to authenticated;
 grant all on storage.objects to authenticated;
 alter table storage.objects enable row level security;
 
