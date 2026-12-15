@@ -121,7 +121,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         gifts: (check(gifts) as Gift[]).map((g) => (gs.has(g.id) && !g.text ? { ...g, text: gs.get(g.id) as string } : g)),
         savings: (check(savings) as SavingsSnapshot[]).map((x) => ({ ...x, balance: Number(x.balance) })),
         room: check(room),
-        games: check(games) as GameMatch[],
+        games: games.error ? [] : (games.data as GameMatch[]), // the arcade must never keep the rest of the app from loading
       } as World;
     },
     subscribe(cid, cb) {
