@@ -114,7 +114,9 @@ export function canAfford(world: World, userId: string, price: number): boolean 
 
 export function daysTogether(startedOn: string | null, now = Date.now()): number | null {
   if (!startedOn) return null;
+  // whole calendar days between the two local dates (a day with a clock change is still one day)
   const [y, m, d] = startedOn.split('-').map(Number);
-  const start = new Date(y, m - 1, d).getTime();
-  return Math.max(0, Math.floor((now - start) / 86_400_000));
+  const t = new Date(now);
+  const days = Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - Date.UTC(y, m - 1, d)) / 86_400_000);
+  return Math.max(0, days);
 }
