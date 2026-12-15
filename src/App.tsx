@@ -6,6 +6,7 @@ import { PhoneScreen } from './screens/PhoneScreen';
 import { BankScreen } from './screens/BankScreen';
 import { MissionSheet } from './screens/MissionSheet';
 import { Composer } from './screens/Composer';
+import { Safehouse } from './screens/Safehouse';
 import { PlaceSheet } from './components/PlaceSheet';
 import { Auth, Boot, CrewSetup, OfflineBoot } from './screens/Onboarding';
 import { Overlays } from './overlays/Overlays';
@@ -78,6 +79,7 @@ function Game({ deferMap }: { deferMap: boolean }) {
       )}
       {backend.mode === 'demo' && !picking && tab === 'map' && <div className="demo-tag hud" onClick={() => backend.switchPlayer?.()}>Demo · playing as {s.me?.name} ⇄</div>}
 
+      {s.safehouse && <Safehouse />}
       {s.composer.open && <Composer key={JSON.stringify(s.composer.preset ?? {}).length} />}
       {s.openMissionId && !picking && <MissionSheet />}
       {s.placeDraft && !picking && <PlaceSheet />}

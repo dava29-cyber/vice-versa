@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon, SHOP_ICONS } from '../components/Icon';
 import { Photo } from '../components/Photo';
 import { Sheet } from '../components/Sheet';
+import { RoomPreview } from './Safehouse';
 import { confirmAsk } from '../components/Confirm';
 import { PhotoInput } from '../components/PhotoInput';
 import { canAfford, daysTogether, playerIds } from '../game/stats';
@@ -92,6 +93,15 @@ export function PhoneScreen() {
         </div>
         <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Edit profile"><Icon name="edit" size={18} /></button>
       </div>
+
+      <button className="card safehouse-card rise" onClick={() => s.openSafehouse(true)} aria-label="Open the safehouse">
+        <RoomPreview world={world} />
+        <div className="safehouse-card-text">
+          <div className="display" style={{ fontSize: 24 }}>Safehouse</div>
+          <div className="dim" style={{ fontSize: 14 }}>Your place together. Decorate it with mission cash.</div>
+        </div>
+        <Icon name="chevron" />
+      </button>
 
       <div className="section-title">My places</div>
       <div className="col places">

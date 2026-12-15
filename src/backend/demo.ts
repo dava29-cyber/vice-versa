@@ -2,6 +2,7 @@ import type { Backend } from './types';
 import type { Mission, MoneyEntry, SavingsSnapshot, World } from '../game/types';
 import { missionRewards } from '../game/progression';
 import { canAfford, dayKey } from '../game/stats';
+import { canBuy, itemByKey } from '../game/room';
 import { dailyChallenges } from '../game/daily';
 
 /**
@@ -156,6 +157,11 @@ function seed(): Db {
       { id: uuid(), crew_id, giver: DEMO_P2, recipient: DEMO_P1, achievement_id: 'streak7', text: 'Weekend upstate, all planned by me', surprise: true, unlocked_at: null, redeemed_at: null, created_at: iso(-100) },
     ],
     savings: seedSavings(crew_id, now),
+    room: [
+      { id: uuid(), crew_id, item_key: 'couch_thrift', bought_by: DEMO_P1, price: 600, placed: true, created_at: iso(-24 * 20) },
+      { id: uuid(), crew_id, item_key: 'rug_neon', bought_by: DEMO_P2, price: 400, placed: true, created_at: iso(-24 * 12) },
+      { id: uuid(), crew_id, item_key: 'plant_monstera', bought_by: DEMO_P2, price: 250, placed: true, created_at: iso(-24 * 5) },
+    ],
   };
 }
 
@@ -203,7 +209,7 @@ export function createDemoBackend(): Backend {
     async joinCrew() {},
     async load() {
       const db = structuredClone(read());
-      return { ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [] };
+      return { ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [] };
     },
     subscribe(_cid, cb) { listeners.add(cb); return () => listeners.delete(cb); },
 
@@ -271,7 +277,7 @@ export function createDemoBackend(): Backend {
       const item = db0.shop.find((x) => x.id === itemId);
       if (!item) throw new Error('That reward is no longer in the shop');
       if (item.owner === me()) throw new Error('You can’t buy your own reward');
-      if (!canAfford({ ...db0, places: [], gifts: [], savings: [] } as World, me(), item.price)) throw new Error('Not enough mission cash yet');
+      if (!canAfford({ ...db0, places: [], gifts: [], savings: [], room: db0.room ?? [] } as World, me(), item.price)) throw new Error('Not enough mission cash yet');
       write((db) => db.purchases.unshift({ item_id: item.id, seller: item.owner, title: item.title, price: item.price, id: uuid(), crew_id: db.crew.id, buyer: me(), status: 'owned', created_at: nowIso(), redeemed_at: null }));
     },
     async redeem(id) {
@@ -325,6 +331,28 @@ export function createDemoBackend(): Backend {
     },
     async updateSavings(id, patch) {
       write((db) => { const x = db.savings?.find((e) => e.id === id && e.user_id === me()); if (x) Object.assign(x, patch); });
+    },
+    async buyRoomItem(key) {
+      const db0 = read();
+      const def = itemByKey(key);
+      if (!def) throw new Error('That isn’t in the safehouse catalog');
+      const w = { ...db0, places: db0.places ?? [], gifts: db0.gifts ?? [], savings: db0.savings ?? [], room: db0.room ?? [] } as World;
+      const ok = canBuy(def, w, me());
+      if (!ok.ok) throw new Error(ok.reason);
+      write((db) => {
+        db.room ??= [];
+        for (const r of db.room) if (itemByKey(r.item_key)?.slot === def.slot) r.placed = false;
+        db.room.push({ id: uuid(), crew_id: db.crew.id, item_key: key, bought_by: me(), price: def.price, placed: true, created_at: nowIso() });
+      });
+    },
+    async placeRoomItem(key, placed) {
+      write((db) => {
+        const slot = itemByKey(key)?.slot;
+        for (const r of db.room ?? []) {
+          if (r.item_key === key) r.placed = placed;
+          else if (placed && itemByKey(r.item_key)?.slot === slot) r.placed = false;
+        }
+      });
     },
     async deleteSavings(id) { write((db) => { db.savings = (db.savings ?? []).filter((x) => x.id !== id); }); },
     async savePushSubscription() {},

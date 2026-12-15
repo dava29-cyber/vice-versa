@@ -4,6 +4,7 @@ import type { Crew, Gift, Mission, MoneyEntry, Profile, SavingsSnapshot, World }
 
 const CREW_TABLES = [
   'missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles', 'places', 'gifts', 'savings_snapshots',
+  'room_items',
 ] as const;
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
@@ -78,7 +79,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const cid = me.crew_id;
       // one round trip for everything, including the sealed content the server lets only its author read
       // (my own secret missions and surprise gifts)
-      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, missionSecrets, giftSecrets] = await Promise.all([
+      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, missionSecrets, giftSecrets] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
@@ -89,6 +90,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         sb.from('places').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('gifts').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('savings_snapshots').select('*').eq('crew_id', cid).order('day'),
+        sb.from('room_items').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('mission_secrets').select('*').eq('crew_id', cid),
         sb.from('gift_secrets').select('*').eq('crew_id', cid),
       ]);
@@ -116,6 +118,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         places: check(places),
         gifts: (check(gifts) as Gift[]).map((g) => (gs.has(g.id) && !g.text ? { ...g, text: gs.get(g.id) as string } : g)),
         savings: (check(savings) as SavingsSnapshot[]).map((x) => ({ ...x, balance: Number(x.balance) })),
+        room: check(room),
       } as World;
     },
     subscribe(cid, cb) {
@@ -239,6 +242,12 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     async addSavings(s) {
       const [id, cid] = await Promise.all([uid(), crewId()]);
       check(await sb.from('savings_snapshots').insert({ ...s, crew_id: cid, user_id: id }));
+    },
+    async buyRoomItem(key) {
+      check(await sb.rpc('buy_room_item', { item: key, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+    },
+    async placeRoomItem(key, placed) {
+      check(await sb.rpc('place_room_item', { item: key, place: placed }));
     },
     async updateSavings(id, patch) {
       check(await sb.from('savings_snapshots').update(patch).eq('id', id));
