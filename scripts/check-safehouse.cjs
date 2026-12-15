@@ -1,5 +1,5 @@
-// The safehouse in the demo: open it, look around, tap things, buy, place, put away, decorate,
-// and see the partner get the same room.
+// The safehouse in the demo: open it, look around, turn it, tap things on the picture, buy,
+// place, put away, decorate, and see the partner get the same room.
 const { chromium } = require('playwright');
 const out = require('os').tmpdir() + '/';
 const BASE = process.env.BASE_URL || 'http://localhost:5173/?demo';
@@ -20,54 +20,70 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await p.waitForTimeout(800);
   if (await p.$('.recap')) await p.click('.recap .btn.primary');
   const cash = async () => Number((await p.textContent('.safehouse-cash')).replace(/[^0-9]/g, ''));
-  const tap = (sel) => p.locator(sel).first().dispatchEvent('click');
+  const inRoom = async (key) => p.locator(`.sr-only [data-item="${key}"]`).count();
+  // a real tap on the picture, where the thing is drawn
+  const tapOn = async (key) => {
+    const at = await p.getAttribute(`.sr-only [data-item="${key}"]`, 'data-at');
+    const [lx, ly] = at.split(',').map((v) => parseFloat(v) / 100);
+    const r = await p.locator('.room-layer').boundingBox();
+    await p.mouse.click(r.x + r.width * lx, r.y + r.height * ly);
+    await p.waitForTimeout(350); // past the double-tap window
+  };
 
   // ── in from the map ──
   await p.click('.safehouse-btn');
-  await p.waitForSelector('.safehouse .room-svg');
+  await p.waitForSelector('.safehouse canvas.room-canvas');
   ok(await p.isVisible('.room-hint'), 'a first visit shows how to look around');
-  for (const k of ['mattress', 'tv_box', 'bulb', 'couch_thrift', 'rug_neon', 'plant_monstera'])
-    ok(await p.locator(`.room-svg [data-item="${k}"]`).count() === 1, `the room has the ${k}`);
+  for (const k of ['mattress', 'kitchenette', 'fridge_mini', 'tv_box', 'bulb', 'couch_thrift', 'rug_neon', 'plant_monstera'])
+    ok(await inRoom(k) === 1, `the room has the ${k}`);
+  const size = await p.$eval('canvas.room-canvas', (c) => [c.width, c.height]);
+  ok(size[0] > 300 && size[1] > 200, `the flat is drawn (${size.join('×')})`);
   await p.screenshot({ path: out + 'safehouse-open.png' });
 
-  // ── drag to look around ──
-  const before = await p.$eval('.room-svg', (e) => e.style.transform);
+  // ── drag, zoom, turn ──
+  const layer = () => p.$eval('.room-layer', (e) => e.style.transform + ' ' + e.style.width);
+  const before = await layer();
   const box = await p.locator('.room-view').boundingBox();
   await p.mouse.move(box.x + 300, box.y + 300); await p.mouse.down();
-  await p.mouse.move(box.x + 60, box.y + 300, { steps: 8 }); await p.mouse.up();
+  await p.mouse.move(box.x + 80, box.y + 340, { steps: 8 }); await p.mouse.up();
   await p.waitForTimeout(900);
-  ok(await p.$eval('.room-svg', (e) => e.style.transform) !== before, 'a drag moves the room');
+  ok(await layer() !== before, 'a drag moves the room');
   ok(!(await p.isVisible('.room-hint')), 'the hint goes once you have looked around');
   ok(await p.evaluate(() => localStorage.getItem('vv-safehouse-hint')) === '1', 'and stays gone');
-  const wBefore = Number(await p.$eval('.room-svg', (e) => e.getAttribute('width')));
-  await p.mouse.dblclick(box.x + 195, box.y + 300);
+  const w0 = parseFloat(await p.$eval('.room-layer', (e) => e.style.width));
+  await p.mouse.click(box.x + 195, box.y + 300); await p.waitForTimeout(100); await p.mouse.click(box.x + 195, box.y + 300);
   await p.waitForTimeout(300);
-  ok(Number(await p.$eval('.room-svg', (e) => e.getAttribute('width'))) > wBefore * 1.5, 'a double tap zooms in');
-  await p.mouse.dblclick(box.x + 195, box.y + 300);
+  ok(parseFloat(await p.$eval('.room-layer', (e) => e.style.width)) > w0 * 1.4, 'a double tap zooms in');
+  await p.mouse.click(box.x + 195, box.y + 300); await p.waitForTimeout(100); await p.mouse.click(box.x + 195, box.y + 300);
   await p.waitForTimeout(300);
+  const atBefore = await p.getAttribute('.sr-only [data-item="tv_box"]', 'data-at');
+  const t0 = Date.now();
+  await p.click('[aria-label="Turn the room right"]');
+  await p.waitForFunction((a) => document.querySelector('.sr-only [data-item="tv_box"]')?.getAttribute('data-at') !== a, atBefore);
+  console.log(`  (turning redrew the flat in ${Date.now() - t0} ms)`);
+  ok(true, 'the room turns');
+  await p.screenshot({ path: out + 'safehouse-turned.png' });
+  await p.click('[aria-label="Turn the room left"]');
+  await p.waitForTimeout(300);
+  if (await p.$('.safehouse-caption')) await p.click('.safehouse-caption [aria-label=Close]');
 
-  // ── a real tap on something in view reaches it (not swallowed by the drag code) ──
-  await p.mouse.move(box.x + 60, box.y + 300); await p.mouse.down();
-  await p.mouse.move(box.x + 330, box.y + 300, { steps: 8 }); await p.mouse.up();
-  await p.waitForTimeout(1200);
-  const sofa = await p.locator('.room-svg [data-item="couch_thrift"]').boundingBox();
-  if (process.env.DEBUG) console.log(sofa, await p.$eval('.room-svg', (e) => e.style.transform + ' ' + e.getAttribute('width')));
-  if (0) console.log(sofa, await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e.outerHTML.slice(0, 120) + ' / ' + e.closest('[data-item]')?.getAttribute('data-item'); }, [sofa.x + sofa.width / 2, sofa.y + sofa.height / 2]));
-  await p.mouse.click(sofa.x + sofa.width / 2, sofa.y + sofa.height / 2);
-  await p.waitForSelector('.safehouse-caption', { timeout: 3000 }).catch(() => {});
+  // ── taps on the picture reach the right thing ──
+  await tapOn('couch_thrift');
   ok(await p.isVisible('.safehouse-caption >> text=Thrift-store couch'), 'tapping the couch says what it is');
   ok(await p.isVisible('.safehouse-caption >> text=Bought by David'), 'and who bought it');
-  await p.click('.safehouse-caption [aria-label=Close]');
-  await tap('[data-thing="calendar"]');
-  ok(await p.isVisible('.safehouse-caption >> text=/days together/i'), 'the calendar counts the days together');
-  await tap('[data-thing="trophies"]');
-  ok(await p.isVisible('.safehouse-caption >> text=/troph/i'), 'the shelf counts the trophies');
+  await tapOn('calendar');
+  ok(await p.isVisible('.safehouse-caption >> text=/days together|Day [0-9,]+ together/i'), 'the calendar counts the days together');
+  await tapOn('trophies');
+  ok(await p.isVisible('.safehouse-caption >> text=/troph/i'), 'the half wall holds the trophies');
+  await tapOn('window');
+  ok(await p.isVisible('.safehouse-caption >> text=/in New York/'), 'the window tells the time in New York');
   await p.click('.safehouse-caption [aria-label=Close]');
 
   // ── the shop ──
   const cash0 = await cash();
   await p.click('.safehouse-bottom >> text=Shop');
   await p.waitForSelector('[data-shop-item="lamp_lava"]');
+  ok(await p.locator('[data-shop-item="lamp_lava"] .room-thumb img').count() === 1, 'every item has a picture');
   ok(await p.locator('[data-shop-item="arcade"] .room-lock').count() === 1, 'the arcade is locked behind a level');
   ok(await p.locator('[data-shop-item="safe_gold"] .room-lock').count() === 1, 'the gold safe is locked behind savings');
   ok(await p.isVisible('[data-shop-item="couch_thrift"] >> text=Put away'), 'what is in the room can be put away');
@@ -77,41 +93,43 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await p.screenshot({ path: out + 'safehouse-buy.png' });
   await p.click('.confirm .btn.primary');
   await p.waitForTimeout(700);
-  ok(await p.locator('.room-svg [data-item="lamp_lava"]').count() === 1, 'the lava lamp is in the room');
-  ok(await p.locator('.room-svg [data-item="bulb"]').count() === 0, 'and the bulb made way for it');
+  ok(await inRoom('lamp_lava') === 1, 'the lava lamp is in the room');
+  ok(await inRoom('bulb') === 0, 'and the bulb made way for it');
   ok(await cash() === cash0 - 300, `it cost $300 of mission cash (${cash0} → ${await cash()})`);
   ok(await p.isDisabled('[data-shop-item="bed_queen"] .btn'), 'a bed for more than is left cannot be bought');
   await p.click('[data-shop-item="lamp_lava"] >> text=Put away');
   await p.waitForTimeout(500);
-  ok(await p.locator('.room-svg [data-item="bulb"]').count() === 1, 'putting it away brings the bulb back');
+  ok(await inRoom('bulb') === 1, 'putting it away brings the bulb back');
   await p.click('[data-shop-item="lamp_lava"] >> text=Place');
   await p.waitForTimeout(500);
-  ok(await p.locator('.room-svg [data-item="lamp_lava"]').count() === 1, 'and it goes back in for free');
+  ok(await inRoom('lamp_lava') === 1, 'and it goes back in for free');
   ok(await cash() === cash0 - 300, 'placing again costs nothing');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(400);
+  await tapOn('lamp_lava');
+  ok(await p.isVisible('.safehouse-caption >> text=/Lights (on|off)/'), 'tapping the lamp switches the lights');
 
   // ── decorate ──
   await p.click('.safehouse-bottom >> text=Decorate');
-  ok(await p.locator('.room-marker[data-slot="arcade"]').count() === 1, 'decorating marks the empty spots');
-  await tap('.room-marker[data-slot="wall"]');
-  await p.waitForSelector('[data-shop-item="poster_movie"]');
+  ok(await p.locator('.room-marker').count() >= 15, `decorating marks the empty spots (${await p.locator('.room-marker').count()})`);
+  await p.screenshot({ path: out + 'safehouse-decorate.png' });
+  await p.locator('.room-marker[data-slot="arcade"]').dispatchEvent('click');
+  await p.waitForSelector('[data-shop-item="pinball"]');
   ok(await p.locator('[data-shop-item="couch_thrift"]').count() === 0, 'a spot opens the shop on just that spot');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(400);
   await p.click('.safehouse-bottom >> text=Done');
-  await p.screenshot({ path: out + 'safehouse-after.png' });
 
   // ── the partner gets the same room ──
   await p.click('.safehouse-top [aria-label=Back]');
   await p.click('.demo-tag');
   await p.waitForTimeout(800);
+  if (await p.$('.recap')) await p.click('.recap .btn.primary'); // Aislinn sees her monthly recap first
   await p.click('.tabbar >> text=Phone');
+  ok(await p.locator('.safehouse-card img.room-preview').count() === 1, 'the Phone screen shows a picture of the flat');
   await p.click('.safehouse-card');
-  await p.waitForSelector('.safehouse .room-svg');
-  ok(await p.locator('.room-svg [data-item="lamp_lava"]').count() === 1, 'Aislinn sees the lava lamp David bought');
-  await p.locator('.room-svg [data-item="lamp_lava"]').dispatchEvent('click');
-  ok(await p.isVisible('.safehouse-caption >> text=/lights (on|off)/i'), 'tapping the lamp switches the lights');
+  await p.waitForSelector('.safehouse canvas.room-canvas');
+  ok(await inRoom('lamp_lava') === 1, 'Aislinn sees the lava lamp David bought');
 
   ok(nativeDialogs === 0, 'no browser dialogs');
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));

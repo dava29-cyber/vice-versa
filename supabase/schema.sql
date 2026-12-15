@@ -792,16 +792,25 @@ create or replace function public.room_catalog() returns table (item_key text, s
 language sql immutable as $$
   values
     ('mattress', 'bed', 0, null::text), ('bed_queen', 'bed', 1200, null), ('bed_canopy', 'bed', 4000, 'level:5'),
-    ('couch_thrift', 'sofa', 600, null), ('sofa_velvet', 'sofa', 2500, 'ach:romance'),
+    ('crate_side', 'nightstand', 120, null), ('nightstand_wood', 'nightstand', 350, null), ('nightstand_neon', 'nightstand', 900, 'level:3'),
+    ('poster_movie', 'wall', 350, null), ('map_nyc', 'wall', 800, 'ach:adventure'), ('neon_heart', 'wall', 1800, 'ach:romance'),
+    ('blinds', 'curtains', 200, null), ('curtains_velvet', 'curtains', 500, null), ('clothes_rack', 'closet', 400, null),
+    ('wardrobe', 'closet', 1100, null), ('fish_bowl', 'pet', 150, null), ('cat_bed', 'pet', 1500, 'level:4'),
+    ('kitchenette', 'kitchen', 0, null), ('kitchen_marble', 'kitchen', 2600, 'level:4'), ('fridge_mini', 'fridge', 0, null),
+    ('fridge_retro', 'fridge', 1100, null), ('fridge_steel', 'fridge', 1800, null), ('kettle', 'coffee', 120, null),
+    ('coffee_machine', 'coffee', 450, null), ('espresso_bar', 'coffee', 1300, 'level:3'), ('table_bistro', 'dining', 700, null),
+    ('island_bar', 'dining', 2800, 'level:6'), ('herb_pots', 'greenery', 120, null), ('tree_fig', 'greenery', 900, null),
+    ('neon_open', 'neon', 450, null), ('neon_vv', 'neon', 1200, 'ach:ten'), ('aquarium', 'aquarium', 2200, 'savings:10000'),
     ('tv_box', 'tv', 0, null), ('tv_crt', 'tv', 500, null), ('tv_big', 'tv', 3500, 'ach:heist'),
-    ('rug_neon', 'rug', 400, null), ('rug_persian', 'rug', 1500, 'ach:date'),
-    ('bulb', 'light', 0, null), ('lamp_lava', 'light', 300, null), ('neon_vv', 'light', 1200, 'ach:ten'),
-    ('plant_cactus', 'plant', 150, null), ('plant_monstera', 'plant', 250, null),
-    ('poster_movie', 'wall', 350, null), ('map_nyc', 'wall', 800, 'ach:adventure'),
-    ('curtains_velvet', 'curtains', 500, null),
-    ('record_player', 'music', 900, 'ach:streak3'),
-    ('arcade', 'arcade', 5000, 'level:10'),
-    ('piggy', 'safe', 200, 'savings:5000'), ('safe_gold', 'safe', 1000, 'savings:25000')
+    ('couch_thrift', 'sofa', 600, null), ('sofa_velvet', 'sofa', 2500, 'ach:romance'), ('sofa_corner', 'sofa', 3800, 'level:7'),
+    ('rug_neon', 'rug', 400, null), ('rug_persian', 'rug', 1500, 'ach:date'), ('table_crate', 'table', 150, null),
+    ('table_glass', 'table', 650, null), ('bulb', 'light', 0, null), ('lamp_lava', 'light', 300, null),
+    ('lamp_arc', 'light', 900, null), ('plant_cactus', 'plant', 150, null), ('plant_monstera', 'plant', 250, null),
+    ('plant_palm', 'plant', 650, 'level:3'), ('bookshelf', 'shelf', 700, null), ('shelf_vinyl', 'shelf', 1300, 'level:5'),
+    ('ping_pong', 'games', 1800, null), ('pool_table', 'games', 4500, 'level:6'), ('pinball', 'arcade', 3500, 'level:7'),
+    ('arcade', 'arcade', 5000, 'level:10'), ('record_player', 'music', 900, 'ach:streak3'), ('jukebox', 'music', 3000, 'level:8'),
+    ('bar_cart', 'bar', 800, null), ('home_bar', 'bar', 2400, 'level:5'), ('piggy', 'safe', 200, 'savings:5000'),
+    ('safe_gold', 'safe', 1000, 'savings:25000')
 $$;
 
 -- The couple's savings now: the newest balance of each account (as src/game/savings.ts).
