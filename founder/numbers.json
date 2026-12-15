@@ -1,0 +1,21 @@
+{
+  "business": "VICE VERSA (couples game web app, Premium subscription)",
+  "unit": "paying couple for one month (Premium subscription)",
+  "price": 3.99,
+  "variable": [
+    {"label": "Stripe fee 2.9% + $0.30", "cost": 0.45},
+    {"label": "Extra storage and bandwidth per paying couple (estimate)", "cost": 0.05}
+  ],
+  "fixed_monthly": [
+    {"label": "Vercel Pro (one seat)", "cost": 20},
+    {"label": "Supabase Pro", "cost": 25},
+    {"label": "Domain name ($15 a year, estimate)", "cost": 1.25}
+  ],
+  "startup": [
+    {"label": "Company setup and privacy policy / terms (estimate, check with an accountant)", "cost": 500},
+    {"label": "Launch content and small paid social test (estimate)", "cost": 500}
+  ],
+  "days_per_month": 1,
+  "plan_per_day": 200,
+  "ramp_per_day": [0, 0, 5, 10, 20, 30, 45, 60, 80, 100, 125, 150]
+}

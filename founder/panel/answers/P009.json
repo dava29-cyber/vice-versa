@@ -1,0 +1,13 @@
+{
+  "id": "P009",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I might send my girlfriend the link and try the free version for a bit, but paying $4.99 a month for mission ideas and photo storage? We'd use it for two weeks and forget it, and I'd find the subscription on my card three months later.",
+  "objection": "Real-life missions take actual effort and planning, unlike a game I can play on the subway. Once the novelty of XP for doing the dishes wears off, there's no reason to keep opening it, so paying for more content makes no sense.",
+  "would_change_my_mind": "If we were still actually using the free version after a month and had run out of our own ideas, the NYC mission packs might be worth it, especially if they came with real discounts at the spots on the map.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 3.99,
+  "price_too_expensive": 6.99
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P020",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I'd probably add the free version to my home screen and send my partner a mission or two, but paying for Premium means trusting some unknown browser app with our locations, our photos and what we spend every day, and I'm not there. Plus I know myself: I'd stop opening it by week two, so $4.99 a month would just be one more subscription I forget to cancel.",
+  "objection": "It wants our locations, photos of our lives and our daily money in one place, from a company I've never heard of that isn't even in the App Store. I don't know who sees that data or what happens to it.",
+  "would_change_my_mind": "A clear privacy promise I can actually read (data stays encrypted, nothing sold, delete everything in one tap) plus my partner and I still using the free version after a month without forcing it.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 2.99,
+  "price_expensive": 6.99,
+  "price_too_expensive": 11.99
+}

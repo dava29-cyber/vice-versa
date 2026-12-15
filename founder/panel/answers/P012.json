@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd probably add the free version to my home screen and send my partner one cute mission, but I know us: by week two neither of us opens it and we're back to our shared Notes list. I'm not paying $4.99 a month for something we've stopped using.",
+  "objection": "My partner will not commit to playing an app with me, and I drop apps after the first week anyway, so a subscription would just be money for nothing.",
+  "would_change_my_mind": "If we were both still actually using the free version after a month without me nagging him, then I'd pay for the New York mission packs.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 4.99,
+  "price_too_expensive": 7.99
+}

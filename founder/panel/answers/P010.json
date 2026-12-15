@@ -1,0 +1,13 @@
+{
+  "id": "P010",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd honestly add the free version to my home screen and send my boyfriend a couple of missions, but I know us: after two weeks it's just another icon. I'm not paying $4.99 a month for mission packs in an app we've stopped opening.",
+  "objection": "We would use it for two weeks and forget it, and then I'm paying a subscription for something we already dropped. Plus logging what we make and spend every day feels like a chore, not a game.",
+  "would_change_my_mind": "If we were still actually using the free version after a month without forcing it, I'd consider Premium for the city packs.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 3.99,
+  "price_too_expensive": 6.99
+}

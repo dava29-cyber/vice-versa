@@ -1,0 +1,13 @@
+{
+  "id": "P016",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd love the XP and achievements part, but a couples game only works if both of us play, and my partner bails on every app I try to get him into. I might install the free version on the subway, but I'm not paying $4.99 a month for something he'll ignore after a week.",
+  "objection": "My partner will not commit to playing an app with me, so I'd be sending missions into the void and paying for a two-player game I'm playing alone.",
+  "would_change_my_mind": "If we'd both actually used the free version for a month and he was still sending me missions, I'd pay for the New York mission packs.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 4.99,
+  "price_too_expensive": 8
+}

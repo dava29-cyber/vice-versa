@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "An app that wants my photos, my location on a map and what we earn and spend every day, but isn't in the App Store, feels sketchy to me. Maybe I'd poke at the free version with my boyfriend, but I'm not putting another $4.99 subscription on my card for mission ideas I could get from TikTok for free.",
+  "objection": "I don't know who's behind it or where our photos and money data go, and without App Store review I have no idea if it's safe. Even if it is, I'd cancel Premium at my next subscription audit unless we actually used it every week.",
+  "would_change_my_mind": "Having it in the App Store with real reviews and a clear privacy policy, and then the two of us actually using the free version weekly for a month before I'd think about paying.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 4.99,
+  "price_too_expensive": 7.99
+}

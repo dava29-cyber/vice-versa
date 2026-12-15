@@ -1,0 +1,13 @@
+{
+  "id": "P003",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I might install the free version and send a couple of missions, but I already get all my date ideas from TikTok and Instagram for free, so I'm not paying for a library of ideas. Honestly we'd play it for two weeks and then it would sit on the home screen.",
+  "objection": "The novelty wears off fast. Once the XP and achievements stop feeling new, it's just one more app we have to remember to open, and the spending tracker is something we'd never keep up with.",
+  "would_change_my_mind": "If after a month of the free version we were still actually using it every week, and Premium had real perks like discounts or reservations at New York spots, not just a list of ideas.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 3.99,
+  "price_too_expensive": 6.99
+}

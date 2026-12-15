@@ -1,0 +1,13 @@
+{
+  "id": "P008",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "We already keep a shared Notes list of places to try, so a $4.99 library of New York mission ideas is paying for something we do for free. Even if we played the free version, Premium wouldn't survive my next subscription audit unless we were opening it every week.",
+  "objection": "I'd be handing an app I've never heard of our locations, photos of us, and what we earn and spend every day, and nothing here tells me who's behind it or what happens to that data.",
+  "would_change_my_mind": "A clear privacy policy showing photos and location stay private and can be deleted, plus a few weeks of us actually using the free version weekly before I'm asked to pay.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 3.99,
+  "price_too_expensive": 5.99
+}

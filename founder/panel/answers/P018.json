@@ -1,0 +1,13 @@
+{
+  "id": "P018",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "We're saving for a deposit and already track our money together, so I'm not paying for a game, and I'm not putting our location, photos of our life and our daily spending into an app I've never heard of that doesn't even go through the App Store. Maybe I'd poke at the free version if my partner pushed, but Premium is a no.",
+  "objection": "A no-name browser app that wants our location, our photos and what we earn and spend every day. I don't know who's behind it, where that data goes or what happens to it if they fold.",
+  "would_change_my_mind": "A clear privacy policy saying our photos, locations and money data stay encrypted, are never sold and can be deleted in one tap, plus a few real couples I know using it for a couple of months without problems.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 4.99,
+  "price_too_expensive": 8.99
+}

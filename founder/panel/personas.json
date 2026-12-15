@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Ethan",
+  "age": 28,
+  "segment": "Young couple, early career",
+  "income": 41000,
+  "behaviour": "Budget couple",
+  "behaviour_how": "Tracks spending together and is saving for something specific (a trip, a deposit, a wedding).",
+  "objection": "My partner will not commit to playing an app with me",
+  "habit": "you play a few hours of games on the weekend"
+ },
+ {
+  "id": "P002",
+  "name": "Yusuf",
+  "age": 23,
+  "segment": "Established couple, mid career",
+  "income": 97000,
+  "behaviour": "Budget couple",
+  "behaviour_how": "Tracks spending together and is saving for something specific (a trip, a deposit, a wedding).",
+  "objection": "It is not in the App Store, so it feels less trustworthy",
+  "habit": "you play a few hours of games on the weekend"
+ },
+ {
+  "id": "P003",
+  "name": "Omar",
+  "age": 37,
+  "segment": "Young couple, early career",
+  "income": 46000,
+  "behaviour": "Date-night planner",
+  "behaviour_how": "Is the one who always plans the dates and looks for new ideas on TikTok and Instagram.",
+  "objection": "We would use it for two weeks and forget it",
+  "habit": "you go out to eat together about once a week"
+ },
+ {
+  "id": "P004",
+  "name": "Talia",
+  "age": 26,
+  "segment": "Established couple, mid career",
+  "income": 132000,
+  "behaviour": "Already pays for a couples app",
+  "behaviour_how": "Uses Paired or a similar daily-question app with their partner.",
+  "objection": "We would use it for two weeks and forget it",
+  "habit": "you play a few hours of games on the weekend"
+ },
+ {
+  "id": "P005",
+  "name": "Kai",
+  "age": 24,
+  "segment": "Young couple, early career",
+  "income": 74000,
+  "behaviour": "Reads every review",
+  "behaviour_how": "Will not install anything without ratings and reviews from other people.",
+  "objection": "Sharing location and photos with an unknown app feels risky",
+  "habit": "you and your partner split rent on a one-bedroom in Brooklyn"
+ },
+ {
+  "id": "P006",
+  "name": "Nico",
+  "age": 22,
+  "segment": "Established couple, mid career",
+  "income": 97000,
+  "behaviour": "Subscription-averse",
+  "behaviour_how": "Audits subscriptions every few months and cancels anything not used weekly.",
+  "objection": "My partner will not commit to playing an app with me",
+  "habit": "you take the subway to work and scroll TikTok on the way"
+ },
+ {
+  "id": "P007",
+  "name": "Theo",
+  "age": 29,
+  "segment": "High-earning couple",
+  "income": 200000,
+  "behaviour": "Already pays for a couples app",
+  "behaviour_how": "Uses Paired or a similar daily-question app with their partner.",
+  "objection": "I already pay for too many subscriptions",
+  "habit": "you and your partner split rent on a one-bedroom in Brooklyn"
+ },
+ {
+  "id": "P008",
+  "name": "Esme",
+  "age": 29,
+  "segment": "Established couple, mid career",
+  "income": 77000,
+  "behaviour": "Subscription-averse",
+  "behaviour_how": "Audits subscriptions every few months and cancels anything not used weekly.",
+  "objection": "Sharing location and photos with an unknown app feels risky",
+  "habit": "you have a shared Notes list of restaurants you want to try"
+ },
+ {
+  "id": "P009",
+  "name": "Levi",
+  "age": 34,
+  "segment": "Young couple, early career",
+  "income": 59000,
+  "behaviour": "Gamer",
+  "behaviour_how": "Plays console or phone games most weeks and likes progression, levels and achievements.",
+  "objection": "We would use it for two weeks and forget it",
+  "habit": "you take the subway to work and scroll TikTok on the way"
+ },
+ {
+  "id": "P010",
+  "name": "Farah",
+  "age": 24,
+  "segment": "Young couple, early career",
+  "income": 69000,
+  "behaviour": "Tries apps, drops them",
+  "behaviour_how": "Downloads new apps eagerly but rarely opens them after the first week.",
+  "objection": "We would use it for two weeks and forget it",
+  "habit": "you play a few hours of games on the weekend"
+ },
+ {
+  "id": "P011",
+  "name": "Nia",
+  "age": 26,
+  "segment": "High-earning couple",
+  "income": 166000,
+  "behaviour": "Subscription-averse",
+  "behaviour_how": "Audits subscriptions every few months and cancels anything not used weekly.",
+  "objection": "It is not in the App Store, so it feels less trustworthy",
+  "habit": "you take the subway to work and scroll TikTok on the way"
+ },
+ {
+  "id": "P012",
+  "name": "Selin",
+  "age": 32,
+  "segment": "Young couple, early career",
+  "income": 64000,
+  "behaviour": "Tries apps, drops them",
+  "behaviour_how": "Downloads new apps eagerly but rarely opens them after the first week.",
+  "objection": "My partner will not commit to playing an app with me",
+  "habit": "you have a shared Notes list of restaurants you want to try"
+ },
+ {
+  "id": "P013",
+  "name": "Poppy",
+  "age": 22,
+  "segment": "Established couple, mid career",
+  "income": 77000,
+  "behaviour": "Date-night planner",
+  "behaviour_how": "Is the one who always plans the dates and looks for new ideas on TikTok and Instagram.",
+  "objection": "I already pay for too many subscriptions",
+  "habit": "you have a shared Notes list of restaurants you want to try"
+ },
+ {
+  "id": "P014",
+  "name": "Dana",
+  "age": 30,
+  "segment": "Young couple, early career",
+  "income": 70000,
+  "behaviour": "Gamer",
+  "behaviour_how": "Plays console or phone games most weeks and likes progression, levels and achievements.",
+  "objection": "We would use it for two weeks and forget it",
+  "habit": "you go out to eat together about once a week"
+ },
+ {
+  "id": "P015",
+  "name": "Wes",
+  "age": 38,
+  "segment": "Established couple, mid career",
+  "income": 83000,
+  "behaviour": "Gamer",
+  "behaviour_how": "Plays console or phone games most weeks and likes progression, levels and achievements.",
+  "objection": "Why would we need an app to plan dates or chores",
+  "habit": "you have a shared Notes list of restaurants you want to try"
+ },
+ {
+  "id": "P016",
+  "name": "Lina",
+  "age": 35,
+  "segment": "Young couple, early career",
+  "income": 66000,
+  "behaviour": "Gamer",
+  "behaviour_how": "Plays console or phone games most weeks and likes progression, levels and achievements.",
+  "objection": "My partner will not commit to playing an app with me",
+  "habit": "you take the subway to work and scroll TikTok on the way"
+ },
+ {
+  "id": "P017",
+  "name": "Tariq",
+  "age": 31,
+  "segment": "Established couple, mid career",
+  "income": 108000,
+  "behaviour": "Date-night planner",
+  "behaviour_how": "Is the one who always plans the dates and looks for new ideas on TikTok and Instagram.",
+  "objection": "It is not in the App Store, so it feels less trustworthy",
+  "habit": "you play a few hours of games on the weekend"
+ },
+ {
+  "id": "P018",
+  "name": "Sienna",
+  "age": 27,
+  "segment": "High-earning couple",
+  "income": 235000,
+  "behaviour": "Budget couple",
+  "behaviour_how": "Tracks spending together and is saving for something specific (a trip, a deposit, a wedding).",
+  "objection": "Sharing location and photos with an unknown app feels risky",
+  "habit": "you and your partner split rent on a one-bedroom in Brooklyn"
+ },
+ {
+  "id": "P019",
+  "name": "Ana",
+  "age": 25,
+  "segment": "Established couple, mid career",
+  "income": 93000,
+  "behaviour": "Date-night planner",
+  "behaviour_how": "Is the one who always plans the dates and looks for new ideas on TikTok and Instagram.",
+  "objection": "I already pay for too many subscriptions",
+  "habit": "you and your partner split rent on a one-bedroom in Brooklyn"
+ },
+ {
+  "id": "P020",
+  "name": "Harper",
+  "age": 22,
+  "segment": "High-earning couple",
+  "income": 188000,
+  "behaviour": "Tries apps, drops them",
+  "behaviour_how": "Downloads new apps eagerly but rarely opens them after the first week.",
+  "objection": "Sharing location and photos with an unknown app feels risky",
+  "habit": "you and your partner split rent on a one-bedroom in Brooklyn"
+ }
+]

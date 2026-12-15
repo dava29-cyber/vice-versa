@@ -1,0 +1,13 @@
+{
+  "id": "P007",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "We already pay for Paired and it's the couples app we actually open, so I'd maybe try the free version of this for the missions thing, but I'm not adding another $4.99 subscription on top. The money isn't the issue; I'm trying to cut subscriptions, not add one.",
+  "objection": "I already pay for too many subscriptions, and a second couples app feels redundant. Premium is mostly mission ideas and photo storage, and we live in New York. We don't need an app to tell us where to go on a date.",
+  "would_change_my_mind": "If after a month of the free version we were both still using it more than Paired, I'd drop Paired and switch the $4.99 over to this.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 2.99,
+  "price_expensive": 7.99,
+  "price_too_expensive": 12.99
+}

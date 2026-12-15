@@ -1,0 +1,13 @@
+{
+  "id": "P005",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "It sounds cute, but it's an unknown web app with no App Store page and no ratings, and it wants our location, photos of us and what we earn and spend. I'm not handing all that to something nobody's reviewed, let alone paying $4.99 a month for it.",
+  "objection": "There are zero reviews I can check, and 'Add to Home Screen, no App Store' reads like a way to skip the place where I'd normally vet it. I don't know who runs it or where our photos, location and money info end up.",
+  "would_change_my_mind": "Seeing a few hundred real reviews from other couples plus a clear privacy policy that says photos and location stay private and aren't sold, ideally with it listed in the App Store.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 2.99,
+  "price_expensive": 5.99,
+  "price_too_expensive": 9.99
+}

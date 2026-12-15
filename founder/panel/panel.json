@@ -1,0 +1,93 @@
+{
+ "n": 20,
+ "seed": 182426,
+ "customer": {
+  "business": "VICE VERSA: a game-style couples web app where partners send each other real-life missions on a city map",
+  "target": "Couples 22 to 38 in New York who live together or date seriously, where at least one partner plays video games",
+  "where": "New York City (online web app, installed from the browser)",
+  "age": [
+   22,
+   38
+  ],
+  "segments": [
+   {
+    "name": "Young couple, early career",
+    "share": 0.4,
+    "income": [
+     35000,
+     75000
+    ]
+   },
+   {
+    "name": "Established couple, mid career",
+    "share": 0.4,
+    "income": [
+     75000,
+     150000
+    ]
+   },
+   {
+    "name": "High-earning couple",
+    "share": 0.2,
+    "income": [
+     150000,
+     260000
+    ]
+   }
+  ],
+  "behaviours": [
+   {
+    "name": "Gamer",
+    "share": 0.2,
+    "how": "Plays console or phone games most weeks and likes progression, levels and achievements."
+   },
+   {
+    "name": "Date-night planner",
+    "share": 0.18,
+    "how": "Is the one who always plans the dates and looks for new ideas on TikTok and Instagram."
+   },
+   {
+    "name": "Tries apps, drops them",
+    "share": 0.17,
+    "how": "Downloads new apps eagerly but rarely opens them after the first week."
+   },
+   {
+    "name": "Subscription-averse",
+    "share": 0.15,
+    "how": "Audits subscriptions every few months and cancels anything not used weekly."
+   },
+   {
+    "name": "Budget couple",
+    "share": 0.15,
+    "how": "Tracks spending together and is saving for something specific (a trip, a deposit, a wedding)."
+   },
+   {
+    "name": "Already pays for a couples app",
+    "share": 0.08,
+    "how": "Uses Paired or a similar daily-question app with their partner."
+   },
+   {
+    "name": "Reads every review",
+    "share": 0.07,
+    "how": "Will not install anything without ratings and reviews from other people."
+   }
+  ],
+  "objections": [
+   "My partner will not commit to playing an app with me",
+   "We would use it for two weeks and forget it",
+   "I already pay for too many subscriptions",
+   "Why would we need an app to plan dates or chores",
+   "Sharing location and photos with an unknown app feels risky",
+   "It is not in the App Store, so it feels less trustworthy",
+   "The free version is probably enough"
+  ],
+  "habits": [
+   "you take the subway to work and scroll TikTok on the way",
+   "you and your partner split rent on a one-bedroom in Brooklyn",
+   "you play a few hours of games on the weekend",
+   "you go out to eat together about once a week",
+   "you have a shared Notes list of restaurants you want to try"
+  ]
+ },
+ "pitch": "VICE VERSA is a free game for couples: you and your partner send each other real-life missions (a date, an errand, a surprise) pinned on a map of New York, with a deadline and a reward you choose.\nCompleting a mission takes a photo as proof; you earn XP, level up, unlock achievements, and both phones update in real time with a notification when a mission arrives.\nIt also tracks what you both made and spent each day and shows a recap of how much you saved at the end of the month.\nIt installs from the browser on iPhone or Android (Add to Home Screen), no App Store needed. Free to play.\nVICE VERSA Premium: $4.99 a month for the couple (both partners included) adds a library of New York mission ideas and city mission packs, more photo storage and seasonal events. Cancel anytime."
+}

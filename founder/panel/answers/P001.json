@@ -1,0 +1,13 @@
+{
+  "id": "P001",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "My girlfriend has bailed on every couples app I've tried to get her into, so at best I'd install the free version and see if she even opens it. Paying $4.99 a month while we're saving for our trip isn't happening for something she probably drops in a week.",
+  "objection": "It only works if both of us actually use it, and she won't commit to playing an app with me. Another subscription we track in our budget for a game we stop playing after two weeks.",
+  "would_change_my_mind": "If she's the one who found it and we both kept using the free version for a couple of months, I'd consider Premium for the New York date ideas.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 3.99,
+  "price_too_expensive": 6.99
+}
