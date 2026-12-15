@@ -279,8 +279,9 @@ export function createDemoBackend(): Backend {
     async deletePlace(id) { write((db) => { db.places = (db.places ?? []).filter((p) => p.id !== id); }); },
     async setGift(g) {
       write((db) => {
-        db.gifts = (db.gifts ?? []).filter((x) => !(x.recipient === g.recipient && x.achievement_id === g.achievement_id));
-        db.gifts.push({ ...g, id: uuid(), crew_id: db.crew.id, giver: me(), unlocked_at: null, redeemed_at: null, created_at: nowIso() });
+        const cur = (db.gifts ??= []).find((x) => x.recipient === g.recipient && x.achievement_id === g.achievement_id);
+        if (cur) Object.assign(cur, g, { giver: me() }); // same row, same unlock state, like the live upsert
+        else db.gifts.push({ ...g, id: uuid(), crew_id: db.crew.id, giver: me(), unlocked_at: null, redeemed_at: null, created_at: nowIso() });
       });
     },
     async deleteGift(id) { write((db) => { db.gifts = (db.gifts ?? []).filter((x) => x.id !== id); }); },

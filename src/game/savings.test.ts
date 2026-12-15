@@ -42,6 +42,14 @@ describe('savings', () => {
     expect(monthSavings(snaps, '2026-09')).toBeNull();
     expect(monthSavings(snaps, '2026-11')).toEqual({ end: 12100.5, change: 1100.5 });
   });
+  it('does not count the balances entered in the first month as that month\'s gain', () => {
+    expect(monthSavings(snaps, '2026-10')).toEqual({ end: 11000, change: null });
+  });
+  it('omits the recap savings line in a month with no balance updates', () => {
+    const quiet = [snap(null, '2026-08-03', 5000), snap(null, '2026-10-02', 5600)];
+    expect(monthSavings(quiet, '2026-09')).toBeNull();
+    expect(monthSavings(quiet, '2026-10')).toEqual({ end: 5600, change: 600 });
+  });
   it('labels accounts', () => {
     const w = mkWorld();
     expect(accountLabel(null, w)).toBe('Joint');

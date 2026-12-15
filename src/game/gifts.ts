@@ -25,3 +25,8 @@ export function newlyUnlockedGifts(world: World, uid: string, now = Date.now()):
 export function giftFor(world: World, recipient: string, achievementId: string): Gift | undefined {
   return world.gifts.find((g) => g.recipient === recipient && g.achievement_id === achievementId);
 }
+
+/** The giver may change or remove a gift only until it unlocks; afterwards it is owed. */
+export function canEditGift(g: Gift | undefined, world: World, now = Date.now()): boolean {
+  return !g || giftState(g, world, now) === 'waiting';
+}

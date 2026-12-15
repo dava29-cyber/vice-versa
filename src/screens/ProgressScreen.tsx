@@ -9,7 +9,7 @@ import { Avatar } from '../components/Avatar';
 import { XpBar } from '../components/XpBar';
 import { Icon } from '../components/Icon';
 import { sfx } from '../lib/sound';
-import { giftFor, giftState } from '../game/gifts';
+import { canEditGift, giftFor, giftState } from '../game/gifts';
 import { Sheet } from '../components/Sheet';
 import type { Achievement } from '../game/achievements';
 
@@ -131,7 +131,7 @@ export function ProgressScreen() {
                   <span>{!showPartner && g.surprise && state === 'waiting' ? 'Gift waiting' : g.text}</span>
                 </div>
               )}
-              {showPartner && !a.unlocked && (
+              {showPartner && !a.unlocked && canEditGift(g, world) && (
                 <button className="ach-gift-btn hud" onClick={() => setGiftFor(a)}>{g ? 'Edit gift' : 'Set a gift'}</button>
               )}
             </div>

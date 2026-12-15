@@ -38,12 +38,17 @@ export function savingsChange(snaps: SavingsSnapshot[]): { total: number; previo
 
 const lastDay = (month: string) => `${month}-${String(daysInMonth(month)).padStart(2, '0')}`;
 
-/** Savings at the end of `month` and the change over it; null before the first snapshot. */
-export function monthSavings(snaps: SavingsSnapshot[], month: string): { end: number; change: number } | null {
-  const endDay = lastDay(month);
-  if (!snaps.some((s) => s.day <= endDay)) return null;
-  const end = savingsTotal(snaps, endDay);
-  return { end, change: cents(end - savingsTotal(snaps, lastDay(prevMonth(month)))) };
+/**
+ * Savings at the end of `month` and how much they grew over it. Null when no balance was
+ * updated during the month (the recap then leaves the line out). `change` is null in the
+ * first month of tracking, when there is no earlier balance to compare with.
+ */
+export function monthSavings(snaps: SavingsSnapshot[], month: string): { end: number; change: number | null } | null {
+  if (!snaps.some((s) => s.day.startsWith(month + '-'))) return null;
+  const end = savingsTotal(snaps, lastDay(month));
+  const prevEnd = lastDay(prevMonth(month));
+  const change = snaps.some((s) => s.day <= prevEnd) ? cents(end - savingsTotal(snaps, prevEnd)) : null;
+  return { end, change };
 }
 
 export function accountLabel(owner: string | null, world: World): string {

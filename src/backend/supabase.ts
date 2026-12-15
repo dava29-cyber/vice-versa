@@ -197,7 +197,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     async setGift(g) {
       const [id, cid] = await Promise.all([uid(), crewId()]);
       check(await sb.from('gifts').upsert(
-        { ...g, crew_id: cid, giver: id, unlocked_at: null, redeemed_at: null },
+        { ...g, crew_id: cid, giver: id }, // never touches unlocked_at / redeemed_at: an owed gift stays owed
         { onConflict: 'recipient,achievement_id' },
       ));
     },

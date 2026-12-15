@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { A, B, mkMission, mkWorld } from './fixtures';
-import { giftFor, giftState, newlyUnlockedGifts } from './gifts';
+import { canEditGift, giftFor, giftState, newlyUnlockedGifts } from './gifts';
 import type { Gift } from './types';
 
 const gift = (p: Partial<Gift> = {}): Gift => ({
@@ -19,6 +19,13 @@ describe('gifts', () => {
   });
   it('stays unlocked once recorded, even if the achievement relocks (a broken streak)', () => {
     expect(giftState(gift({ achievement_id: 'streak7', unlocked_at: '2026-12-03T00:00:00Z' }), mkWorld())).toBe('unlocked');
+  });
+  it('can be edited only while waiting, not after it unlocked and its achievement relocked', () => {
+    const w = mkWorld();
+    expect(canEditGift(undefined, w)).toBe(true);
+    expect(canEditGift(gift({ achievement_id: 'streak7' }), w)).toBe(true);
+    expect(canEditGift(gift({ achievement_id: 'streak7', unlocked_at: '2026-12-03T00:00:00Z' }), w)).toBe(false);
+    expect(canEditGift(gift({ achievement_id: 'streak7', unlocked_at: '2026-12-03T00:00:00Z', redeemed_at: '2026-12-04T00:00:00Z' }), w)).toBe(false);
   });
   it('is redeemed once cashed in', () => {
     expect(giftState(gift({ unlocked_at: 'x', redeemed_at: '2026-12-04T00:00:00Z' }), mkWorld())).toBe('redeemed');
