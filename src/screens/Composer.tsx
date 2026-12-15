@@ -6,7 +6,7 @@ import { randomIdea } from '../game/ideas';
 import type { Category, Objective } from '../game/types';
 import type { NewMission } from '../backend';
 import { Icon } from '../components/Icon';
-import { Stars } from '../components/Stars';
+import { Star } from 'lucide-react';
 import { sfx } from '../lib/sound';
 
 type SecretMode = 'arrive' | 'time' | 'accept';
@@ -165,7 +165,7 @@ export function Composer() {
           <div className="row diff-row">
             {[1, 2, 3, 4, 5].map((d) => (
               <button key={d} onClick={() => { sfx.tap(); setDifficulty(d); }} aria-label={`${d} stars`}>
-                <Stars n={d <= difficulty ? 1 : 0} size={30} color={c.color} />
+                <Star size={30} strokeWidth={2.4} color={d <= difficulty ? c.color : 'rgba(255,255,255,.22)'} fill={d <= difficulty ? c.color : 'transparent'} />
               </button>
             ))}
           </div>
