@@ -30,7 +30,7 @@ export function Boot() {
     <div className="boot">
       <div className="boot-sun" />
       <div className="boot-city" />
-      <CoverHeart size={92} className="boot-heart" />
+      <CoverHeart size={126} className="boot-heart" />
       <Logo size={78} />
       <div className="boot-bottom">
         <div className="loading-bar"><span /></div>
@@ -46,7 +46,7 @@ export function OfflineBoot({ onRetry }: { onRetry: () => void }) {
     <div className="boot">
       <div className="boot-sun" />
       <div className="boot-city" />
-      <CoverHeart size={92} className="boot-heart" />
+      <CoverHeart size={126} className="boot-heart" />
       <Logo size={64} />
       <div className="boot-bottom">
         <div className="hud center" style={{ fontSize: 15 }}>No connection</div>
@@ -85,7 +85,7 @@ export function Auth() {
   return (
     <div className="onboard">
       <div className="boot-sun small" />
-      <CoverHeart size={96} className="onboard-heart" />
+      <CoverHeart size={132} className="onboard-heart" />
       <Logo size={64} />
       <p className="hud dim center" style={{ letterSpacing: '0.2em', marginTop: 10 }}>Two players. One city. Real life.</p>
       {isIos() && !isStandalone() && (

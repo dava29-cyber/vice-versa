@@ -106,12 +106,13 @@
 }
 .intro .half-l { animation-name: i-half-l; animation-timing-function: cubic-bezier(.55, 0, .35, 1); }
 .intro .half-r { animation-name: i-half-r; animation-timing-function: cubic-bezier(.55, 0, .35, 1); }
-@keyframes i-half-l { 0%, 75% { transform: translate(-1.8px, -1.3px); } 84%, 100% { transform: translate(0, 0); } }
-@keyframes i-half-r { 0%, 75% { transform: translate(1.8px, 1.3px); } 84%, 100% { transform: translate(0, 0); } }
+/* the halves start where the cover art has them (SPLIT in src/art/PixelHeart.tsx) */
+@keyframes i-half-l { 0%, 75% { transform: translate(-5.5px, -1.5px); } 84%, 100% { transform: translate(0, 0); } }
+@keyframes i-half-r { 0%, 75% { transform: translate(5.5px, 1.5px); } 84%, 100% { transform: translate(0, 0); } }
 .intro .seam { animation-name: i-seam; }
 @keyframes i-seam { 0%, 83.5% { opacity: 1; } 85%, 100% { opacity: 0; } }
-.intro .path { transform-box: view-box; transform-origin: 8px 6px; animation-name: i-path; }
-@keyframes i-path { 0%, 72% { opacity: 1; transform: scaleY(1); } 82%, 100% { opacity: 0; transform: scaleY(0.2); } }
+.intro .path { animation-name: i-path; }
+@keyframes i-path { 0%, 74% { opacity: 1; } 80%, 100% { opacity: 0; } }
 
 .intro-glow {
   position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(0.5);
@@ -138,10 +139,10 @@
 .intro.short .intro-logo { animation-name: s-logo; }
 @keyframes s-warm { 0%, 40% { opacity: 0; } 75%, 100% { opacity: 1; } }
 @keyframes s-hearts { 0% { opacity: 0; transform: scale(0.9); } 18% { opacity: 1; transform: scale(1); } 50% { transform: scale(1); } 60% { transform: scale(1.05); } 72%, 100% { opacity: 1; transform: scale(1); } }
-@keyframes s-half-l { 0%, 20% { transform: translate(-1.8px, -1.3px); } 50%, 100% { transform: translate(0, 0); } }
-@keyframes s-half-r { 0%, 20% { transform: translate(1.8px, 1.3px); } 50%, 100% { transform: translate(0, 0); } }
+@keyframes s-half-l { 0%, 20% { transform: translate(-5.5px, -1.5px); } 50%, 100% { transform: translate(0, 0); } }
+@keyframes s-half-r { 0%, 20% { transform: translate(5.5px, 1.5px); } 50%, 100% { transform: translate(0, 0); } }
 @keyframes s-seam { 0%, 49% { opacity: 1; } 51%, 100% { opacity: 0; } }
-@keyframes s-path { 0%, 15% { opacity: 1; transform: scaleY(1); } 45%, 100% { opacity: 0; transform: scaleY(0.2); } }
+@keyframes s-path { 0%, 18% { opacity: 1; } 34%, 100% { opacity: 0; } }
 @keyframes s-glow { 0%, 48% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } 62% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); } 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(1); } }
 @keyframes s-logo { 0%, 45% { opacity: 0; transform: translateY(8px); } 70%, 100% { opacity: 1; transform: translateY(0); } }
 

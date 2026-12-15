@@ -65,14 +65,43 @@ export function TinyHeart({ x, y, cell }: { x: number; y: number; cell: number }
   return <g>{out}</g>;
 }
 
-/** The cover art: both halves apart (left a little higher), the dashed road between them. Same proportions as the
- *  app icon and the intro's first union frame. */
+/** How far apart the halves sit on the cover: the left one up and to the left, the right one down and to the right. */
+export const SPLIT = { x: 5.5, y: 1.5 };
+
+/** The route between the halves, in heart cells (halves at their SPLIT positions): it leaves the top of the left
+ *  half heading right, then bends down and arrives at the bottom of the right half. Square dashes, like a GPS line. */
+export const ROUTE: [number, number][] = [[4.1, 0.9], [12.4, 0.9], [8.8, 12.6], [12.1, 13.8]];
+export const ROUTE_DOTS: { x: number; y: number }[] = (() => {
+  const [a, b, c, d] = ROUTE;
+  const at = (t: number) => {
+    const u = 1 - t;
+    return [0, 1].map((i) => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]);
+  };
+  const dots: { x: number; y: number }[] = [];
+  let [px, py] = at(0);
+  let run = 0;
+  dots.push({ x: px, y: py });
+  for (let i = 1; i <= 400; i++) {
+    const [x, y] = at(i / 400);
+    run += Math.hypot(x - px, y - py);
+    px = x; py = y;
+    if (run >= 1.6) { dots.push({ x, y }); run = 0; }
+  }
+  return dots;
+})();
+
+export function HeartRoute({ className, fill = '#fff3c4' }: { className?: string; fill?: string }) {
+  return <g className={className}>{ROUTE_DOTS.map((d, i) => <rect key={i} x={d.x - 0.45} y={d.y - 0.45} width={0.9} height={0.9} fill={fill} />)}</g>;
+}
+
+/** The cover art: both halves apart (left higher), the dashed route from one to the other. Same layout as the
+ *  app icon (scripts/make-icons.mjs) and the first frame of the intro's union. */
 export function CoverHeart({ size = 120, className = '' }: { size?: number; className?: string }) {
   return (
-    <svg className={`cover-heart ${className}`} width={size} height={(size * 20) / 22} viewBox="-3 -4 22 20" shapeRendering="crispEdges" aria-hidden="true">
-      <g className="cover-path">{[-2.5, -0.5, 1.5, 3.5, 5.5, 7.5, 9.5, 11.5, 13.5].map((y) => <rect key={y} x={7.6} y={y} width={0.8} height={0.8} fill="#fff3c4" />)}</g>
-      <g transform="translate(-1.8 -1.3)"><PixelHalf side="left" className="cover-half l" /></g>
-      <g transform="translate(1.8 1.3)"><PixelHalf side="right" className="cover-half r" /></g>
+    <svg className={`cover-heart ${className}`} width={size} height={(size * 18) / 30} viewBox="-7 -3 30 18" shapeRendering="crispEdges" aria-hidden="true">
+      <HeartRoute className="cover-path" />
+      <g transform={`translate(${-SPLIT.x} ${-SPLIT.y})`}><PixelHalf side="left" className="cover-half l" /></g>
+      <g transform={`translate(${SPLIT.x} ${SPLIT.y})`}><PixelHalf side="right" className="cover-half r" /></g>
     </svg>
   );
 }

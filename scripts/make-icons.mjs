@@ -20,7 +20,7 @@ const HEART = [
   '......####......',
   '.......##.......',
 ];
-const U = 16; // one pixel of the heart, in icon px
+const U = 12.5; // one pixel of the heart, in icon px
 
 function half(cols, ox, oy) {
   const on = (x, y) => y >= 0 && y < HEART.length && cols.includes(x) && HEART[y][x] === '#';
@@ -48,18 +48,30 @@ function half(cols, ox, oy) {
   return out.join('');
 }
 
-function heart() {
-  const gap = 3.6 * U, lift = 1.3 * U;
-  const w = 16 * U + gap, h = 12 * U;
-  const ox = (512 - w) / 2, oy = (512 - h) / 2 - 18;
-  const left = half([0, 1, 2, 3, 4, 5, 6, 7], ox, oy - lift);
-  const right = half([8, 9, 10, 11, 12, 13, 14, 15], ox + gap, oy + lift);
-  // the path: square dashes down the gap, from above the left half to below the right one
-  const cx = ox + 8 * U + gap / 2, dash = U * 0.9;
-  const dashes = [];
-  for (let y = oy - lift - 3 * U; y < oy + h + lift + 2.5 * U; y += dash * 2) {
-    dashes.push(`<rect x="${cx - dash / 2}" y="${y}" width="${dash}" height="${dash}" fill="#fff3c4"/>`);
+// Same layout as the in-app cover (src/art/PixelHeart.tsx: SPLIT and ROUTE): the halves apart, left higher,
+// and a dashed route from the top of the left half across and down to the bottom of the right one.
+const SPLIT = { x: 5.5, y: 1.5 };
+const ROUTE = [[4.1, 0.9], [12.4, 0.9], [8.8, 12.6], [12.1, 13.8]];
+function routeDots() {
+  const [a, b, c, d] = ROUTE;
+  const at = (t) => { const u = 1 - t; return [0, 1].map((i) => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]); };
+  let [px, py] = at(0), run = 0;
+  const dots = [[px, py]];
+  for (let i = 1; i <= 400; i++) {
+    const [x, y] = at(i / 400);
+    run += Math.hypot(x - px, y - py); px = x; py = y;
+    if (run >= 1.6) { dots.push([x, y]); run = 0; }
   }
+  return dots;
+}
+
+function heart() {
+  // the whole picture spans cells -6.5..22.5 across and -2.5..14.5 down (halves, outlines and route)
+  const ox = 256 - 8 * U, oy = 256 - 6 * U - 22;
+  const left = half([0, 1, 2, 3, 4, 5, 6, 7], ox - SPLIT.x * U, oy - SPLIT.y * U);
+  const right = half([8, 9, 10, 11, 12, 13, 14, 15], ox + SPLIT.x * U, oy + SPLIT.y * U);
+  const s = 0.9 * U;
+  const dashes = routeDots().map(([x, y]) => `<rect x="${ox + x * U - s / 2}" y="${oy + y * U - s / 2}" width="${s}" height="${s}" fill="#fff3c4"/>`);
   return `<g style="filter:drop-shadow(0 0 14px rgba(255,111,177,.75))">${left}${right}</g>
   <g style="filter:drop-shadow(0 0 6px rgba(255,214,122,.9))">${dashes.join('')}</g>`;
 }

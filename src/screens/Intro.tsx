@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PixelHalf, TinyHeart } from '../art/PixelHeart';
+import { HeartRoute, PixelHalf, TinyHeart } from '../art/PixelHeart';
 import { Logo } from './Onboarding';
 import '../styles/intro.css';
 
@@ -77,7 +77,7 @@ export function Intro({ mode = 'full', onDone }: { mode?: IntroMode; onDone: () 
         <div className="intro-glow" />
         <svg className="intro-heart" viewBox="-3 -4 22 20" shapeRendering="crispEdges">
           <g className="hearts">
-            <g className="path">{[-2.5, -0.5, 1.5, 3.5, 5.5, 7.5, 9.5, 11.5, 13.5].map((y) => <rect key={y} x={7.6} y={y} width={0.8} height={0.8} fill={CREAM} />)}</g>
+            <HeartRoute className="path" fill={CREAM} />
             <PixelHalf side="left" className="half-l" />
             <PixelHalf side="right" className="half-r" />
           </g>
