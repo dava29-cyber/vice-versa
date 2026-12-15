@@ -7,6 +7,7 @@ import { PhoneScreen } from './screens/PhoneScreen';
 import { BankScreen } from './screens/BankScreen';
 import { MissionSheet } from './screens/MissionSheet';
 import { Composer } from './screens/Composer';
+import { PlaceSheet } from './components/PlaceSheet';
 import { Auth, Boot, CrewSetup } from './screens/Onboarding';
 import { Overlays } from './overlays/Overlays';
 import { Icon } from './components/Icon';
@@ -71,6 +72,7 @@ function Game() {
 
       {s.composer.open && <Composer key={JSON.stringify(s.composer.preset ?? {}).length} />}
       {s.openMissionId && !picking && <MissionSheet />}
+      {s.placeDraft && !picking && <PlaceSheet />}
       <Overlays />
     </>
   );

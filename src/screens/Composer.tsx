@@ -7,6 +7,7 @@ import type { Category, Objective } from '../game/types';
 import type { NewMission } from '../backend';
 import { Icon } from '../components/Icon';
 import { Star } from 'lucide-react';
+import { placeIcon } from '../game/places';
 import { sfx } from '../lib/sound';
 
 type SecretMode = 'arrive' | 'time' | 'accept';
@@ -208,6 +209,17 @@ export function Composer() {
             <div className="row">
               <button className="btn ghost grow" onClick={choosePlace}><Icon name="pin" size={18} /> Pick on map</button>
               {position && <button className="btn ghost" onClick={() => setLoc({ ...position, name: 'Here' })}><Icon name="locate" size={18} /> Here</button>}
+            </div>
+          )}
+          {!loc && (s.world?.places.length ?? 0) > 0 && (
+            <div className="chips place-chips">
+              <span className="hud dim" style={{ fontSize: 12, alignSelf: 'center' }}>Your places</span>
+              {s.world!.places.map((pl) => (
+                <button key={pl.id} className="chip place-chip" style={{ ['--c' as string]: s.world!.profiles.find((p) => p.id === pl.user_id)?.color }}
+                  onClick={() => setLoc({ lat: pl.lat, lng: pl.lng, name: pl.name })}>
+                  <Icon name={placeIcon(pl.kind)} size={14} /> {pl.name}
+                </button>
+              ))}
             </div>
           )}
           {loc && (

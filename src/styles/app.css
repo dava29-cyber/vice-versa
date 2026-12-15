@@ -461,3 +461,21 @@
 .recap-person { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 6px; border-radius: 18px; background: rgba(255, 255, 255, 0.06); }
 .recap-facts { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; width: 100%; text-align: left; font-size: 14px; color: var(--dim); animation: rise 0.5s 1.2s both; }
 .recap-facts > div { display: flex; gap: 8px; align-items: center; }
+
+/* my places */
+.place-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.place-ico { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #1a1233; background: var(--c, #fff); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08); }
+.icon-btn.sm { width: 34px; height: 34px; }
+.place-pin {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--c, #fff); color: #1a1233; border: 2px solid rgba(20, 14, 40, 0.85);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); opacity: 0.92;
+}
+.place-pin:active { transform: scale(0.92); }
+.place-card {
+  position: absolute; left: 12px; right: 12px; z-index: 5; display: flex; gap: 12px; align-items: flex-start; padding: 14px;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 20px);
+}
+.place-card .place-ico { width: 42px; height: 42px; }
+.place-chips { margin-top: 8px; }
+.place-chip { box-shadow: inset 3px 0 0 var(--c, #fff); }

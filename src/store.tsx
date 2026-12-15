@@ -2,7 +2,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
 import { backend, type NewMission, type Session } from './backend';
-import type { Mission, Profile, World } from './game/types';
+import type { Mission, PlaceKind, Profile, World } from './game/types';
 import {
   allowedActions, applyAction, approverOf, isCoop, isLocked, participantsOf, recipientsOf, sweepExpired,
   type ActionExtra, type MissionAction,
@@ -23,6 +23,9 @@ export type Overlay =
   | { kind: 'month'; month: string };
 
 export interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info' }
+
+/** A place being added or edited in the place sheet. */
+export interface PlaceDraft { id?: string; name: string; kind: PlaceKind; lat: number; lng: number; address: string }
 
 export interface PickRequest {
   initial: LatLng | null;
@@ -46,6 +49,10 @@ interface Store {
   closeComposer: () => void;
   pick: PickRequest | null;
   pickLocation: (initial: LatLng | null) => Promise<{ lat: number; lng: number; name: string } | null>;
+  placeDraft: PlaceDraft | null;
+  /** Pick a spot on the map, then name it in the place sheet. */
+  startAddPlace: () => Promise<void>;
+  editPlace: (d: PlaceDraft | null) => void;
   overlays: Overlay[];
   dismissOverlay: () => void;
   showMonthRecap: (month: string) => void;
@@ -84,6 +91,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const [composer, setComposer] = useState<Store['composer']>({ open: false });
   const [pick, setPick] = useState<PickRequest | null>(null);
+  const [placeDraft, setPlaceDraft] = useState<PlaceDraft | null>(null);
   const [overlays, setOverlays] = useState<Overlay[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [position, setPosition] = useState<LatLng | null>(null);
@@ -316,6 +324,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setPick({ initial, resolve: (p) => { setPick(null); resolve(p); } });
     }), []);
 
+  const startAddPlace = useCallback(async () => {
+    const back = tab;
+    const p = await pickLocation(position);
+    setTab(back);
+    if (p) setPlaceDraft({ name: p.name, kind: 'other', lat: p.lat, lng: p.lng, address: p.name });
+  }, [pickLocation, position, tab]);
+
   const value: Store = {
     phase, session, me, partner, world, totals, position,
     tab, setTab: (t) => { sfx.tap(); setTab(t); },
@@ -323,7 +338,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     composer,
     openComposer: (preset) => { sfx.open(); setComposer({ open: true, preset }); },
     closeComposer: () => setComposer({ open: false }),
-    pick, pickLocation,
+    pick, pickLocation, placeDraft, startAddPlace, editPlace: setPlaceDraft,
     overlays, dismissOverlay: () => setOverlays((o) => o.slice(1)),
     showMonthRecap: (month) => setOverlays((o) => [{ kind: 'month', month }, ...o]),
     toasts, toast, refresh, act, createMission, toggleObjective, startLocation, run,

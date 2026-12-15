@@ -14,7 +14,8 @@ import { Icon } from '../components/Icon';
 import { Avatar } from '../components/Avatar';
 import { Stars } from '../components/Stars';
 import { XpBar } from '../components/XpBar';
-import type { Mission, Profile } from '../game/types';
+import type { Mission, Place, Profile } from '../game/types';
+import { placeIcon } from '../game/places';
 import { distanceM, formatDistance } from '../lib/geo';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -25,7 +26,8 @@ const OPEN = new Set(['offered', 'active', 'review']);
 
 type Blip =
   | { key: string; kind: 'mission'; m: Mission; lat: number; lng: number; locked: boolean }
-  | { key: string; kind: 'player'; p: Profile; lat: number; lng: number; self: boolean };
+  | { key: string; kind: 'player'; p: Profile; lat: number; lng: number; self: boolean }
+  | { key: string; kind: 'place'; place: Place; owner: Profile | undefined; lat: number; lng: number };
 
 export function MapScreen({ visible }: { visible: boolean }) {
   const s = useStore();
@@ -35,6 +37,7 @@ export function MapScreen({ visible }: { visible: boolean }) {
   const els = useRef(new Map<string, { el: HTMLDivElement; marker: maplibregl.Marker | null }>());
   const [ready, setReady] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [placeId, setPlaceId] = useState<string | null>(null);
   const now = Date.now();
   const uid = session?.userId ?? '';
 
@@ -88,6 +91,9 @@ export function MapScreen({ visible }: { visible: boolean }) {
   const blips: Blip[] = useMemo(() => {
     if (!world) return [];
     const out: Blip[] = [];
+    for (const pl of world.places) {
+      out.push({ key: 'pl' + pl.id, kind: 'place', place: pl, owner: world.profiles.find((p) => p.id === pl.user_id), lat: pl.lat, lng: pl.lng });
+    }
     for (const m of world.missions) {
       if (m.lat == null || m.lng == null) continue;
       const open = OPEN.has(m.status);
@@ -134,6 +140,9 @@ export function MapScreen({ visible }: { visible: boolean }) {
       .sort((a, b) => (a.deadline ? Date.parse(a.deadline) : Infinity) - (b.deadline ? Date.parse(b.deadline) : Infinity));
   }, [world, uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const selectedPlace = placeId ? world?.places.find((p) => p.id === placeId) ?? null : null;
+  const selectedOwner = selectedPlace ? world?.profiles.find((p) => p.id === selectedPlace.user_id) : undefined;
+
   const flyTo = (lat: number, lng: number) => mapRef.current?.flyTo({ center: [lng, lat], zoom: 15.5, pitch: 55, speed: 1.4 });
 
   return (
@@ -145,6 +154,8 @@ export function MapScreen({ visible }: { visible: boolean }) {
         createPortal(
           b.kind === 'mission' ? (
             <MissionBlip m={b.m} locked={b.locked} mine={participantsOf(b.m, ids).includes(uid)} history={showHistory} onClick={() => { flyTo(b.lat, b.lng); s.openMission(b.m.id); }} />
+          ) : b.kind === 'place' ? (
+            <PlaceBlip place={b.place} owner={b.owner} onClick={() => { flyTo(b.lat, b.lng); setPlaceId(b.place.id); }} />
           ) : (
             <PlayerBlip p={b.p} self={b.self} />
           ),
@@ -182,7 +193,18 @@ export function MapScreen({ visible }: { visible: boolean }) {
           </div>
           {showHistory && <div className="map-mode-tag hud">Memory lane: completed missions</div>}
 
-          <div className="job-strip">
+          {selectedPlace && (
+            <div className="place-card panel">
+              <span className="place-ico" style={{ ['--c' as string]: selectedOwner?.color ?? '#fff' }}><Icon name={placeIcon(selectedPlace.kind)} size={20} /></span>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="display ellipsis" style={{ fontSize: 22 }}>{selectedPlace.name}</div>
+                <div className="hud dim ellipsis" style={{ fontSize: 12 }}>{selectedOwner?.id === uid ? 'Your place' : `${selectedOwner?.name ?? 'Partner'}'s place`}{selectedPlace.address && selectedPlace.address !== selectedPlace.name ? ` · ${selectedPlace.address}` : ''}</div>
+                <button className="btn sm primary" style={{ marginTop: 8 }} onClick={() => { setPlaceId(null); s.openComposer({ lat: selectedPlace.lat, lng: selectedPlace.lng, place_name: selectedPlace.name }); }}>Plan a mission here</button>
+              </div>
+              <button className="icon-btn sm" aria-label="Close place" onClick={() => setPlaceId(null)}><Icon name="x" size={16} /></button>
+            </div>
+          )}
+          <div className="job-strip" style={{ display: selectedPlace ? 'none' : undefined }}>
             {myJobs.length === 0 && (
               <div className="job-card empty panel">
                 <div className="hud dim">No open missions</div>
@@ -227,6 +249,14 @@ function MissionBlip({ m, locked, mine, history, onClick }: { m: Mission; locked
         {locked ? <span className="display" style={{ fontSize: 20 }}>?</span> : <Icon name={c.icon} size={18} />}
       </span>
       {!locked && <span className="blip-label hud">{m.title}</span>}
+    </button>
+  );
+}
+
+function PlaceBlip({ place, owner, onClick }: { place: Place; owner: Profile | undefined; onClick: () => void }) {
+  return (
+    <button className="place-pin" style={{ ['--c' as string]: owner?.color ?? '#ffffff' }} onClick={onClick} aria-label={place.name}>
+      <Icon name={placeIcon(place.kind)} size={14} />
     </button>
   );
 }
@@ -298,7 +328,7 @@ function PickOverlay({ map }: { map: React.RefObject<maplibregl.Map | null> }) {
       </div>
       <div className="pick-cross"><Icon name="target" size={44} /></div>
       <div className="pick-bottom">
-        <div className="hud dim center" style={{ fontSize: 13, marginBottom: 10 }}>Drag the map to place the mission marker</div>
+        <div className="hud dim center" style={{ fontSize: 13, marginBottom: 10 }}>Drag the map to put the marker on the spot</div>
         <div className="row">
           {position && (
             <button className="btn ghost" onClick={() => map.current?.flyTo({ center: [position.lng, position.lat], zoom: 16 })}>

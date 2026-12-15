@@ -13,6 +13,7 @@ import { recipientsOf } from '../game/missionFlow';
 import { enablePush, pushState, type PushState, isIos, isStandalone } from '../lib/push';
 import { isMuted, setMuted, sfx } from '../lib/sound';
 import type { ShopItem } from '../game/types';
+import { placeIcon } from '../game/places';
 
 const COLORS = ['#ff7eb6', '#ffa26b', '#ffd47a', '#6ff2b2', '#6fe3e8', '#5ec8ff', '#b99bff', '#ffffff'];
 
@@ -77,6 +78,29 @@ export function PhoneScreen() {
           )}
         </div>
         <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Edit profile"><Icon name="sparkles" size={18} /></button>
+      </div>
+
+      <div className="section-title">My places</div>
+      <div className="col places">
+        {world.places.length === 0 && <div className="dim" style={{ fontSize: 14 }}>Add the places in your life (work, gym, your favourite spot) and they show up on the map.</div>}
+        {world.places.map((pl) => {
+          const owner = world.profiles.find((p) => p.id === pl.user_id);
+          const mine = pl.user_id === uid;
+          return (
+            <div key={pl.id} className="place-row card" style={{ ['--c' as string]: owner?.color ?? '#fff' }}>
+              <span className="place-ico"><Icon name={placeIcon(pl.kind)} size={18} /></span>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }} className="ellipsis">{pl.name}</div>
+                <div className="dim ellipsis" style={{ fontSize: 13 }}>{mine ? 'You' : owner?.name}{pl.address && pl.address !== pl.name ? ` · ${pl.address}` : ''}</div>
+              </div>
+              {mine && <>
+                <button className="icon-btn sm" aria-label="Rename" onClick={() => s.editPlace({ ...pl })}><Icon name="sparkles" size={15} /></button>
+                <button className="icon-btn sm" aria-label="Delete place" onClick={() => confirm(`Remove “${pl.name}”?`) && s.run(() => backend.deletePlace(pl.id))}><Icon name="trash" size={15} /></button>
+              </>}
+            </div>
+          );
+        })}
+        <button className="btn ghost block" onClick={() => void s.startAddPlace()}><Icon name="plus" size={18} /> Add a place</button>
       </div>
 
       <div className="section-title">Reward shop <span className="cash" style={{ marginLeft: 'auto' }}>{formatCash(totals?.cash ?? 0)}</span></div>
