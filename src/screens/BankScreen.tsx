@@ -10,7 +10,8 @@ import {
   MADE_CATEGORIES, SPENT_CATEGORIES, categoryLabel, dayTotals, formatMoney, loggedMonths, monthKey,
   monthLabel, monthSummary,
 } from '../game/money';
-import type { MoneyKind } from '../game/types';
+import { accountLabel, latestByAccount, savingsChange, savingsHistory } from '../game/savings';
+import type { MoneyKind, World } from '../game/types';
 import { sfx } from '../lib/sound';
 
 export const SAVED_COLOR = '#2fa8d0';
@@ -35,6 +36,8 @@ export function BankScreen() {
   const [day, setDay] = useState(today);
   const [adding, setAdding] = useState<MoneyKind | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
+  const [savingsOpen, setSavingsOpen] = useState(false);
+  const [savingsGoalOpen, setSavingsGoalOpen] = useState(false);
   const uid = session?.userId ?? '';
   const ids = useMemo(() => world?.profiles.map((p) => p.id) ?? [], [world]);
   const month = monthKey(day);
@@ -147,6 +150,10 @@ export function BankScreen() {
         <DailyChart days={summary.daily} selected={day} today={today} onPick={setDay} />
       </div>
 
+      {/* ─── the savings ─── */}
+      <div className="section-title">Savings</div>
+      <SavingsCard world={world} uid={uid} onUpdate={() => { sfx.tap(); setSavingsOpen(true); }} onGoal={() => setSavingsGoalOpen(true)} />
+
       {past.length > 0 && (
         <>
           <div className="section-title">Monthly reports</div>
@@ -173,6 +180,8 @@ export function BankScreen() {
 
       {adding && <AddMoney kind={adding} day={day} onClose={() => setAdding(null)} />}
       {goalOpen && <GoalSheet onClose={() => setGoalOpen(false)} />}
+      {savingsOpen && <UpdateBalance onClose={() => setSavingsOpen(false)} />}
+      {savingsGoalOpen && <SavingsGoalSheet onClose={() => setSavingsGoalOpen(false)} />}
     </div>
   );
 }
@@ -280,6 +289,165 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
         <div className="row" style={{ marginTop: 14 }}>
           <button className="btn ghost" onClick={async () => { await s.run(() => backend.updateCrew({ monthly_goal: null }), 'Goal removed'); onClose(); }}>Remove</button>
           <button className="btn primary grow" disabled={!(Number(goal) > 0)} onClick={async () => { await s.run(() => backend.updateCrew({ monthly_goal: Number(goal) }), 'Goal saved'); onClose(); }}>Save goal</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Real money already put away: latest balance per account (Joint + each of you), how it grew, and the big goal. */
+function SavingsCard({ world, uid, onUpdate, onGoal }: { world: World; uid: string; onUpdate: () => void; onGoal: () => void }) {
+  const s = useStore();
+  const snaps = world.savings;
+  const { total, change } = savingsChange(snaps);
+  const history = useMemo(() => savingsHistory(snaps), [snaps]);
+  const accounts = [...latestByAccount(snaps).values()].sort((a, b) => (a.owner ? 1 : 0) - (b.owner ? 1 : 0));
+  const recent = [...snaps].sort((a, b) => (a.day !== b.day ? b.day.localeCompare(a.day) : b.created_at.localeCompare(a.created_at))).slice(0, 8);
+  const goal = world.crew.savings_goal;
+  const label = world.crew.savings_goal_label?.trim();
+  return (
+    <div className="card savings-card">
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <div className="grow">
+          <div className="label">Saved in total</div>
+          <div className="display money-hero savings-total tnum">{formatMoney(total)}</div>
+          {change != null && (
+            <div className={`hud savings-change ${change >= 0 ? 'up' : 'down'}`}>
+              {change >= 0 ? '+' : '−'}{formatMoney(Math.abs(change))} since last update
+            </div>
+          )}
+        </div>
+        <Sparkline points={history.map((h) => h.total)} />
+      </div>
+
+      {accounts.length > 0 && (
+        <div className="savings-accounts">
+          {accounts.map((a) => (
+            <div key={a.owner ?? 'joint'} className="savings-acc">
+              <div className="label">{accountLabel(a.owner, world)}</div>
+              <div className="hud tnum" style={{ fontSize: 17 }}>{formatMoney(a.balance)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {goal ? (
+        <div className="savings-goal" style={{ marginTop: 14 }}>
+          <div className="row hud" style={{ justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+            <span><Icon name="plane" size={14} /> {label || 'Savings goal'}</span>
+            <span className="tnum">{Math.min(100, Math.round((total / goal) * 100))}% of {formatMoney(goal)}</span>
+          </div>
+          <XpBar progress={total / goal} height={8} color="linear-gradient(90deg,#2fa8d0,#7fe0ff)" />
+          <div className="row hud dim" style={{ fontSize: 12, justifyContent: 'space-between', marginTop: 6 }}>
+            <span>{total >= goal ? 'Goal reached!' : `${formatMoney(goal - total)} to go`}</span>
+            <button className="hud savings-goal-edit" style={{ color: 'var(--text)' }} onClick={onGoal}>Edit goal ✎</button>
+          </div>
+        </div>
+      ) : (
+        <button className="btn sm ghost savings-goal-edit" style={{ marginTop: 12 }} onClick={onGoal}><Icon name="target" size={16} /> Set a savings goal</button>
+      )}
+
+      <button className="btn block" style={{ marginTop: 14, background: SAVED_COLOR, color: '#fff' }} onClick={onUpdate}><Icon name="piggy" size={18} /> Update balance</button>
+
+      {recent.length > 0 && (
+        <details className="savings-history">
+          <summary className="hud dim">Balance updates</summary>
+          <div className="col" style={{ gap: 6, marginTop: 8 }}>
+            {recent.map((x) => {
+              const mine = x.user_id === uid;
+              return (
+                <button key={x.id} className="entry-row" disabled={!mine}
+                  onClick={() => mine && confirm(`Delete the ${accountLabel(x.owner, world)} update from ${x.day}?`) && s.run(() => backend.deleteSavings(x.id))}>
+                  <div className="grow" style={{ textAlign: 'left' }}>
+                    <div style={{ fontWeight: 600 }}>{accountLabel(x.owner, world)}{x.note ? ` · ${x.note}` : ''}</div>
+                    <div className="dim hud" style={{ fontSize: 12 }}>{new Date(x.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+                  </div>
+                  <span className="hud tnum">{formatMoney(x.balance)}</span>
+                  {mine && <Icon name="trash" size={15} />}
+                </button>
+              );
+            })}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Sparkline({ points }: { points: number[] }) {
+  if (points.length < 2) return null;
+  const W = 110, H = 44;
+  const min = Math.min(...points), max = Math.max(...points);
+  const span = max - min || 1;
+  const xy = points.map((v, i) => [(i / (points.length - 1)) * W, H - 3 - ((v - min) / span) * (H - 6)] as const);
+  const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const [lx, ly] = xy[xy.length - 1];
+  return (
+    <svg className="sparkline" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Savings over time">
+      <polyline points={`0,${H} ${line} ${W},${H}`} fill="rgba(47,168,208,0.15)" stroke="none" />
+      <polyline points={line} fill="none" stroke={SAVED_COLOR} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={lx} cy={ly} r={3.5} fill={SAVED_COLOR} />
+    </svg>
+  );
+}
+
+function UpdateBalance({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const world = s.world!;
+  const latest = latestByAccount(world.savings);
+  const [owner, setOwner] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [day, setDay] = useState(dayKey(Date.now()));
+  const [note, setNote] = useState('');
+  const current = latest.get(owner ?? 'joint')?.balance;
+  const value = Number(amount);
+  const valid = amount !== '' && value >= 0 && value < 1_000_000_000;
+  const save = async () => {
+    if (!valid) return;
+    sfx.cash();
+    await s.run(() => backend.addSavings({ owner, day, balance: Math.round(value * 100) / 100, note: note.trim() }), `${accountLabel(owner, world)} balance updated`);
+    onClose();
+  };
+  const accounts: (string | null)[] = [null, ...world.profiles.map((p) => p.id)];
+  return (
+    <Sheet onClose={onClose} accent={SAVED_COLOR}>
+      <div className="sheet-body savings-sheet">
+        <div className="display" style={{ fontSize: 28 }}>Update balance</div>
+        <p className="dim" style={{ marginTop: 4 }}>What's in the account right now. Only the newest balance of each account counts.</p>
+        <div className="chips" style={{ marginTop: 10 }}>
+          {accounts.map((o) => <button key={o ?? 'joint'} className={`chip ${owner === o ? 'on' : ''}`} onClick={() => setOwner(o)}>{accountLabel(o, world)}</button>)}
+        </div>
+        <div className="amount-wrap">
+          <span className="display">$</span>
+          <input className="amount-input display" autoFocus inputMode="decimal" placeholder={current != null ? String(current) : '0'} value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} onKeyDown={(e) => e.key === 'Enter' && save()} />
+        </div>
+        {current != null && <div className="hud dim center" style={{ fontSize: 12 }}>Last time: {formatMoney(current)}{valid ? ` · ${value - current >= 0 ? '+' : '−'}${formatMoney(Math.abs(value - current))}` : ''}</div>}
+        <div className="row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
+          <div className="field grow"><label>Note</label><input className="input" maxLength={60} placeholder="e.g. Bonus went in" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          <div className="field" style={{ width: 150 }}><label>As of</label><input className="input" type="date" max={dayKey(Date.now())} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></div>
+        </div>
+        <button className="btn block primary" style={{ marginTop: 16 }} disabled={!valid} onClick={save}>Save {valid ? formatMoney(value) : ''}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+function SavingsGoalSheet({ onClose }: { onClose: () => void }) {
+  const s = useStore();
+  const crew = s.world!.crew;
+  const [goal, setGoal] = useState(String(crew.savings_goal ?? ''));
+  const [label, setLabel] = useState(crew.savings_goal_label ?? '');
+  return (
+    <Sheet onClose={onClose} accent={SAVED_COLOR}>
+      <div className="sheet-body savings-goal-sheet">
+        <div className="display" style={{ fontSize: 28 }}>Savings goal</div>
+        <p className="dim" style={{ marginTop: 4 }}>What you're saving up for together.</p>
+        <div className="field" style={{ marginTop: 10 }}><label>For</label><input className="input" maxLength={40} placeholder="e.g. Japan trip" value={label} onChange={(e) => setLabel(e.target.value)} /></div>
+        <div className="field"><label>Amount</label><input className="input" inputMode="decimal" placeholder="20000" value={goal} onChange={(e) => setGoal(e.target.value.replace(/[^0-9.]/g, ''))} /></div>
+        <div className="row" style={{ marginTop: 14 }}>
+          {crew.savings_goal != null && <button className="btn ghost" onClick={async () => { await s.run(() => backend.updateCrew({ savings_goal: null, savings_goal_label: '' }), 'Goal removed'); onClose(); }}>Remove</button>}
+          <button className="btn primary grow" disabled={!(Number(goal) > 0)} onClick={async () => { await s.run(() => backend.updateCrew({ savings_goal: Number(goal), savings_goal_label: label.trim() }), 'Goal saved'); onClose(); }}>Save goal</button>
         </div>
       </div>
     </Sheet>

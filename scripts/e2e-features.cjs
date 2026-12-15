@@ -81,12 +81,42 @@ const ok = (k, v) => { results[k] = v; };
     ok('giftRedeemed', !(await aislinn.$('.voucher.gift:has-text("Movie night, my treat")')));
   }
 
+  if (want('savings')) {
+    // seeded: Joint $10,600 + David $4,150 + Aislinn $6,300 = $21,050
+    await david.bringToFront();
+    await david.click('.tab >> text=Bank');
+    await david.waitForSelector('.savings-card', { timeout: 5000 }).catch(() => {});
+    ok('savingsTotal', await david.textContent('.savings-total').catch(() => null));
+    await david.click('.savings-card >> text=Update balance');
+    await david.click('.savings-sheet .chip >> text=Joint');
+    await david.fill('.savings-sheet .amount-input', '11100');
+    await david.click('.savings-sheet .btn.primary');
+    await david.waitForTimeout(600);
+    ok('savingsAfter', await david.textContent('.savings-total').catch(() => null));
+    ok('savingsChange', await david.textContent('.savings-change').catch(() => null));
+    // Aislinn's phone gets the same total
+    await aislinn.bringToFront();
+    await aislinn.waitForTimeout(800);
+    await aislinn.click('.tab >> text=Bank');
+    ok('savingsPartner', await aislinn.textContent('.savings-total').catch(() => null));
+    // savings goal
+    await david.bringToFront();
+    await david.click('.savings-card .savings-goal-edit');
+    await david.fill('.savings-goal-sheet input[inputmode="decimal"]', '30000');
+    await david.fill('.savings-goal-sheet input[placeholder="e.g. Japan trip"]', 'Honeymoon');
+    await david.click('.savings-goal-sheet .btn.primary');
+    await david.waitForTimeout(500);
+    const bar = await david.textContent('.savings-goal').catch(() => '');
+    ok('goalBar', bar.includes('Honeymoon') && bar.includes('$30,000'));
+    await david.locator('.savings-card').screenshot({ path: SHOTS + '/f-savings.png' });
+  }
+
   console.log(JSON.stringify({ results, errors }, null, 1));
   await browser.close();
   const pass =
     (!want('places') || (results.seededPlaces === 5 && results.placesAfterAdd === 6 && results.placePins === 6 && results.composerPlace === 'Climbing gym')) &&
     (!want('gifts') || (results.giftLine && results.giftOverlay && results.giftVoucher && results.giftRedeemed)) &&
-    (!want('savings') || (results.savingsTotal === '$21,050' && results.savingsAfter === '$21,550' && results.goalBar)) &&
+    (!want('savings') || (results.savingsTotal === '$21,050' && results.savingsAfter === '$21,550' && results.savingsPartner === '$21,550' && results.goalBar)) &&
     errors.length === 0;
   process.exit(pass ? 0 : 1);
 })();

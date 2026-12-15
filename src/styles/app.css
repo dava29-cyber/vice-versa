@@ -489,3 +489,15 @@
 .gift-burst { width: 120px; height: 120px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; color: #2a0c25; background: var(--sunset); box-shadow: 0 0 60px rgba(255, 180, 90, 0.6); animation: gift-pop 0.7s cubic-bezier(.2, 1.6, .4, 1) both; }
 .gift-text { font-size: 40px; line-height: 1; margin: 14px 0 10px; }
 @keyframes gift-pop { from { transform: scale(0.3) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ─── savings ─── */
+.savings-card { padding: 16px; }
+.savings-change { font-size: 13px; margin-top: 6px; }
+.savings-change.up { color: #7fe0ff; }
+.savings-change.down { color: #ef6d6d; }
+.sparkline { flex: none; margin-left: 10px; }
+.savings-accounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 14px; }
+.savings-acc { padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
+.savings-history { margin-top: 12px; }
+.savings-history summary { font-size: 12px; cursor: pointer; }
+.savings-history .entry-row { width: 100%; }

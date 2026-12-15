@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon';
 import { Photo } from '../components/Photo';
 import { sfx } from '../lib/sound';
 import { categoryLabel, formatMoney, monthLabel, monthSummary } from '../game/money';
+import { monthSavings } from '../game/savings';
 
 function useCountUp(target: number, ms = 1200, delay = 600) {
   const [v, setV] = useState(0);
@@ -158,6 +159,7 @@ function MonthRecap({ month }: { month: string }) {
   const people = world.profiles.map((p) => ({ p, t: sm.byUser[p.id] ?? { made: 0, spent: 0, saved: 0 } }));
   const diff = sm.saved - sm.previous.saved;
   const hadPrevious = sm.previous.made > 0 || sm.previous.spent > 0;
+  const sv = monthSavings(world.savings, month);
   return (
     <div className="ov ov-cinema recap" onClick={dismissOverlay}>
       <div className="ov-center recap-inner" onClick={(e) => e.stopPropagation()}>
@@ -185,6 +187,7 @@ function MonthRecap({ month }: { month: string }) {
           ))}
         </div>
         <div className="recap-facts">
+          {sv && <div className="recap-savings"><Icon name="piggy" size={15} /> Savings: {formatMoney(sv.end)} ({sv.change >= 0 ? '+' : '−'}{formatMoney(Math.abs(sv.change))} this month)</div>}
           {hadPrevious && <div><Icon name="stats" size={15} /> {diff >= 0 ? `${formatMoney(diff)} more saved than last month` : `${formatMoney(-diff)} less saved than last month`}</div>}
           {sm.topSpend && <div><Icon name="cash" size={15} /> Biggest spend: {categoryLabel('spent', sm.topSpend.category)} ({formatMoney(sm.topSpend.amount)})</div>}
           {sm.bestDay && sm.bestDay.saved > 0 && <div><Icon name="star" size={15} /> Best day: {new Date(sm.bestDay.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} (+{formatMoney(sm.bestDay.saved)})</div>}
