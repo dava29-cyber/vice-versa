@@ -5,10 +5,15 @@ import { monthKey, prevMonth } from './money';
 import { sweepExpired } from './missionFlow';
 import { mkMission } from './fixtures';
 
+declare const process: { env: Record<string, string | undefined> };
+
 // The couple lives in New York: run these on New York time, daylight-saving switches included.
 const before = process.env.TZ;
 beforeAll(() => { process.env.TZ = 'America/New_York'; });
-afterAll(() => { process.env.TZ = before; });
+afterAll(() => {
+  if (before === undefined) delete process.env.TZ;
+  else process.env.TZ = before;
+});
 
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 

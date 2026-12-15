@@ -36,5 +36,17 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // the big libraries change rarely: separate files stay cached on the phone across app updates
+        manualChunks(id: string) {
+          if (id.includes('node_modules/maplibre-gl')) return 'maplibre';
+          if (id.includes('node_modules/@supabase')) return 'supabase';
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+        },
+      },
+    },
+  },
   test: { include: ['src/**/*.test.ts'] },
 });

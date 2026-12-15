@@ -530,3 +530,4 @@
   .person-row { gap: 7px; }
   .btn { letter-spacing: 0.06em; padding-left: 12px; padding-right: 12px; }
 }
+.map-loading { position: absolute; inset: 0; background: radial-gradient(120% 80% at 50% 30%, #1d1240, #07060f 70%); }

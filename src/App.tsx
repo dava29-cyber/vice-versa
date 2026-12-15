@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useStore, type Tab } from './store';
-import { MapScreen } from './screens/MapScreen';
 import { JobsScreen } from './screens/JobsScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { PhoneScreen } from './screens/PhoneScreen';
@@ -8,15 +7,17 @@ import { BankScreen } from './screens/BankScreen';
 import { MissionSheet } from './screens/MissionSheet';
 import { Composer } from './screens/Composer';
 import { PlaceSheet } from './components/PlaceSheet';
-import { Auth, Boot, CrewSetup } from './screens/Onboarding';
+import { Auth, Boot, CrewSetup, OfflineBoot } from './screens/Onboarding';
 import { Overlays } from './overlays/Overlays';
 import { Intro, shouldPlayIntro } from './screens/Intro';
-import { OfflineBoot } from './screens/Onboarding';
 import { Icon } from './components/Icon';
 import { approverOf, participantsOf } from './game/missionFlow';
 import { playerIds } from './game/stats';
 import { backend } from './backend';
 import { sfx } from './lib/sound';
+
+// the map library is most of the app's weight: sign-in and the intro do not wait for it
+const MapScreen = lazy(() => import('./screens/MapScreen').then((m) => ({ default: m.MapScreen })));
 
 export default function App() {
   const s = useStore();
@@ -59,7 +60,7 @@ function Game() {
 
   return (
     <>
-      <MapScreen visible={tab === 'map'} />
+      <Suspense fallback={<div className="map-loading" />}><MapScreen visible={tab === 'map'} /></Suspense>
       {tab === 'jobs' && <JobsScreen />}
       {tab === 'bank' && <BankScreen />}
       {tab === 'progress' && <ProgressScreen />}
