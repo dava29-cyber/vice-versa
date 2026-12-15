@@ -497,7 +497,9 @@
 .savings-change.down { color: #ef6d6d; }
 .sparkline { flex: none; margin-left: 10px; }
 .savings-accounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin-top: 14px; }
-.savings-acc { padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
+.savings-acc { padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); min-width: 0; }
+.savings-acc-balance { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.savings-acc-date { font-size: 11px; margin-top: 2px; }
 .savings-history { margin-top: 12px; }
 .savings-history summary { font-size: 12px; cursor: pointer; }
 .savings-history .entry-row { width: 100%; }

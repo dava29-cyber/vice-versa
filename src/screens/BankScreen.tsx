@@ -10,7 +10,9 @@ import {
   MADE_CATEGORIES, SPENT_CATEGORIES, categoryLabel, dayTotals, formatMoney, loggedMonths, monthKey,
   monthLabel, monthSummary,
 } from '../game/money';
-import { accountLabel, latestByAccount, savingsChange, savingsHistory } from '../game/savings';
+import { accountChanges, accountLabel, latestByAccount, savingsChange, savingsHistory } from '../game/savings';
+
+const shortDay = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.slice(0, 4) !== String(new Date().getFullYear()) ? { year: 'numeric' } : {}) });
 import type { MoneyKind, World } from '../game/types';
 import { sfx } from '../lib/sound';
 
@@ -299,9 +301,10 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
 function SavingsCard({ world, uid, onUpdate, onGoal }: { world: World; uid: string; onUpdate: () => void; onGoal: () => void }) {
   const s = useStore();
   const snaps = world.savings;
-  const { total, change } = savingsChange(snaps);
+  const { total, change, since, asOf, baselineOnly } = savingsChange(snaps);
   const history = useMemo(() => savingsHistory(snaps), [snaps]);
   const accounts = [...latestByAccount(snaps).values()].sort((a, b) => (a.owner ? 1 : 0) - (b.owner ? 1 : 0));
+  const deltas = useMemo(() => new Map(accountChanges(snaps).map((c) => [c.snap.id, c.delta])), [snaps]);
   const recent = [...snaps].sort((a, b) => (a.day !== b.day ? b.day.localeCompare(a.day) : b.created_at.localeCompare(a.created_at))).slice(0, 8);
   const goal = world.crew.savings_goal;
   const label = world.crew.savings_goal_label?.trim();
@@ -311,11 +314,12 @@ function SavingsCard({ world, uid, onUpdate, onGoal }: { world: World; uid: stri
         <div className="grow">
           <div className="label">Saved in total</div>
           <div className="display money-hero savings-total tnum">{formatMoney(total)}</div>
-          {change != null && (
-            <div className={`hud savings-change ${change >= 0 ? 'up' : 'down'}`}>
-              {change >= 0 ? '+' : '−'}{formatMoney(Math.abs(change))} since last update
+          {change != null && since && (
+            <div className={`hud savings-change ${change > 0 ? 'up' : change < 0 ? 'down' : ''}`}>
+              {change > 0 ? '+' : change < 0 ? '−' : '±'}{formatMoney(Math.abs(change))} since {shortDay(since)}
             </div>
           )}
+          {baselineOnly && asOf && <div className="hud savings-change dim">Starting balance as of {shortDay(asOf)}</div>}
         </div>
         <Sparkline points={history.map((h) => h.total)} />
       </div>
@@ -325,7 +329,8 @@ function SavingsCard({ world, uid, onUpdate, onGoal }: { world: World; uid: stri
           {accounts.map((a) => (
             <div key={a.owner ?? 'joint'} className="savings-acc">
               <div className="label">{accountLabel(a.owner, world)}</div>
-              <div className="hud tnum" style={{ fontSize: 17 }}>{formatMoney(a.balance)}</div>
+              <div className="hud tnum savings-acc-balance">{formatMoney(a.balance)}</div>
+              <div className="hud dim savings-acc-date">{shortDay(a.day)}</div>
             </div>
           ))}
         </div>
@@ -360,7 +365,7 @@ function SavingsCard({ world, uid, onUpdate, onGoal }: { world: World; uid: stri
                   onClick={() => mine && confirm(`Delete the ${accountLabel(x.owner, world)} update from ${x.day}?`) && s.run(() => backend.deleteSavings(x.id))}>
                   <div className="grow" style={{ textAlign: 'left' }}>
                     <div style={{ fontWeight: 600 }}>{accountLabel(x.owner, world)}{x.note ? ` · ${x.note}` : ''}</div>
-                    <div className="dim hud" style={{ fontSize: 12 }}>{new Date(x.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+                    <div className="dim hud" style={{ fontSize: 12 }}>{new Date(x.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}{deltas.get(x.id) == null ? ' · starting balance' : ''}</div>
                   </div>
                   <span className="hud tnum">{formatMoney(x.balance)}</span>
                   {mine && <Icon name="trash" size={15} />}
@@ -422,6 +427,7 @@ function UpdateBalance({ onClose }: { onClose: () => void }) {
           <input className="amount-input display" autoFocus inputMode="decimal" placeholder={current != null ? String(current) : '0'} value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </div>
+        {current == null && <div className="hud dim center" style={{ fontSize: 12 }}>First balance for this account. It's the starting point, not counted as saved.</div>}
         {current != null && <div className="hud dim center" style={{ fontSize: 12 }}>Last time: {formatMoney(current)}{valid ? ` · ${value - current >= 0 ? '+' : '−'}${formatMoney(Math.abs(value - current))}` : ''}</div>}
         <div className="row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
           <div className="field grow"><label>Note</label><input className="input" maxLength={60} placeholder="e.g. Bonus went in" value={note} onChange={(e) => setNote(e.target.value)} /></div>

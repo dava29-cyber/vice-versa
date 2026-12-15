@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { A, B, mkWorld } from './fixtures';
-import { accountLabel, latestByAccount, monthSavings, savingsChange, savingsHistory, savingsTotal } from './savings';
+import { accountChanges, accountLabel, latestByAccount, monthSavings, savingsChange, savingsHistory, savingsTotal } from './savings';
 import type { SavingsSnapshot } from './types';
 
 let n = 0;
@@ -34,21 +34,33 @@ describe('savings', () => {
       { day: '2026-12-01', total: 12600.5 },
     ]);
   });
-  it('reports the change since the previous update day', () => {
-    expect(savingsChange(snaps)).toEqual({ total: 12600.5, previous: 12100.5, change: 500 });
-    expect(savingsChange([snap(null, '2026-10-01', 100)])).toEqual({ total: 100, previous: null, change: null });
+  it('reports the change since the previous update, per account', () => {
+    expect(savingsChange(snaps)).toEqual({ total: 12600.5, change: 500, asOf: '2026-12-01', since: '2026-11-01', baselineOnly: false });
   });
-  it('summarises a month, or nothing before the first snapshot', () => {
+  it('treats an account\'s first balance as its starting point, not as growth', () => {
+    // David's account is added on a later day: the total jumps, but nothing was "saved"
+    const added = [snap(null, '2026-10-01', 8000), snap(B, '2026-10-20', 4150)];
+    expect(savingsChange(added)).toEqual({ total: 12150, change: null, asOf: '2026-10-20', since: '2026-10-01', baselineOnly: true });
+    expect(savingsChange([snap(null, '2026-10-01', 100)])).toEqual({ total: 100, change: null, asOf: '2026-10-01', since: null, baselineOnly: true });
+    expect(savingsChange([])).toEqual({ total: 0, change: null, asOf: null, since: null, baselineOnly: false });
+  });
+  it('reports a drop as a negative change', () => {
+    const fell = [snap(null, '2026-10-01', 9000), snap(null, '2026-11-01', 8500)];
+    expect(savingsChange(fell).change).toBe(-500);
+  });
+  it('lists each update with its change against the same account', () => {
+    expect(accountChanges(snaps).map((c) => c.delta)).toEqual([null, null, 1000, 100.5, 500]);
+  });
+  it('summarises a month: growth only from confirmed updates, baselines excluded', () => {
     expect(monthSavings(snaps, '2026-09')).toBeNull();
-    expect(monthSavings(snaps, '2026-11')).toEqual({ end: 12100.5, change: 1100.5 });
+    expect(monthSavings(snaps, '2026-10')).toEqual({ end: 11000, growth: null, updatedThisMonth: true, lastUpdate: '2026-10-15' });
+    expect(monthSavings(snaps, '2026-11')).toEqual({ end: 12100.5, growth: 1100.5, updatedThisMonth: true, lastUpdate: '2026-11-01' });
+    expect(monthSavings(snaps, '2026-12')).toEqual({ end: 12600.5, growth: 500, updatedThisMonth: true, lastUpdate: '2026-12-01' });
   });
-  it('does not count the balances entered in the first month as that month\'s gain', () => {
-    expect(monthSavings(snaps, '2026-10')).toEqual({ end: 11000, change: null });
-  });
-  it('omits the recap savings line in a month with no balance updates', () => {
+  it('still shows savings in a month without an update, with the date it is from and no made-up growth', () => {
     const quiet = [snap(null, '2026-08-03', 5000), snap(null, '2026-10-02', 5600)];
-    expect(monthSavings(quiet, '2026-09')).toBeNull();
-    expect(monthSavings(quiet, '2026-10')).toEqual({ end: 5600, change: 600 });
+    expect(monthSavings(quiet, '2026-09')).toEqual({ end: 5000, growth: null, updatedThisMonth: false, lastUpdate: '2026-08-03' });
+    expect(monthSavings(quiet, '2026-10')).toEqual({ end: 5600, growth: 600, updatedThisMonth: true, lastUpdate: '2026-10-02' });
   });
   it('labels accounts', () => {
     const w = mkWorld();

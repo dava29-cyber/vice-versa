@@ -1,5 +1,5 @@
 import type { SavingsSnapshot, World } from './types';
-import { daysInMonth, prevMonth } from './money';
+import { daysInMonth } from './money';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const keyOf = (s: SavingsSnapshot) => s.owner ?? 'joint';
@@ -28,27 +28,69 @@ export function savingsHistory(snaps: SavingsSnapshot[]): { day: string; total: 
   return days.map((day) => ({ day, total: savingsTotal(snaps, day) }));
 }
 
-export function savingsChange(snaps: SavingsSnapshot[]): { total: number; previous: number | null; change: number | null } {
-  const h = savingsHistory(snaps);
-  const total = h.length ? h[h.length - 1].total : 0;
-  if (h.length < 2) return { total, previous: null, change: null };
-  const previous = h[h.length - 2].total;
-  return { total, previous, change: cents(total - previous) };
+const ordered = (snaps: SavingsSnapshot[]) =>
+  [...snaps].sort((a, b) => (a.day !== b.day ? a.day.localeCompare(b.day) : a.created_at.localeCompare(b.created_at)));
+
+/**
+ * Every update with its change against the same account's previous balance.
+ * An account's first balance is its starting point: `delta` is null, it is never counted as saved.
+ */
+export function accountChanges(snaps: SavingsSnapshot[]): { snap: SavingsSnapshot; delta: number | null }[] {
+  const last = new Map<string, number>();
+  return ordered(snaps).map((x) => {
+    const prev = last.get(keyOf(x));
+    last.set(keyOf(x), x.balance);
+    return { snap: x, delta: prev === undefined ? null : cents(x.balance - prev) };
+  });
+}
+
+/**
+ * The total now, and what the latest update changed. `change` is null when the latest update only
+ * set starting balances (`baselineOnly`), so a newly added account never looks like money saved.
+ */
+export function savingsChange(snaps: SavingsSnapshot[]): {
+  total: number; change: number | null; asOf: string | null; since: string | null; baselineOnly: boolean;
+} {
+  const total = savingsTotal(snaps);
+  if (!snaps.length) return { total, change: null, asOf: null, since: null, baselineOnly: false };
+  const changes = accountChanges(snaps);
+  const asOf = changes[changes.length - 1].snap.day;
+  const days = [...new Set(changes.map((c) => c.snap.day))];
+  const since = days.length > 1 ? days[days.length - 2] : null;
+  const latest = changes.filter((c) => c.snap.day === asOf);
+  // several updates of one account that day: its change is last balance minus the balance before that day
+  const byAccount = new Map<string, number | null>();
+  for (const c of latest) {
+    const k = keyOf(c.snap);
+    if (!byAccount.has(k)) byAccount.set(k, c.delta);
+    else if (c.delta !== null) byAccount.set(k, cents((byAccount.get(k) ?? 0) + c.delta));
+  }
+  const confirmed = [...byAccount.values()].filter((d): d is number => d !== null);
+  if (!confirmed.length) return { total, change: null, asOf, since, baselineOnly: true };
+  return { total, change: cents(confirmed.reduce((t, d) => t + d, 0)), asOf, since, baselineOnly: false };
 }
 
 const lastDay = (month: string) => `${month}-${String(daysInMonth(month)).padStart(2, '0')}`;
 
 /**
- * Savings at the end of `month` and how much they grew over it. Null when no balance was
- * updated during the month (the recap then leaves the line out). `change` is null in the
- * first month of tracking, when there is no earlier balance to compare with.
+ * Savings at the end of `month`. Null before the first balance ever. `growth` adds up only the confirmed
+ * changes made during the month (starting balances excluded) and is null when there were none;
+ * `lastUpdate` says how fresh `end` is, for months nobody updated.
  */
-export function monthSavings(snaps: SavingsSnapshot[], month: string): { end: number; change: number | null } | null {
-  if (!snaps.some((s) => s.day.startsWith(month + '-'))) return null;
-  const end = savingsTotal(snaps, lastDay(month));
-  const prevEnd = lastDay(prevMonth(month));
-  const change = snaps.some((s) => s.day <= prevEnd) ? cents(end - savingsTotal(snaps, prevEnd)) : null;
-  return { end, change };
+export function monthSavings(snaps: SavingsSnapshot[], month: string): {
+  end: number; growth: number | null; updatedThisMonth: boolean; lastUpdate: string;
+} | null {
+  const endDay = lastDay(month);
+  const upTo = snaps.filter((x) => x.day <= endDay);
+  if (!upTo.length) return null;
+  const inMonth = accountChanges(upTo).filter((c) => c.snap.day.startsWith(month + '-'));
+  const deltas = inMonth.map((c) => c.delta).filter((d): d is number => d !== null);
+  return {
+    end: savingsTotal(snaps, endDay),
+    growth: deltas.length ? cents(deltas.reduce((t, d) => t + d, 0)) : null,
+    updatedThisMonth: inMonth.length > 0,
+    lastUpdate: upTo.map((x) => x.day).sort().at(-1) as string,
+  };
 }
 
 export function accountLabel(owner: string | null, world: World): string {

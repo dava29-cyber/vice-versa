@@ -187,7 +187,13 @@ function MonthRecap({ month }: { month: string }) {
           ))}
         </div>
         <div className="recap-facts">
-          {sv && <div className="recap-savings"><Icon name="piggy" size={15} /> Savings: {formatMoney(sv.end)}{sv.change != null && ` (${sv.change >= 0 ? '+' : '−'}${formatMoney(Math.abs(sv.change))} this month)`}</div>}
+          {sv && (
+            <div className="recap-savings"><Icon name="piggy" size={15} /> Savings: {formatMoney(sv.end)}{' '}
+              {sv.growth != null ? `(${sv.growth >= 0 ? '+' : '−'}${formatMoney(Math.abs(sv.growth))} this month)`
+                : sv.updatedThisMonth ? '(starting balance)'
+                : `(last updated ${new Date(sv.lastUpdate + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`}
+            </div>
+          )}
           {hadPrevious && <div><Icon name="stats" size={15} /> {diff >= 0 ? `${formatMoney(diff)} more saved than last month` : `${formatMoney(-diff)} less saved than last month`}</div>}
           {sm.topSpend && <div><Icon name="cash" size={15} /> Biggest spend: {categoryLabel('spent', sm.topSpend.category)} ({formatMoney(sm.topSpend.amount)})</div>}
           {sm.bestDay && sm.bestDay.saved > 0 && <div><Icon name="star" size={15} /> Best day: {new Date(sm.bestDay.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} (+{formatMoney(sm.bestDay.saved)})</div>}
