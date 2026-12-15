@@ -183,6 +183,9 @@ export function MapScreen({ visible }: { visible: boolean }) {
               </div>
             </button>
             <div className="hud-buttons">
+              <button className="icon-btn safehouse-btn" aria-label="Safehouse" onClick={() => s.openSafehouse(true)}>
+                <Icon name="home" />
+              </button>
               <button className="icon-btn" aria-label="Center on me" onClick={() => position ? flyTo(position.lat, position.lng) : s.toast('Waiting for GPS… allow location access')}>
                 <Icon name="locate" />
               </button>

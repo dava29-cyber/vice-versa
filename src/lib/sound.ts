@@ -52,4 +52,12 @@ export const sfx = {
   failed() { tone(220, 0, 0.9, 'sawtooth', 0.08, 80); tone(110, 0, 1.2, 'sine', 0.2, 50); },
   cash() { tone(1568, 0, 0.08, 'square', 0.05); tone(2093, 0.08, 0.25, 'square', 0.05); },
   levelUp() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, i * 0.08, 0.5, 'triangle', 0.08)); },
+  /** The safehouse record player: a short, soft lo-fi phrase. */
+  record() {
+    const notes = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23, 261.63, 329.63, 392, 523.25];
+    notes.forEach((f, i) => tone(f, i * 0.28, 0.5, 'triangle', 0.035));
+    [130.81, 146.83, 130.81].forEach((f, i) => tone(f, i * 1.12, 1.1, 'sine', 0.05));
+  },
+  /** A soft switch click (lamps, the TV). */
+  click() { tone(900, 0, 0.03, 'square', 0.015, 600); },
 };

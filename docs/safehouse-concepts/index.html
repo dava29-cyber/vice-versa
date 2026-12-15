@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safehouse — three looks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #120b22; --ink: #f6efff; --dim: #a99cc8; --pink: #ff5fa2; --line: rgba(255,255,255,.08); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Barlow', system-ui, sans-serif; }
+  header { padding: 28px 20px 8px; max-width: 1240px; margin: 0 auto; }
+  h1 { font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 44px; line-height: .95; margin: 0 0 8px; letter-spacing: .01em; }
+  header p { color: var(--dim); margin: 0; max-width: 60ch; font-size: 16px; line-height: 1.45; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; padding: 18px 20px 40px; max-width: 1240px; margin: 0 auto; }
+  .concept { border-radius: 26px; overflow: hidden; border: 1px solid var(--line); background: #1a1030; display: flex; flex-direction: column; }
+  .stage { position: relative; aspect-ratio: 1 / 1; display: grid; place-items: center; overflow: hidden; touch-action: pan-y; cursor: grab; }
+  .stage canvas { width: 94%; height: auto; display: block; }
+  .stage.pixel canvas { image-rendering: pixelated; }
+  .stage.a { background: radial-gradient(70% 60% at 50% 45%, #4a2a5e 0%, #24143d 60%, #150c26 100%); }
+  .stage.b { background: linear-gradient(180deg, #bfe3ff 0%, #e4f2ff 55%, #ffe9f0 100%); }
+  .stage.c { background: #0f0a24; }
+  .stage.c canvas { width: 100%; }
+  .meta { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 6px; }
+  .tag { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 13px; color: var(--pink); }
+  h2 { font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 30px; margin: 0; line-height: 1; }
+  .meta p { margin: 0; color: var(--dim); font-size: 15px; line-height: 1.45; }
+  .controls { display: flex; gap: 8px; margin-top: 8px; }
+  .controls button { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 15px; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
+  .controls button:active { transform: scale(.97); }
+  .controls button[aria-pressed="false"] { color: var(--dim); }
+  .controls button:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Safehouse · three looks</h1>
+  <p>The same apartment idea as a little voxel world. Turn each one with the arrows (or swipe it), and switch the lights. Pick a direction and it becomes the safehouse in the game.</p>
+</header>
+<main>
+  <section class="concept">
+    <div class="stage a pixel" data-concept="studio"></div>
+    <div class="meta">
+      <span class="tag">A · Pixel diorama</span>
+      <h2>Golden hour studio</h2>
+      <p>One cosy room on a floating block, chunky pixels, sunset in the window. Closest to a classic pixel game, cheapest to grow item by item.</p>
+      <div class="controls"><button data-rot="-1" aria-label="Turn left">⟲ Turn</button><button data-rot="1" aria-label="Turn right">Turn ⟳</button><button data-lights aria-pressed="true">Lights on</button></div>
+    </div>
+  </section>
+  <section class="concept">
+    <div class="stage b" data-concept="toybox"></div>
+    <div class="meta">
+      <span class="tag">B · Toy blocks</span>
+      <h2>Brooklyn toy box</h2>
+      <p>Big soft blocks like a plastic toy set, daylight, and the room sits on top of its brick building. Friendly and bright, less "crime game".</p>
+      <div class="controls"><button data-rot="-1" aria-label="Turn left">⟲ Turn</button><button data-rot="1" aria-label="Turn right">Turn ⟳</button><button data-lights aria-pressed="true">Lights on</button></div>
+    </div>
+  </section>
+  <section class="concept">
+    <div class="stage c pixel" data-concept="penthouse"></div>
+    <div class="meta">
+      <span class="tag">C · Neon night</span>
+      <h2>Penthouse after dark</h2>
+      <p>The whole flat as a cutaway: bedroom under a neon heart, kitchen, living room, pool table, the city lit up behind. Most cinematic, most to fill.</p>
+      <div class="controls"><button data-rot="-1" aria-label="Turn left">⟲ Turn</button><button data-rot="1" aria-label="Turn right">Turn ⟳</button><button data-lights aria-pressed="true">Lights on</button></div>
+    </div>
+  </section>
+</main>
+<script type="module">
+  import { render } from './voxel.js';
+  import { studio, toybox, penthouse } from './scenes.js';
+  const builders = { studio, toybox, penthouse };
+  const rnd = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
+
+  // night skyline behind the penthouse, in the same chunky pixels
+  const skyline = (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0d0920'); g.addColorStop(0.55, '#24124a'); g.addColorStop(1, '#5a1f5e');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 40; i++) { ctx.fillStyle = `rgba(255,247,214,${0.3 + rnd(i) * 0.5})`; ctx.fillRect(Math.floor(rnd(i + 1) * W), Math.floor(rnd(i + 2) * H * 0.4), 1, 1); }
+    // a round pixel moon
+    ctx.fillStyle = '#ffe9c4';
+    [[2, 0, 4], [1, 1, 6], [0, 2, 8], [0, 3, 8], [0, 4, 8], [0, 5, 8], [1, 6, 6], [2, 7, 4]].forEach(([x, y, w]) => ctx.fillRect(W - 46 + x, 12 + y, w, 1));
+    let x = 0, i = 0;
+    while (x < W) {
+      const w = 10 + Math.floor(rnd(i * 3) * 16), top = Math.floor(H * (0.34 + rnd(i * 5) * 0.3));
+      ctx.fillStyle = i % 2 ? '#1a1236' : '#150f2d'; ctx.fillRect(x, top, w, H - top);
+      for (let wy = top + 3; wy < H; wy += 4) for (let wx = x + 2; wx < x + w - 2; wx += 3)
+        if (rnd(wx * 13 + wy * 7) > 0.72) { ctx.fillStyle = rnd(wx + wy) > 0.85 ? '#ff5fa2' : '#ffd76a'; ctx.fillRect(wx, wy, 1, 1); }
+      x += w + 1; i++;
+    }
+  };
+  const softShadow = (ctx, W, H, project, N) => {
+    const [cx, cy] = project(N / 2, N / 2, -4);
+    ctx.save(); ctx.translate(cx, cy + 18); ctx.scale(1, 0.5);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, W * 0.46);
+    g.addColorStop(0, 'rgba(60,40,90,.28)'); g.addColorStop(1, 'rgba(60,40,90,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, W * 0.46, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  };
+
+  for (const stage of document.querySelectorAll('.stage')) {
+    const name = stage.dataset.concept;
+    const { scene, opts, skyline: sky } = builders[name]();
+    const card = stage.closest('.concept');
+    let rot = 0, lightsOn = true;
+    const draw = () => {
+      const backdrop = sky ? skyline : name === 'toybox' ? (ctx, W, H, p) => softShadow(ctx, W, H, p, scene.N) : null;
+      const c = render(scene, { ...opts, rot, lightsOn, backdrop, headroom: sky ? 20 : 0 });
+      stage.replaceChildren(c);
+      c.setAttribute('role', 'img');
+      c.setAttribute('aria-label', `${card.querySelector('h2').textContent}, turned ${rot * 90} degrees`);
+    };
+    card.querySelectorAll('[data-rot]').forEach((b) => b.addEventListener('click', () => { rot = (rot + Number(b.dataset.rot) + 4) % 4; draw(); }));
+    const lb = card.querySelector('[data-lights]');
+    lb.addEventListener('click', () => { lightsOn = !lightsOn; lb.setAttribute('aria-pressed', String(lightsOn)); lb.textContent = lightsOn ? 'Lights on' : 'Lights off'; draw(); });
+    let sx = null;
+    stage.addEventListener('pointerdown', (e) => { sx = e.clientX; });
+    stage.addEventListener('pointerup', (e) => { if (sx != null && Math.abs(e.clientX - sx) > 40) { rot = (rot + (e.clientX < sx ? 1 : -1) + 4) % 4; draw(); } sx = null; });
+    draw();
+  }
+</script>
+</body>
+</html>

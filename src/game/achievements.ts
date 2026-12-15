@@ -44,3 +44,5 @@ export function achievementsFor(world: World, userId: string, now = Date.now()):
     return { ...d, progress: Math.min(v, d.target), unlocked: v >= d.target };
   });
 }
+
+export const achievementTitle = (id: string) => DEFS.find((d) => d.id === id)?.title ?? id;

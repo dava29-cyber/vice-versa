@@ -566,3 +566,78 @@
 .sent-back { border-color: rgba(255, 180, 90, 0.35); background: rgba(255, 160, 70, 0.08); display: grid; gap: 4px; }
 .sent-back-label { display: flex; align-items: center; gap: 6px; color: #ffb45a; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
 .entry-edit { color: var(--mute); flex: none; }
+
+/* ───── safehouse ───── */
+.safehouse {
+  position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column;
+  background: #120b22; animation: fade-in 0.2s;
+}
+.safehouse-top {
+  display: flex; align-items: center; gap: 12px;
+  padding: calc(var(--safe-top) + 10px) 16px 10px; background: linear-gradient(180deg, #1c1236, #150d29);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06); position: relative; z-index: 2;
+}
+.safehouse-title { font-size: 30px; line-height: 1; }
+.safehouse-cash { font-size: 20px; }
+.room-view {
+  position: relative; flex: 1; overflow: hidden; overflow: clip; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  background:
+    radial-gradient(60% 40% at 50% 46%, rgba(255, 111, 160, 0.16), transparent 70%),
+    radial-gradient(90% 60% at 50% 50%, #241640, #0d0819 75%);
+}
+.room-view:active { cursor: grabbing; }
+.room-svg {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; display: block;
+  /* the cutaway: a floor slab under the room and a shadow on the dark */
+  box-shadow: 0 -5px 0 #22163a, 0 6px 0 #2a1a40, 0 12px 0 #170e2a, 0 40px 70px rgba(0, 0, 0, 0.6);
+}
+.room-svg [data-item], .room-svg [data-thing], .room-svg [data-slot] { cursor: pointer; }
+.room-hint {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); pointer-events: none;
+  padding: 8px 14px; border-radius: 999px; background: rgba(10, 6, 24, 0.72); color: #fff; font-size: 14px; letter-spacing: 0.06em; white-space: nowrap;
+  animation: room-hint 2.4s ease-in-out infinite;
+}
+@keyframes room-hint { 0%, 100% { transform: translateX(-50%); } 50% { transform: translateX(calc(-50% + 8px)); } }
+.safehouse-caption {
+  position: absolute; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 84px); z-index: 3;
+  display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-radius: 18px; animation: confirm-in 0.18s ease-out;
+}
+.safehouse-bottom {
+  display: flex; align-items: center; gap: 10px; padding: 12px 16px calc(var(--safe-bottom) + 12px);
+  background: linear-gradient(0deg, #1c1236, #150d29); border-top: 1px solid rgba(255, 255, 255, 0.06); position: relative; z-index: 2;
+}
+.room-marker rect { fill: rgba(255, 255, 255, 0.06); stroke: #fff3c4; stroke-width: 0.6; stroke-dasharray: 2 1.5; }
+.room-marker text { fill: #fff3c4; font: 10px var(--hud); text-anchor: middle; }
+.room-marker-box { fill: none; stroke: #5ee6ff; stroke-width: 0.6; stroke-dasharray: 2 1.5; pointer-events: none; }
+.room-marker, .room-marker-box { animation: room-pulse 1.6s ease-in-out infinite; }
+@keyframes room-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.room-bump { animation: room-bump 0.32s ease-out; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes room-bump { 0% { transform: none; } 40% { transform: translateY(-2px) scale(1.02); } 100% { transform: none; } }
+.room-tw { animation: room-tw 2.6s ease-in-out infinite; }
+@keyframes room-tw { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.room-flicker { animation: room-flicker 0.18s steps(2) infinite; }
+@keyframes room-flicker { 0% { opacity: 1; } 100% { opacity: 0.86; } }
+.room-lava { animation: room-lava 3.2s ease-in-out infinite alternate; }
+@keyframes room-lava { from { transform: translateY(0); } to { transform: translateY(8px); } }
+.room-spin { animation: room-spin 0.5s steps(2) infinite; }
+@keyframes room-spin { 0% { opacity: 1; } 100% { opacity: 0.7; } }
+.room-notes { animation: room-notes 1.2s ease-out infinite; }
+@keyframes room-notes { from { transform: translateY(4px); opacity: 1; } to { transform: translateY(-6px); opacity: 0; } }
+.room-sway { animation: room-sway 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes room-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(1.2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .room-tw, .room-flicker, .room-lava, .room-spin, .room-notes, .room-sway, .room-bump, .room-marker, .room-marker-box, .room-hint { animation: none; }
+}
+.room-shop-filter { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; margin: 0 -18px; padding-left: 18px; padding-right: 18px; scrollbar-width: none; }
+.room-shop-filter::-webkit-scrollbar { display: none; }
+.room-shop-filter .chip { flex: none; }
+.room-shop-row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); }
+.room-shop-row.locked { opacity: 0.7; }
+.room-shop-row .btn { flex: none; }
+.room-thumb { width: 64px; height: 64px; flex: none; border-radius: 12px; background: #3b2a5c; }
+.room-lock { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--dim); max-width: 120px; text-align: right; flex: none; }
+.room-state { font-size: 12px; color: var(--dim); flex: none; }
+.room-tick { color: var(--green); }
+.safehouse-card { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 14px; padding: 10px 14px 10px 10px; text-align: left; }
+.safehouse-card-text { flex: 1; min-width: 0; }
+.room-preview { width: 108px; height: 61px; flex: none; border-radius: 12px; display: block; }

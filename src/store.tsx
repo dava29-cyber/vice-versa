@@ -61,6 +61,9 @@ interface Store {
   composer: { open: boolean; preset?: Partial<NewMission> };
   openComposer: (preset?: Partial<NewMission>) => void;
   closeComposer: () => void;
+  /** The couple's safehouse, full screen. */
+  safehouse: boolean;
+  openSafehouse: (open: boolean) => void;
   pick: PickRequest | null;
   pickLocation: (initial: LatLng | null) => Promise<{ lat: number; lng: number; name: string } | null>;
   placeDraft: PlaceDraft | null;
@@ -106,6 +109,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => new URLSearchParams(location.search).get('mission'),
   );
   const [composer, setComposer] = useState<Store['composer']>({ open: false });
+  const [safehouse, setSafehouse] = useState(() => /[?&]safehouse\b/.test(location.search));
   const [pick, setPick] = useState<PickRequest | null>(null);
   const [placeDraft, setPlaceDraft] = useState<PlaceDraft | null>(null);
   const [overlays, setOverlays] = useState<Overlay[]>([]);
@@ -428,6 +432,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     composer,
     openComposer: (preset) => { sfx.open(); setComposer({ open: true, preset }); },
     closeComposer: () => setComposer({ open: false }),
+    safehouse, openSafehouse: (open) => { if (open) sfx.open(); setSafehouse(open); },
     pick, pickLocation, placeDraft, startAddPlace, editPlace: setPlaceDraft,
     overlays, dismissOverlay: () => setOverlays((o) => o.slice(1)),
     showMonthRecap: (month) => setOverlays((o) => [{ kind: 'month', month }, ...o]),

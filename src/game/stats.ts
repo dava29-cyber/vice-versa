@@ -73,7 +73,9 @@ export function playerTotals(world: World, userId: string, now = Date.now()): Pl
   }
 
   const myPurchases = world.purchases.filter((p) => p.buyer === userId);
-  const spent = myPurchases.reduce((s, p) => s + p.price, 0);
+  // rewards from the partner's shop and things bought for the safehouse
+  const spent = myPurchases.reduce((s, p) => s + p.price, 0)
+    + (world.room ?? []).filter((r) => r.bought_by === userId).reduce((s, r) => s + r.price, 0);
 
   return {
     xp,

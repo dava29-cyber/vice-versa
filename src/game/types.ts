@@ -166,6 +166,17 @@ export interface SavingsSnapshot {
   created_at: string;
 }
 
+/** Something bought for the safehouse. One of each per couple; `placed` says whether it stands in the room. */
+export interface RoomItem {
+  id: string;
+  crew_id: string;
+  item_key: string;
+  bought_by: string;
+  price: number;
+  placed: boolean;
+  created_at: string;
+}
+
 export interface World {
   crew: Crew;
   profiles: Profile[];
@@ -177,4 +188,5 @@ export interface World {
   places: Place[];
   gifts: Gift[];
   savings: SavingsSnapshot[];
+  room: RoomItem[];
 }

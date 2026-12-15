@@ -326,6 +326,52 @@ do $$ begin assert (select objectives from public.missions where title = 'Two-ph
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select pg_temp.refused($$select public.tick_objective((select id from public.missions where title = 'Two-phone heist'), 'o1', false)$$, 'outsider ticks');
 
+-- ── safehouse: bought with mission cash, conditions and prices on the server ──
+reset role;
+select set_config('vv.trusted', 'on', false);
+insert into public.missions (crew_id, created_by, assignee, category, title, status, difficulty, xp_reward, cash_reward, completed_at)
+  values ((select id from code_holder), :S, :A, 'errand', 'Payday', 'completed', 5, 300, 2000, now());
+-- Sam spends everything
+insert into public.purchases (crew_id, item_id, buyer, seller, title, price)
+  values ((select id from code_holder), null, :S, :A, 'Drain', public.cash_balance(:S));
+select set_config('vv.trusted', '', false);
+create temp table cash_before as select public.cash_balance(:A) as a;
+grant select on cash_before to authenticated;
+do $$ begin assert (select a from cash_before) >= 1200, 'Alex has cash for the test'; end $$;
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select public.buy_room_item('couch_thrift');
+do $$ begin assert (select count(*) from public.room_items where item_key = 'couch_thrift' and placed and price = 600 and bought_by = auth.uid()) = 1, 'couch delivered and placed'; end $$;
+select pg_temp.refused($$select public.buy_room_item('couch_thrift')$$, 'buy the same thing twice');
+select pg_temp.refused($$select public.buy_room_item('mattress')$$, 'buy a starter piece');
+select pg_temp.refused($$select public.buy_room_item('spaceship')$$, 'buy something not in the catalog');
+select pg_temp.refused($$select public.buy_room_item('arcade')$$, 'buy before reaching level 10');
+select pg_temp.refused($$select public.buy_room_item('safe_gold')$$, 'buy before saving $25,000');
+select public.buy_room_item('piggy');  -- the couple has $12,500 saved
+select public.buy_room_item('plant_cactus');
+select public.buy_room_item('plant_monstera');
+do $$ begin assert (select string_agg(item_key || ':' || placed, ',' order by item_key) from public.room_items where item_key like 'plant%')
+  = 'plant_cactus:false,plant_monstera:true', 'a new plant takes the spot, the old one is put away'; end $$;
+select pg_temp.refused($$insert into public.room_items (crew_id, item_key, bought_by, price) values ((select id from code_holder), 'tv_big', auth.uid(), 0)$$, 'insert a free TV');
+select pg_temp.refused($$update public.room_items set price = 0$$, 'make a purchase free');
+select pg_temp.refused($$delete from public.room_items$$, 'delete a purchase');
+select public.place_room_item('couch_thrift', false);
+do $$ begin assert not (select placed from public.room_items where item_key = 'couch_thrift'), 'put away'; end $$;
+select pg_temp.refused($$select public.place_room_item('tv_big', true)$$, 'place something not bought');
+reset role;
+do $$ begin assert public.cash_balance('11111111-1111-1111-1111-111111111111') = (select a from cash_before) - 600 - 200 - 150 - 250, 'the room is paid from Alex''s cash'; end $$;
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from public.room_items) = 4, 'Sam sees the room'; end $$;
+select public.place_room_item('couch_thrift', true);  -- it's a shared room
+do $$ begin assert (select placed from public.room_items where item_key = 'couch_thrift'), 'Sam puts the couch back'; end $$;
+select pg_temp.refused($$select public.buy_room_item('rug_neon')$$, 'buy without cash');
+reset role;
+do $$ begin assert public.cash_balance('22222222-2222-2222-2222-222222222222') = 0, 'refused buy cost nothing'; end $$;
+set role authenticated;
+set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
+select pg_temp.refused($$select public.buy_room_item('rug_neon')$$, 'buy without a crew');
+
 -- ── invite codes: ten wrong guesses an hour, then a wait ──
 set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
 do $$ begin
@@ -346,7 +392,7 @@ set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 do $$ begin assert (select count(*) from public.missions) + (select count(*) from public.places) + (select count(*) from public.gifts)
   + (select count(*) from public.savings_snapshots) + (select count(*) from public.money_entries) + (select count(*) from public.purchases)
   + (select count(*) from public.shop_items) + (select count(*) from public.daily_completions) + (select count(*) from public.mission_secrets)
-  + (select count(*) from public.gift_secrets) + (select count(*) from storage.objects) = 0, 'outsider sees none'; end $$;
+  + (select count(*) from public.gift_secrets) + (select count(*) from storage.objects) + (select count(*) from public.room_items) = 0, 'outsider sees none'; end $$;
 select pg_temp.refused($$insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'work', 1, 1)$$, 'outsider writes a place');
 select pg_temp.refused($$select public.buy_item((select id from shop_items limit 1))$$, 'outsider buys');
 select pg_temp.refused($$select public.reveal_mission('00000000-0000-0000-0000-000000000000')$$, 'outsider reveals');
@@ -354,7 +400,8 @@ reset role;
 set request.jwt.claim.sub = '';
 set role anon;
 select pg_temp.refused($$select public.join_crew('ABCDEF')$$, 'anonymous calls a function');
+select pg_temp.refused($$select public.buy_room_item('rug_neon')$$, 'anonymous buys for a room');
 select pg_temp.refused($$select * from public.missions$$, 'anonymous reads');
 reset role;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 10, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 11, 'realtime tables'; end $$;
 select 'ALL SQL TESTS PASSED' as result;

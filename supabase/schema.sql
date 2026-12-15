@@ -173,6 +173,18 @@ create table if not exists public.mission_secrets (
   reward_text text not null default ''
 );
 
+-- Added in season 2: the couple's safehouse. One row per thing bought; it stands in the room while `placed`.
+create table if not exists public.room_items (
+  id uuid primary key default gen_random_uuid(),
+  crew_id uuid not null references public.crews(id) on delete cascade,
+  item_key text not null,
+  bought_by uuid not null references public.profiles(id) on delete cascade,
+  price int not null check (price >= 0),
+  placed boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (crew_id, item_key)
+);
+
 -- The text of a surprise gift. Only the giver can read it until the gift unlocks.
 create table if not exists public.gift_secrets (
   gift_id uuid primary key references public.gifts(id) on delete cascade deferrable initially deferred,
@@ -314,6 +326,8 @@ grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
 -- the guess log is the join function's alone
 revoke all on public.join_attempts from authenticated, anon;
+-- the safehouse changes only through buy_room_item and place_room_item
+revoke insert, update, delete on public.room_items from authenticated, anon;
 
 -- ───────────────────────── row level security ─────────────────────────
 -- Reading: everything in your crew. Writing: only your own rows, and anything that pays out
@@ -332,6 +346,9 @@ alter table public.gifts enable row level security;
 alter table public.savings_snapshots enable row level security;
 alter table public.mission_secrets enable row level security;
 alter table public.gift_secrets enable row level security;
+alter table public.room_items enable row level security;
+drop policy if exists room_items_read on public.room_items;
+create policy room_items_read on public.room_items for select to authenticated using (crew_id = public.my_crew());
 
 drop policy if exists crews_read on public.crews;
 create policy crews_read on public.crews for select to authenticated using (id = public.my_crew());
@@ -749,6 +766,8 @@ language sql stable security definer set search_path = public as $$
                    where d.user_id = uid), 0)
        - coalesce((select sum(price) from purchases b join profiles p on p.id = uid and p.crew_id = b.crew_id
                    where b.buyer = uid), 0)
+       - coalesce((select sum(price) from room_items r join profiles p on p.id = uid and p.crew_id = r.crew_id
+                   where r.bought_by = uid), 0)
 $$;
 
 create or replace function public.buy_item(item uuid) returns uuid
@@ -765,6 +784,86 @@ begin
   values (i.crew_id, i.id, me, i.owner, i.title, i.price) returning id into pid;
   return pid;
 end $$;
+
+-- ───────────────────────── the safehouse ─────────────────────────
+-- What can be bought, where it goes, what it costs and what opens it (mirrors src/game/room.ts).
+-- need: 'level:N' (either of you), 'ach:ID' (either of you), 'savings:N' (your total now). Price 0 = starter piece.
+create or replace function public.room_catalog() returns table (item_key text, slot text, price int, need text)
+language sql immutable as $$
+  values
+    ('mattress', 'bed', 0, null::text), ('bed_queen', 'bed', 1200, null), ('bed_canopy', 'bed', 4000, 'level:5'),
+    ('couch_thrift', 'sofa', 600, null), ('sofa_velvet', 'sofa', 2500, 'ach:romance'),
+    ('tv_box', 'tv', 0, null), ('tv_crt', 'tv', 500, null), ('tv_big', 'tv', 3500, 'ach:heist'),
+    ('rug_neon', 'rug', 400, null), ('rug_persian', 'rug', 1500, 'ach:date'),
+    ('bulb', 'light', 0, null), ('lamp_lava', 'light', 300, null), ('neon_vv', 'light', 1200, 'ach:ten'),
+    ('plant_cactus', 'plant', 150, null), ('plant_monstera', 'plant', 250, null),
+    ('poster_movie', 'wall', 350, null), ('map_nyc', 'wall', 800, 'ach:adventure'),
+    ('curtains_velvet', 'curtains', 500, null),
+    ('record_player', 'music', 900, 'ach:streak3'),
+    ('arcade', 'arcade', 5000, 'level:10'),
+    ('piggy', 'safe', 200, 'savings:5000'), ('safe_gold', 'safe', 1000, 'savings:25000')
+$$;
+
+-- The couple's savings now: the newest balance of each account (as src/game/savings.ts).
+create or replace function public.crew_savings_total(c uuid) returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(balance), 0) from (
+    select distinct on (coalesce(owner::text, 'joint')) balance from savings_snapshots
+    where crew_id = c order by coalesce(owner::text, 'joint'), day desc, created_at desc) x
+$$;
+
+create or replace function public.room_item_open(c uuid, need text, tz text default 'America/New_York') returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare kind text := split_part(coalesce(need, ''), ':', 1); arg text := split_part(coalesce(need, ''), ':', 2);
+begin
+  if need is null then return true; end if;
+  if kind = 'level' then
+    return exists (select 1 from profiles p where p.crew_id = c and (public.player_progress(p.id, tz)->>'level')::int >= arg::int);
+  elsif kind = 'ach' then
+    return exists (select 1 from profiles p where p.crew_id = c and public.achievement_reached(p.id, arg, tz));
+  elsif kind = 'savings' then
+    return public.crew_savings_total(c) >= arg::numeric;
+  end if;
+  return false;
+end $$;
+
+-- Buy something for the safehouse with your own mission cash. It goes straight into its spot.
+create or replace function public.buy_room_item(item text, tz text default 'America/New_York') returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); c uuid := public.my_crew(); cat record;
+begin
+  if me is null then raise exception 'Not signed in'; end if;
+  if c is null then raise exception 'Join a crew first' using errcode = '42501'; end if;
+  perform pg_advisory_xact_lock(hashtext('buy:' || me::text));  -- same lock as the shop: cash is spent once
+  select * into cat from public.room_catalog() k where k.item_key = item;
+  if cat.item_key is null then raise exception 'That isn''t in the safehouse catalog'; end if;
+  if cat.price = 0 then raise exception 'That one is already in the room'; end if;
+  if exists (select 1 from room_items where crew_id = c and item_key = item) then raise exception 'You already have that'; end if;
+  if not public.room_item_open(c, cat.need, tz) then raise exception 'That one is still locked' using errcode = '42501'; end if;
+  if public.cash_balance(me) < cat.price then raise exception 'Not enough mission cash yet'; end if;
+  update room_items r set placed = false from public.room_catalog() k
+    where r.crew_id = c and k.item_key = r.item_key and k.slot = cat.slot;
+  insert into room_items (crew_id, item_key, bought_by, price) values (c, item, me, cat.price);
+end $$;
+
+-- Put a bought thing in its spot (taking whatever stood there away), or put it away.
+create or replace function public.place_room_item(item text, place boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare c uuid := public.my_crew(); s text;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if not exists (select 1 from room_items where crew_id = c and item_key = item) then
+    raise exception 'That isn''t in your safehouse yet' using errcode = '42501';
+  end if;
+  if place then
+    select slot into s from public.room_catalog() where item_key = item;
+    update room_items r set placed = false from public.room_catalog() k
+      where r.crew_id = c and k.item_key = r.item_key and k.slot = s and r.item_key <> item;
+  end if;
+  update room_items set placed = place where crew_id = c and item_key = item;
+end $$;
+revoke execute on function public.room_item_open(uuid, text, text) from public, anon, authenticated;
+revoke execute on function public.crew_savings_total(uuid) from public, anon, authenticated;
 
 create or replace function public.redeem_purchase(purchase uuid) returns void
 language plpgsql security definer set search_path = public as $$
@@ -859,7 +958,8 @@ begin
     'public.reveal_mission(uuid, float8, float8)', 'public.set_gift(uuid, text, text, boolean)', 'public.delete_gift(uuid)',
     'public.unlock_gift(uuid, text)', 'public.redeem_gift(uuid)', 'public.buy_item(uuid)', 'public.redeem_purchase(uuid)',
     'public.complete_daily(date, text)', 'public.player_progress(uuid, text)', 'public.achievement_reached(uuid, text, text)',
-    'public.cash_balance(uuid)', 'public.tick_objective(uuid, text, boolean)', 'public.new_invite_code()'] loop
+    'public.cash_balance(uuid)', 'public.tick_objective(uuid, text, boolean)', 'public.new_invite_code()',
+    'public.buy_room_item(text, text)', 'public.place_room_item(text, boolean)'] loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
@@ -896,7 +996,7 @@ create policy photos_crew_delete on storage.objects for delete to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots'] loop
+  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots','room_items'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

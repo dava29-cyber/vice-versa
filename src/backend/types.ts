@@ -70,6 +70,10 @@ export interface Backend {
   unlockGift(id: string): Promise<string>;
   redeemGift(id: string): Promise<void>;
   addSavings(s: NewSavings): Promise<void>;
+  /** Buy something for the safehouse with your mission cash; the server checks price, cash and what opens it. */
+  buyRoomItem(key: string): Promise<void>;
+  /** Put a bought thing in its spot (whatever stood there is put away), or put it away. */
+  placeRoomItem(key: string, placed: boolean): Promise<void>;
   /** Correct one of your own balance updates (the account stays the same). */
   updateSavings(id: string, patch: Partial<Omit<NewSavings, 'owner'>>): Promise<void>;
   deleteSavings(id: string): Promise<void>;

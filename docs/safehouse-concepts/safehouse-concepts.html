@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safehouse — three looks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #120b22; --ink: #f6efff; --dim: #a99cc8; --pink: #ff5fa2; --line: rgba(255,255,255,.08); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Barlow', system-ui, sans-serif; }
+  header { padding: 28px 20px 8px; max-width: 1240px; margin: 0 auto; }
+  h1 { font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 44px; line-height: .95; margin: 0 0 8px; letter-spacing: .01em; }
+  header p { color: var(--dim); margin: 0; max-width: 60ch; font-size: 16px; line-height: 1.45; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; padding: 18px 20px 40px; max-width: 1240px; margin: 0 auto; }
+  .concept { border-radius: 26px; overflow: hidden; border: 1px solid var(--line); background: #1a1030; display: flex; flex-direction: column; }
+  .stage { position: relative; aspect-ratio: 1 / 1; display: grid; place-items: center; overflow: hidden; touch-action: pan-y; cursor: grab; }
+  .stage canvas { width: 94%; height: auto; display: block; }
+  .stage.pixel canvas { image-rendering: pixelated; }
+  .stage.a { background: radial-gradient(70% 60% at 50% 45%, #4a2a5e 0%, #24143d 60%, #150c26 100%); }
+  .stage.b { background: linear-gradient(180deg, #bfe3ff 0%, #e4f2ff 55%, #ffe9f0 100%); }
+  .stage.c { background: #0f0a24; }
+  .stage.c canvas { width: 100%; }
+  .meta { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 6px; }
+  .tag { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 13px; color: var(--pink); }
+  h2 { font-family: 'Anton', Impact, sans-serif; font-weight: 400; text-transform: uppercase; font-size: 30px; margin: 0; line-height: 1; }
+  .meta p { margin: 0; color: var(--dim); font-size: 15px; line-height: 1.45; }
+  .controls { display: flex; gap: 8px; margin-top: 8px; }
+  .controls button { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: 15px; color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
+  .controls button:active { transform: scale(.97); }
+  .controls button[aria-pressed="false"] { color: var(--dim); }
+  .controls button:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Safehouse · three looks</h1>
+  <p>The same apartment idea as a little voxel world. Turn each one with the arrows (or swipe it), and switch the lights. Pick a direction and it becomes the safehouse in the game.</p>
+</header>
+<main>
+  <section class="concept">
+    <div class="stage a pixel" data-concept="studio"></div>
+    <div class="meta">
+      <span class="tag">A · Pixel diorama</span>
+      <h2>Golden hour studio</h2>
+      <p>One cosy room on a floating block, chunky pixels, sunset in the window. Closest to a classic pixel game, cheapest to grow item by item.</p>
+      <div class="controls"><button data-rot="-1" aria-label="Turn left">⟲ Turn</button><button data-rot="1" aria-label="Turn right">Turn ⟳</button><button data-lights aria-pressed="true">Lights on</button></div>
+    </div>
+  </section>
+  <section class="concept">
+    <div class="stage b" data-concept="toybox"></div>
+    <div class="meta">
+      <span class="tag">B · Toy blocks</span>
+      <h2>Brooklyn toy box</h2>
+      <p>Big soft blocks like a plastic toy set, daylight, and the room sits on top of its brick building. Friendly and bright, less "crime game".</p>
+      <div class="controls"><button data-rot="-1" aria-label="Turn left">⟲ Turn</button><button data-rot="1" aria-label="Turn right">Turn ⟳</button><button data-lights aria-pressed="true">Lights on</button></div>
+    </div>
+  </section>
+  <section class="concept">
+    <div class="stage c pixel" data-concept="penthouse"></div>
+    <div class="meta">
+      <span class="tag">C · Neon night</span>
+      <h2>Penthouse after dark</h2>
+      <p>The whole flat as a cutaway: bedroom under a neon heart, kitchen, living room, pool table, the city lit up behind. Most cinematic, most to fill.</p>
+      <div class="controls"><button data-rot="-1" aria-label="Turn left">⟲ Turn</button><button data-rot="1" aria-label="Turn right">Turn ⟳</button><button data-lights aria-pressed="true">Lights on</button></div>
+    </div>
+  </section>
+</main>
+<script>
+// A tiny voxel diorama renderer for the safehouse concepts.
+// Isometric 2:1, painter's order, per-pixel faces so blocks stay crisp at any size,
+// soft ambient occlusion, rim light on edges, coloured point lights and glow.
+
+const hex = (c) => { c = c.replace('#', ''); return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)]; };
+const K = (x, y, z) => `${x},${y},${z}`;
+
+class Scene {
+  constructor(N, H) { this.N = N; this.H = H; this.vox = new Map(); this.lights = []; }
+  set(x, y, z, c, o = {}) {
+    if (c == null) { this.vox.delete(K(x, y, z)); return; }
+    this.vox.set(K(x, y, z), { x, y, z, c: typeof c === 'string' ? hex(c) : c, ...o });
+  }
+  get(x, y, z) { return this.vox.get(K(x, y, z)); }
+  box(x, y, z, w, d, h, c, o) {
+    for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) for (let l = 0; l < h; l++)
+      this.set(x + i, y + j, z + l, typeof c === 'function' ? c(x + i, y + j, z + l, i, j, l) : c, o);
+  }
+  clear(x, y, z, w, d, h) { this.box(x, y, z, w, d, h, null); }
+  light(x, y, z, color, r, i = 1, glow = 0) { this.lights.push({ x, y, z, c: hex(color), r, i, glow }); }
+  /** Floor slab, floor and four walls; the two walls nearest the camera are hidden when drawn. */
+  room({ floor, wall, slab, slabDepth = 3 }) {
+    const { N, H } = this;
+    this.box(0, 0, -slabDepth, N, N, slabDepth, slab);
+    this.box(0, 0, 0, N, N, 1, floor);
+    for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) {
+      const sides = [];
+      if (x === 0) sides.push('x0'); if (x === N - 1) sides.push('x1');
+      if (y === 0) sides.push('y0'); if (y === N - 1) sides.push('y1');
+      if (!sides.length) continue;
+      for (let z = 1; z <= H; z++) this.set(x, y, z, wall(x, y, z, sides), { sides });
+    }
+  }
+}
+
+const rotXY = (x, y, r, N) => r === 0 ? [x, y] : r === 1 ? [N - 1 - y, x] : r === 2 ? [N - 1 - x, N - 1 - y] : [y, N - 1 - x];
+const rotLight = (l, r, N) => { const [x, y] = rotXY(l.x - 0.5, l.y - 0.5, r, N); return { ...l, x: x + 0.5, y: y + 0.5 }; };
+const sideNear = (s, r, N) => {
+  const c = (N - 1) / 2;
+  const p = { x0: [0, c], x1: [N - 1, c], y0: [c, 0], y1: [c, N - 1] }[s];
+  const [x, y] = rotXY(p[0], p[1], r, N);
+  return x === N - 1 || y === N - 1;
+};
+
+// ── pixel masks for one cube at tile size T: face, and distance to each face edge ──
+const maskCache = new Map();
+function masks(T) {
+  if (maskCache.has(T)) return maskCache.get(T);
+  const S = Math.sqrt(1.25);
+  const out = [];
+  for (let py = 0; py < 2 * T; py++) for (let px = 0; px < 2 * T; px++) {
+    const x = px + 0.5, y = py + 0.5;
+    if (Math.abs(x - T) / T + Math.abs(y - T / 2) / (T / 2) <= 1) {
+      // top: edges TL (x-1), TR (y-1), BR (x+1), BL (y+1)
+      const tl = Math.abs(x / 2 + y - T / 2) / S, tr = Math.abs(-x / 2 + y + T / 2) / S;
+      const br = Math.abs(x / 2 + y - 1.5 * T) / S, bl = Math.abs(-x / 2 + y - T / 2) / S;
+      out.push({ px, py, f: 0, d: [tl, tr, br, bl] });
+    } else if (x < T && y > T / 2 + x / 2 && y < 1.5 * T + x / 2) {
+      // +y face: left edge ↔ x-1, right ↔ x+1, top ↔ z+1, bottom ↔ z-1
+      out.push({ px, py, f: 1, d: [x, T - x, y - (T / 2 + x / 2), 1.5 * T + x / 2 - y] });
+    } else if (x >= T && y > 1.5 * T - x / 2 && y < 2.5 * T - x / 2) {
+      // +x face: left edge ↔ y+1, right ↔ y-1, top ↔ z+1, bottom ↔ z-1
+      out.push({ px, py, f: 2, d: [x - T, 2 * T - x, y - (1.5 * T - x / 2), 2.5 * T - x / 2 - y] });
+    }
+  }
+  maskCache.set(T, out);
+  return out;
+}
+
+const hash = (x, y, z) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+
+/**
+ * Draws the scene. Returns a canvas (low-res when pixel art; scale it with CSS).
+ * opts: T tile size, rot 0..3, ambient [r,g,b], shade [top, +y, +x], ao, rim, jitter, pad,
+ *       backdrop(ctx, W, H, project) to paint behind, lightsOn
+ */
+function render(scene, opts) {
+  const { T, rot = 0, ambient = [1, 1, 1], shade = [1, 0.62, 0.8], ao = 0.32, rim = 0.14, jitter = 0.04, pad = 6, lightsOn = true } = opts;
+  const N = scene.N;
+  const list = [];
+  const occ = new Set();
+  for (const v of scene.vox.values()) {
+    if (v.sides && v.sides.some((s) => sideNear(s, rot, N))) continue;
+    if (v.side && sideNear(v.side, rot, N)) continue;
+    if (v.lit != null && v.lit !== lightsOn) continue;
+    const [x, y] = rotXY(v.x, v.y, rot, N);
+    list.push({ ...v, x, y });
+    occ.add(K(x, y, v.z));
+  }
+  const has = (x, y, z) => occ.has(K(x, y, z));
+  const lights = lightsOn ? scene.lights.map((l) => rotLight(l, rot, N)) : scene.lights.filter((l) => l.always).map((l) => rotLight(l, rot, N));
+  list.sort((a, b) => (a.x + a.y + a.z) - (b.x + b.y + b.z) || a.z - b.z || a.x - b.x);
+
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  for (const v of list) {
+    const sx = (v.x - v.y) * T, sy = (v.x + v.y) * T / 2 - v.z * T;
+    minX = Math.min(minX, sx); maxX = Math.max(maxX, sx + 2 * T);
+    minY = Math.min(minY, sy); maxY = Math.max(maxY, sy + 2 * T);
+  }
+  const top = opts.headroom ?? 0;
+  const W = Math.ceil(maxX - minX + pad * 2), Hh = Math.ceil(maxY - minY + pad * 2 + top);
+  const ox = -minX + pad, oy = -minY + pad + top;
+  const project = (x, y, z) => [(x - y) * T + T + ox, (x + y) * T / 2 - (z - 1) * T + oy];
+
+  const vox = document.createElement('canvas'); vox.width = W; vox.height = Hh;
+  const vctx = vox.getContext('2d');
+  const img = vctx.createImageData(W, Hh);
+  const buf = new Uint32Array(img.data.buffer);
+  const M = masks(T);
+  const edgeAO = T * 0.5, rimW = Math.max(1, T * 0.09);
+
+  const shadeFace = (v, f) => {
+    const n = f === 0 ? [0, 0, 1] : f === 1 ? [0, 1, 0] : [1, 0, 0];
+    const p = f === 0 ? [v.x + 0.5, v.y + 0.5, v.z + 1] : f === 1 ? [v.x + 0.5, v.y + 1, v.z + 0.5] : [v.x + 1, v.y + 0.5, v.z + 0.5];
+    const j = 1 + (hash(v.x, v.y, v.z) - 0.5) * 2 * (v.j ?? jitter);
+    if (v.e) { const k = (f === 0 ? 1.08 : f === 1 ? 0.9 : 1) * j; return v.c.map((c) => c * k); }
+    const s = shade[f];
+    let r = ambient[0] * s, g = ambient[1] * s, b = ambient[2] * s;
+    for (const l of lights) {
+      const dx = l.x - p[0], dy = l.y - p[1], dz = l.z - p[2];
+      const d = Math.hypot(dx, dy, dz) || 1;
+      if (d > l.r) continue;
+      const lam = Math.max(0, (dx * n[0] + dy * n[1] + dz * n[2]) / d);
+      const a = Math.pow(1 - d / l.r, 1.6) * l.i * (0.3 + 0.7 * lam);
+      r += l.c[0] / 255 * a; g += l.c[1] / 255 * a; b += l.c[2] / 255 * a;
+    }
+    return [v.c[0] * r * j, v.c[1] * g * j, v.c[2] * b * j];
+  };
+
+  for (const v of list) {
+    const [sx, sy] = [(v.x - v.y) * T + ox, (v.x + v.y) * T / 2 - v.z * T + oy];
+    const base = [shadeFace(v, 0), shadeFace(v, 1), shadeFace(v, 2)];
+    const { x, y, z } = v;
+    // which edges have something next to them (ambient occlusion) or nothing (rim light)
+    const occTop = [has(x - 1, y, z + 1), has(x, y - 1, z + 1), has(x + 1, y, z + 1), has(x, y + 1, z + 1)];
+    const rimTop = [!has(x - 1, y, z) && !has(x - 1, y, z + 1), !has(x, y - 1, z) && !has(x, y - 1, z + 1)];
+    const occY = [has(x - 1, y + 1, z), has(x + 1, y + 1, z), has(x, y + 1, z + 1), has(x, y + 1, z - 1)];
+    const occX = [has(x + 1, y + 1, z), has(x + 1, y - 1, z), has(x + 1, y, z + 1), has(x + 1, y, z - 1)];
+    const aoOn = !v.e;
+    for (const m of M) {
+      const X = sx + m.px, Y = sy + m.py;
+      if (X < 0 || Y < 0 || X >= W || Y >= Hh) continue;
+      let k = 1;
+      const d = m.d;
+      if (m.f === 0) {
+        if (aoOn) for (let e = 0; e < 4; e++) if (occTop[e]) k -= ao * Math.max(0, 1 - d[e] / edgeAO);
+        if (rimTop[0] && d[0] < rimW) k += rim; else if (rimTop[1] && d[1] < rimW) k += rim * 0.7;
+      } else {
+        const o = m.f === 1 ? occY : occX;
+        if (aoOn) for (let e = 0; e < 4; e++) if (o[e]) k -= ao * 0.85 * Math.max(0, 1 - d[e] / edgeAO);
+        if (d[2] < rimW * 0.8 && !has(x, y, z + 1)) k += rim * 0.5;
+      }
+      const c = base[m.f];
+      const r = Math.max(0, Math.min(255, c[0] * k)), g = Math.max(0, Math.min(255, c[1] * k)), b = Math.max(0, Math.min(255, c[2] * k));
+      buf[Y * W + X] = (255 << 24) | (b << 16) | (g << 8) | r;
+    }
+  }
+  vctx.putImageData(img, 0, 0);
+
+  const out = document.createElement('canvas'); out.width = W; out.height = Hh;
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  if (opts.backdrop) opts.backdrop(ctx, W, Hh, project);
+  ctx.drawImage(vox, 0, 0);
+  // glow from lamps, screens and neon
+  ctx.globalCompositeOperation = 'lighter';
+  for (const l of lights) {
+    if (!l.glow) continue;
+    const [gx, gy] = project(l.x, l.y, l.z);
+    const R = l.glow * T;
+    const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, R);
+    g.addColorStop(0, `rgba(${l.c.join(',')},0.38)`);
+    g.addColorStop(0.4, `rgba(${l.c.join(',')},0.12)`);
+    g.addColorStop(1, `rgba(${l.c.join(',')},0)`);
+    ctx.fillStyle = g; ctx.fillRect(gx - R, gy - R, R * 2, R * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return out;
+}
+
+// Three looks for the safehouse, built as voxel dioramas.
+
+const h = (x, y, z = 0) => { let v = (x * 73856093) ^ (y * 19349663) ^ (z * 83492791); v = (v ^ (v >>> 13)) * 1274126177; return ((v ^ (v >>> 16)) >>> 0) / 4294967295; };
+const pix = (s, rows, place) => rows.forEach((row, r) => [...row].forEach((ch, c) => { if (ch !== '.') place(c, rows.length - 1 - r, ch); }));
+
+// ─────────────────────────────────────────────────────────────
+// A · Golden hour studio: one warm room, chunky pixels, sunset in the window
+// ─────────────────────────────────────────────────────────────
+function studio() {
+  const N = 20, H = 12, s = new Scene(N, H);
+  s.room({
+    slab: (x, y, z) => z === -1 ? '#5a4178' : ((x + (z % 2 ? 1 : 0)) % 2 ? '#2f2145' : '#36274f'),
+    floor: (x, y) => {
+      const row = Math.floor(y / 2);
+      if ((x + row * 5) % 8 === 0) return '#7d5236';
+      return ['#b07d52', '#a2714a', '#b88658'][row % 3];
+    },
+    wall: (x, y, z, sides) => {
+      if (z === H) return '#2b1d3d';
+      if (z <= 2) return z === 2 ? '#7d5fae' : '#4b3573';
+      const u = sides.includes('x0') || sides.includes('x1') ? y : x;
+      return u % 3 === 0 ? '#6c4f98' : '#61468a';
+    },
+  });
+  const X0 = { sides: ['x0'] }, Y0 = { sides: ['y0'] };
+  // window with the city at sunset
+  for (let y = 7; y <= 12; y++) for (let z = 4; z <= 9; z++) s.set(0, y, z, '#efe0c7', X0);
+  const sky = ['#ffc27a', '#ff9a7a', '#e06aa6', '#7d5cc6'];
+  for (let y = 8; y <= 11; y++) for (let z = 5; z <= 8; z++) {
+    const city = (z === 5 && y !== 9) || (z === 6 && y === 8) || (z === 6 && y === 11);
+    s.set(0, y, z, city ? (h(y, z) > 0.5 ? '#3b2457' : '#452a63') : sky[z - 5], { ...X0, e: true });
+  }
+  s.set(0, 10, 5, '#ffd36a', { ...X0, e: true });
+  s.box(1, 7, 4, 1, 6, 1, '#efe0c7', { side: 'x0' }); // sill
+  for (let z = 4; z <= 10; z++) { s.set(1, 6, z, z % 2 ? '#b8344f' : '#a02a45', { side: 'x0' }); s.set(1, 13, z, z % 2 ? '#a02a45' : '#b8344f', { side: 'x0' }); }
+  s.box(1, 6, 11, 1, 8, 1, '#d9b26a', { side: 'x0' });
+  // fairy lights along the top of both walls
+  for (let i = 1; i < N - 1; i += 2) { s.set(0, i, 11, '#ffe39a', { ...X0, e: true }); s.set(i, 0, 11, '#ffe39a', { ...Y0, e: true }); }
+
+  // bed in the corner
+  s.box(12, 1, 1, 6, 1, 5, (x, y, z) => z === 5 ? '#93603f' : '#7a4a33');
+  s.box(12, 2, 1, 6, 7, 1, '#6a3f2b');
+  s.box(12, 2, 2, 6, 7, 1, '#f1ecf7');
+  s.box(12, 4, 3, 6, 5, 1, (x, y) => y === 4 ? '#f6c6d3' : y === 6 ? '#ff8fab' : '#e2557a');
+  s.box(12, 2, 3, 2, 2, 1, '#ffffff'); s.box(15, 2, 3, 2, 2, 1, '#ffffff');
+  // poster above the bed
+  pix(s, ['GGGG', 'GPPG', 'GSSG', 'GKKG', 'GGGG'], (c, r, ch) => s.set(13 + c, 1, 6 + r, { G: '#d9b26a', P: '#ff7d9b', S: '#ffc27a', K: '#3b2457' }[ch], { side: 'y0' }));
+  // nightstand + lamp
+  s.box(18, 1, 1, 1, 2, 2, '#7a4a33');
+  s.set(18, 1, 3, '#d9b26a');
+  s.box(18, 1, 4, 1, 1, 2, '#ffd59a', { e: true });
+  s.light(18.5, 1.8, 5, '#ffb35c', 9, 1.1, 5);
+
+  // TV corner
+  s.box(2, 1, 1, 6, 2, 2, (x, y, z) => z === 2 ? '#4b3b6e' : '#3a2d55');
+  for (let x = 2; x <= 7; x++) for (let z = 3; z <= 6; z++) {
+    const edge = x === 2 || x === 7 || z === 3 || z === 6;
+    s.set(x, 1, z, edge ? '#15121f' : ['#5fd0ff', '#7b8cff'][z - 4], edge ? {} : { e: true });
+  }
+  s.light(4.8, 3, 5, '#6ab8ff', 7, 0.8, 4);
+  // trophies on a shelf
+  s.box(1, 2, 8, 1, 4, 1, '#7a4a33', { side: 'x0' });
+  [[2, '#f2c14e'], [3, '#d7dbe6'], [4, '#f2c14e'], [5, '#e0a06a']].forEach(([y, c]) => s.set(1, y, 9, c, { side: 'x0' }));
+  // the safe
+  s.box(9, 1, 1, 2, 2, 2, '#d4a93a'); s.set(10, 2, 2, '#8a6a20');
+
+  // rug, table, two mugs
+  for (let x = 2; x <= 8; x++) for (let y = 3; y <= 7; y++) {
+    const edge = x === 2 || x === 8 || y === 3 || y === 7;
+    const mid = Math.abs(x - 5) + Math.abs(y - 5) <= 1;
+    s.set(x, y, 0, edge ? '#b8365e' : mid ? '#ffd0dc' : '#e0648a');
+  }
+  s.box(4, 4, 1, 3, 2, 1, '#93603f');
+  s.set(4, 4, 2, '#ffffff'); s.set(6, 5, 2, '#ff8fab');
+  // the couch, seen from behind like you just walked in
+  s.box(2, 8, 1, 6, 2, 1, '#c98a2c');
+  s.box(3, 8, 2, 4, 2, 1, '#e5aa45');
+  s.box(2, 10, 1, 6, 1, 4, (x, y, z) => z === 4 ? '#e5b050' : '#d49a37');
+  s.box(2, 8, 2, 1, 2, 2, '#d49a37'); s.box(7, 8, 2, 1, 2, 2, '#d49a37');
+  s.set(3, 9, 3, '#46b7a8');
+  // floor lamp
+  s.box(9, 10, 1, 1, 1, 5, '#2b2238');
+  s.set(9, 10, 6, '#ffe1a6', { e: true });
+  s.light(9.5, 10.5, 6.5, '#ffc27a', 8, 0.9, 4);
+  // records + plant along the wall
+  s.box(1, 14, 1, 2, 2, 2, '#7a4a33');
+  s.set(2, 14, 1, '#e2557a'); s.set(2, 15, 1, '#46b7a8'); s.set(2, 14, 2, '#ffd166');
+  s.box(1, 14, 3, 2, 2, 1, '#20192e'); s.set(2, 15, 3, '#e2557a');
+  s.box(1, 16, 1, 2, 2, 2, (x, y, z) => z === 2 ? '#d9784f' : '#c4663f');
+  [[1, 16, 3], [2, 17, 3], [1, 17, 4], [2, 16, 4], [1, 16, 5], [2, 17, 5], [1, 17, 6], [2, 16, 3], [1, 15, 4], [2, 18, 4]].forEach(([x, y, z], i) => s.set(x, y, z, i % 3 ? '#4caf6e' : '#2f8f57'));
+  // arcade cabinet
+  s.box(16, 12, 1, 2, 2, 7, '#3b2a6b');
+  s.box(16, 13, 5, 2, 1, 2, '#5ef2c1', { e: true });
+  s.box(16, 13, 4, 2, 1, 1, '#20192e'); s.set(17, 13, 4, '#ff5fa2', { e: true });
+  s.box(16, 13, 7, 2, 1, 1, '#ff5fa2', { e: true });
+  for (let z = 2; z <= 6; z++) s.set(17, 12, z, z % 2 ? '#ff5fa2' : '#3b2a6b', z % 2 ? { e: true } : {});
+  s.light(17, 14.6, 5.5, '#5ef2c1', 5, 0.7, 3);
+  // sun through the window, always on
+  s.lights.push({ x: 3, y: 9.5, z: 7, c: [255, 164, 92], r: 13, i: 0.9, glow: 6, always: true });
+  return { scene: s, opts: { T: 4, ambient: [0.62, 0.54, 0.7], shade: [1, 0.6, 0.78], ao: 0.3, rim: 0.12 }, pixel: true };
+}
+
+// ─────────────────────────────────────────────────────────────
+// B · Brooklyn toy box: big soft blocks, daylight, the room sits on its building
+// ─────────────────────────────────────────────────────────────
+function toybox() {
+  const N = 12, H = 8, s = new Scene(N, H);
+  s.room({
+    slabDepth: 4,
+    slab: (x, y, z) => z === -1 ? '#f3e7d8' : ((x + y + z) % 2 ? '#c95f48' : '#b9533f'),
+    floor: (x, y) => (y % 2 ? '#ecca9c' : '#e2bd8d'),
+    wall: (x, y, z) => z === H ? '#fff6e9' : z <= 2 ? '#86d6b6' : '#aee8d1',
+  });
+  // windows of the flat below, on the outside of the building
+  for (const y of [2, 3, 7, 8]) for (const z of [-3, -2]) s.set(N - 1, y, z, z === -2 ? '#cfeeff' : '#9fd8ff', { e: true });
+  for (const x of [2, 3, 7, 8]) for (const z of [-3, -2]) s.set(x, N - 1, z, z === -2 ? '#cfeeff' : '#9fd8ff', { e: true });
+  const X0 = { sides: ['x0'] }, Y0 = { sides: ['y0'] };
+  // window
+  for (let y = 4; y <= 8; y++) for (let z = 3; z <= 7; z++) s.set(0, y, z, '#ffffff', X0);
+  for (let y = 5; y <= 7; y++) for (let z = 4; z <= 6; z++) s.set(0, y, z, z === 6 ? '#bfe6ff' : '#9fd8ff', { ...X0, e: true });
+  s.set(0, 6, 6, '#ffffff', { ...X0, e: true });
+  s.box(1, 4, 3, 1, 5, 1, '#ffffff', { side: 'x0' });
+  s.set(1, 5, 4, '#ff8fab', { side: 'x0' }); s.set(1, 7, 4, '#ffd166', { side: 'x0' });
+  // kitchenette
+  s.box(1, 1, 1, 4, 1, 2, (x, y, z) => z === 2 ? '#ffffff' : '#ffd6a5');
+  s.box(1, 1, 5, 4, 1, 1, '#ffd6a5', { side: 'y0' });
+  s.set(2, 1, 3, '#ef476f'); s.set(4, 1, 3, '#ffd166');
+  // bed + cat
+  s.box(6, 1, 1, 5, 1, 3, (x, y, z) => z === 3 ? '#f7b267' : '#f2a65a');
+  s.box(6, 2, 1, 5, 4, 1, '#e8955a');
+  s.box(6, 2, 2, 5, 4, 1, '#fffaf2');
+  s.box(6, 3, 3, 5, 3, 1, (x, y) => y === 3 ? '#ffd1c7' : '#ff8a7a');
+  s.box(7, 2, 3, 1, 1, 1, '#ffffff'); s.box(9, 2, 3, 1, 1, 1, '#ffffff');
+  s.box(8, 4, 4, 2, 1, 1, '#ff9f43'); s.set(9, 4, 5, '#ffb066'); s.set(7, 4, 4, '#e88a30');
+  // pixel heart above the bed
+  pix(s, ['P.P', 'PPP', '.P.'], (c, r) => s.set(7 + c, 1, 5 + r, '#ff5f8a', { side: 'y0' }));
+  // sofa under the window
+  s.box(1, 3, 1, 2, 6, 1, '#ff7f6e');
+  s.box(2, 4, 2, 1, 4, 1, '#ff9e8f');
+  s.box(1, 3, 2, 1, 6, 1, '#ff7f6e'); s.box(1, 3, 2, 2, 1, 1, '#ff7f6e'); s.box(1, 8, 2, 2, 1, 1, '#ff7f6e');
+  // round rug and table
+  for (let x = 3; x <= 8; x++) for (let y = 4; y <= 9; y++) {
+    const d = Math.hypot(x - 5.5, y - 6.5);
+    if (d < 2.9) s.set(x, y, 0, d < 1.4 ? '#ffe08a' : '#ffd166');
+  }
+  s.box(5, 6, 1, 2, 2, 1, '#ffffff');
+  s.set(5, 6, 2, '#7bdff2');
+  // big plant
+  s.box(1, 10, 1, 1, 1, 2, (x, y, z) => z === 2 ? '#ffffff' : '#f4f1ea');
+  s.set(1, 10, 3, '#3f9c5d'); s.set(1, 10, 4, '#3f9c5d');
+  [[1, 9, 4], [2, 10, 5], [1, 10, 6], [1, 9, 6], [2, 10, 3]].forEach(([x, y, z], i) => s.set(x, y, z, i % 2 ? '#4caf6e' : '#6fcf87'));
+  // a little floor lamp by the bed
+  s.set(10, 7, 1, '#3a3a4a'); s.set(10, 7, 2, '#3a3a4a'); s.set(10, 7, 3, '#fff1c7', { e: true });
+  s.lights.push({ x: 4, y: 6.5, z: 9, c: [255, 245, 225], r: 14, i: 0.35, always: true });
+  return { scene: s, opts: { T: 26, ambient: [1.02, 1, 1], shade: [1, 0.74, 0.87], ao: 0.42, rim: 0.1, jitter: 0.015, pad: 40 }, pixel: false };
+}
+
+// ─────────────────────────────────────────────────────────────
+// C · Neon penthouse: the whole flat at night, rooms you can peek into
+// ─────────────────────────────────────────────────────────────
+function penthouse() {
+  const N = 28, H = 12, s = new Scene(N, H);
+  s.room({
+    slab: (x, y, z) => z === -1 ? '#4b3f6e' : (x + y) % 4 === 0 ? '#251c3a' : '#1d162e',
+    floor: (x, y) => {
+      if (x <= 10 && y <= 11) return (x + y) % 2 ? '#4b2d63' : '#51336b';
+      if (x >= 12 && y <= 9) return (x + y) % 2 ? '#e7e1f2' : '#2b2540';
+      return h(x, y) > 0.7 ? '#463e60' : '#3d3654';
+    },
+    wall: (x, y, z, sides) => {
+      if (z === H) return '#6a58a0';
+      const u = sides.includes('x0') ? y : x;
+      return u % 4 === 0 ? '#352a52' : '#2a2140';
+    },
+  });
+  const X0 = { sides: ['x0'] }, Y0 = { sides: ['y0'] };
+  const night = (u, z) => {
+    const r = h(u, z, 7);
+    return r > 0.86 ? '#ffd76a' : r > 0.8 ? '#ff5fa2' : z > 8 ? '#1b1640' : (h(Math.floor(u / 2), 3) * 6 + 4 > z ? '#120e2a' : '#221a4d');
+  };
+  // bedroom window and the long kitchen window
+  for (let y = 2; y <= 9; y++) for (let z = 3; z <= 10; z++) {
+    const frame = y === 2 || y === 9 || z === 3 || z === 10;
+    s.set(0, y, z, frame ? '#8a7fb0' : night(y, z), frame ? X0 : { ...X0, e: true });
+  }
+  for (let x = 12; x <= 23; x++) for (let z = 5; z <= 10; z++) {
+    const frame = x === 12 || x === 23 || z === 5 || z === 10;
+    s.set(x, 0, z, frame ? '#8a7fb0' : night(x, z), frame ? Y0 : { ...Y0, e: true });
+  }
+  // partition between bedroom and the rest, with a doorway
+  s.box(11, 1, 1, 1, 11, 6, (x, y, z) => z === 6 ? '#4a3c70' : '#2f2547');
+  s.clear(11, 5, 1, 1, 3, 4);
+  // bed under a neon heart
+  s.box(3, 1, 1, 6, 1, 4, (x, y, z) => z === 4 ? '#ff4f9a' : '#1d1830');
+  s.box(3, 2, 1, 6, 6, 1, '#2a2240');
+  s.box(3, 2, 2, 6, 6, 1, '#e9e4f5');
+  s.box(3, 4, 3, 6, 4, 1, (x, y) => y === 5 ? '#ff7ab6' : '#d9367f');
+  s.box(3, 2, 3, 2, 2, 1, '#ffffff'); s.box(6, 2, 3, 2, 2, 1, '#ffffff');
+  pix(s, ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'], (c, r) => s.set(2 + c, 1, 6 + r, '#ff4f9a', { side: 'y0', e: true }));
+  s.light(5.5, 2.4, 8.5, '#ff4f9a', 11, 1.1, 9);
+  s.box(9, 1, 1, 1, 2, 2, '#1d1830'); s.set(9, 1, 3, '#ffd38a', { e: true });
+  s.light(9.5, 1.5, 3.5, '#ffc27a', 5, 0.7, 3);
+  // kitchen
+  s.box(12, 1, 1, 12, 2, 3, (x, y, z) => z === 3 ? '#ecebf5' : '#2c2547');
+  s.box(16, 1, 3, 2, 2, 1, '#111018'); s.set(16, 2, 3, '#ff5a3c', { e: true });
+  s.set(20, 2, 3, '#9aa3b8');
+  for (let x = 12; x <= 23; x++) s.set(x, 2, 1, '#43e8ff', { e: true });
+  s.box(24, 1, 1, 3, 2, 8, (x, y, z) => z === 5 ? '#8a93ab' : '#b3bcd1');
+  s.box(15, 6, 1, 7, 2, 3, (x, y, z) => z === 3 ? '#ecebf5' : '#3b2f5e');
+  for (const x of [16, 18, 20]) { s.set(x, 9, 1, '#1d1830'); s.set(x, 9, 2, '#ff4f9a'); }
+  s.light(18.5, 7, 7, '#ffd9a0', 9, 0.9, 5);
+  // living room: TV wall, sofa, rug
+  s.box(1, 15, 1, 2, 10, 2, '#1d1830');
+  for (let y = 15; y <= 24; y++) s.set(2, y, 1, '#43e8ff', { e: true });
+  for (let y = 16; y <= 23; y++) for (let z = 4; z <= 8; z++) {
+    const edge = y === 16 || y === 23 || z === 4 || z === 8;
+    s.set(1, y, z, edge ? '#0d0b14' : ['#ff5fa2', '#c06bff', '#7b8cff', '#5fd0ff'][z - 5] || '#5fd0ff', edge ? { side: 'x0' } : { side: 'x0', e: true });
+  }
+  s.light(3, 19.5, 6, '#9a7bff', 9, 0.9, 6);
+  for (let x = 3; x <= 5; x++) for (let y = 16; y <= 23; y++) s.set(x, y, 0, x === 3 || x === 5 || y === 16 || y === 23 ? '#1fb5c9' : '#25707f');
+  s.box(3, 18, 1, 2, 4, 1, '#ecebf5');
+  s.box(6, 16, 1, 3, 9, 1, '#5a33b8');
+  s.box(6, 17, 2, 2, 7, 1, '#7d55e0');
+  s.box(8, 16, 2, 1, 9, 3, '#6b3fd1');
+  s.box(6, 16, 2, 2, 1, 2, '#6b3fd1'); s.box(6, 24, 2, 2, 1, 2, '#6b3fd1');
+  // pool table under a warm lamp
+  s.box(15, 15, 1, 7, 5, 2, '#3b2216');
+  s.box(15, 15, 3, 7, 5, 1, (x, y) => x === 15 || x === 21 || y === 15 || y === 19 ? '#6a3c22' : '#1f9e6e');
+  s.set(17, 17, 4, '#ffffff'); s.set(19, 16, 4, '#ff4f9a'); s.set(19, 18, 4, '#ffd166');
+  s.light(18.5, 17.5, 8, '#ffe7a8', 8, 0.9, 5);
+  // arcade + tall plant
+  s.box(24, 23, 1, 2, 2, 7, '#24183f');
+  s.box(24, 24, 5, 2, 1, 2, '#5ef2c1', { e: true });
+  s.box(24, 24, 7, 2, 1, 1, '#ff4f9a', { e: true });
+  s.light(25, 26, 6, '#5ef2c1', 5, 0.7, 3);
+  s.box(25, 12, 1, 2, 2, 2, '#e7e1f2');
+  [[25, 12, 3], [26, 13, 3], [25, 13, 4], [26, 12, 5], [25, 12, 6], [26, 13, 6], [25, 13, 7], [26, 12, 4]].forEach(([x, y, z], i) => s.set(x, y, z, i % 2 ? '#2f8f57' : '#4caf6e'));
+  s.lights.push({ x: 2, y: 6, z: 8, c: [122, 162, 255], r: 10, i: 0.5, always: true });
+  return { scene: s, opts: { T: 4, ambient: [0.34, 0.32, 0.52], shade: [1, 0.6, 0.8], ao: 0.34, rim: 0.16, pad: 10 }, pixel: true, skyline: true };
+}
+
+
+  const builders = { studio, toybox, penthouse };
+  const rnd = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
+
+  // night skyline behind the penthouse, in the same chunky pixels
+  const skyline = (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0d0920'); g.addColorStop(0.55, '#24124a'); g.addColorStop(1, '#5a1f5e');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 40; i++) { ctx.fillStyle = `rgba(255,247,214,${0.3 + rnd(i) * 0.5})`; ctx.fillRect(Math.floor(rnd(i + 1) * W), Math.floor(rnd(i + 2) * H * 0.4), 1, 1); }
+    // a round pixel moon
+    ctx.fillStyle = '#ffe9c4';
+    [[2, 0, 4], [1, 1, 6], [0, 2, 8], [0, 3, 8], [0, 4, 8], [0, 5, 8], [1, 6, 6], [2, 7, 4]].forEach(([x, y, w]) => ctx.fillRect(W - 46 + x, 12 + y, w, 1));
+    let x = 0, i = 0;
+    while (x < W) {
+      const w = 10 + Math.floor(rnd(i * 3) * 16), top = Math.floor(H * (0.34 + rnd(i * 5) * 0.3));
+      ctx.fillStyle = i % 2 ? '#1a1236' : '#150f2d'; ctx.fillRect(x, top, w, H - top);
+      for (let wy = top + 3; wy < H; wy += 4) for (let wx = x + 2; wx < x + w - 2; wx += 3)
+        if (rnd(wx * 13 + wy * 7) > 0.72) { ctx.fillStyle = rnd(wx + wy) > 0.85 ? '#ff5fa2' : '#ffd76a'; ctx.fillRect(wx, wy, 1, 1); }
+      x += w + 1; i++;
+    }
+  };
+  const softShadow = (ctx, W, H, project, N) => {
+    const [cx, cy] = project(N / 2, N / 2, -4);
+    ctx.save(); ctx.translate(cx, cy + 18); ctx.scale(1, 0.5);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, W * 0.46);
+    g.addColorStop(0, 'rgba(60,40,90,.28)'); g.addColorStop(1, 'rgba(60,40,90,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, W * 0.46, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  };
+
+  for (const stage of document.querySelectorAll('.stage')) {
+    const name = stage.dataset.concept;
+    const { scene, opts, skyline: sky } = builders[name]();
+    const card = stage.closest('.concept');
+    let rot = 0, lightsOn = true;
+    const draw = () => {
+      const backdrop = sky ? skyline : name === 'toybox' ? (ctx, W, H, p) => softShadow(ctx, W, H, p, scene.N) : null;
+      const c = render(scene, { ...opts, rot, lightsOn, backdrop, headroom: sky ? 20 : 0 });
+      stage.replaceChildren(c);
+      c.setAttribute('role', 'img');
+      c.setAttribute('aria-label', `${card.querySelector('h2').textContent}, turned ${rot * 90} degrees`);
+    };
+    card.querySelectorAll('[data-rot]').forEach((b) => b.addEventListener('click', () => { rot = (rot + Number(b.dataset.rot) + 4) % 4; draw(); }));
+    const lb = card.querySelector('[data-lights]');
+    lb.addEventListener('click', () => { lightsOn = !lightsOn; lb.setAttribute('aria-pressed', String(lightsOn)); lb.textContent = lightsOn ? 'Lights on' : 'Lights off'; draw(); });
+    let sx = null;
+    stage.addEventListener('pointerdown', (e) => { sx = e.clientX; });
+    stage.addEventListener('pointerup', (e) => { if (sx != null && Math.abs(e.clientX - sx) > 40) { rot = (rot + (e.clientX < sx ? 1 : -1) + 4) % 4; draw(); } sx = null; });
+    draw();
+  }
+</script>
+</body>
+</html>
