@@ -54,77 +54,219 @@ do $$ begin
 end $$;
 
 -- Alex sees and completes the mission, uploads proof, edits own profile, cannot edit Sam's
+-- helper: assert that a statement is refused
+create or replace function pg_temp.refused(stmt text, label text) returns void language plpgsql as $$
+begin
+  begin execute stmt;
+  exception when others then
+    -- a typo in the test is not a refusal
+    if sqlstate in ('42601', '42703', '42883', '42P01', '42702', '42804', '22P02') then
+      raise exception 'TEST BUG in "%": % (%)', label, sqlerrm, sqlstate;
+    end if;
+    return;
+  end;
+  raise exception 'NOT REFUSED: %', label;
+end $$;
+create or replace function pg_temp.untouched(stmt text, label text) returns void language plpgsql as $$
+declare n int;
+begin
+  execute stmt; get diagnostics n = row_count;
+  if n <> 0 then raise exception 'CHANGED % ROWS: %', n, label; end if;
+end $$;
+\set A '''11111111-1111-1111-1111-111111111111'''
+\set S '''22222222-2222-2222-2222-222222222222'''
+\set I '''33333333-3333-3333-3333-333333333333'''
+
+-- ── missions: the server owns rewards, timestamps and the order of moves ──
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+insert into public.missions (crew_id, created_by, assignee, category, title, difficulty, xp_reward, cash_reward, status)
+  values ((select id from code_holder), auth.uid(), :A, 'date', 'Cheat', 3, 99999, 99999, 'completed');
+do $$ begin assert (select xp_reward from public.missions where title = 'Cheat') = 175 and (select cash_reward from public.missions where title = 'Cheat') = 500
+  and (select status from public.missions where title = 'Cheat') = 'offered', 'insert: rewards and status come from the server'; end $$;
+select pg_temp.refused($$insert into public.missions (crew_id, created_by, assignee, category, title) values ((select id from code_holder), auth.uid(), auth.uid(), 'date', 'self')$$, 'mission to yourself');
+select pg_temp.refused($$insert into public.missions (crew_id, created_by, assignee, category, title) values ((select id from code_holder), auth.uid(), '33333333-3333-3333-3333-333333333333', 'date', 'x')$$, 'mission to an outsider');
+select pg_temp.refused($$update public.missions set status = 'active' where title = 'Cheat'$$, 'creator accepts own mission');
+
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-update public.missions set status = 'completed';
-do $$ begin assert (select status from public.missions) = 'completed', 'Alex updated mission'; end $$;
+select pg_temp.refused($$update public.missions set status = 'completed' where title = 'Breakfast'$$, 'complete before accepting');
+update public.missions set status = 'active' where title = 'Breakfast';
+select pg_temp.refused($$update public.missions set cash_reward = 999999 where title = 'Breakfast'$$, 'raise own reward');
+select pg_temp.refused($$update public.missions set title = 'Easier' where title = 'Breakfast'$$, 'edit a sent mission');
+select pg_temp.refused($$update public.missions set status = 'cancelled' where title = 'Breakfast'$$, 'assignee cancels');
+update public.missions set status = 'completed', completed_at = '2020-01-01' where title = 'Breakfast';
+do $$ begin assert (select status from public.missions where title = 'Breakfast') = 'completed', 'Alex completed the mission'; end $$;
+do $$ begin assert (select completed_at > now() - interval '1 minute' from public.missions where title = 'Breakfast'), 'server time, not the phone''s'; end $$;
+do $$ begin assert (select cash_reward from public.missions where title = 'Breakfast') = 250, 'difficulty 2 pays $250'; end $$;
+select pg_temp.untouched($$delete from public.missions where title = 'Breakfast'$$, 'non-author deletes');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.untouched($$delete from public.missions where title = 'Breakfast'$$, 'author deletes a completed mission');
+select pg_temp.refused($$update public.missions set status = 'failed' where title = 'Cheat'$$, 'fail before the deadline');
+update public.missions set status = 'cancelled' where title = 'Cheat';
+delete from public.missions where title = 'Cheat';
+do $$ begin assert not exists (select 1 from public.missions where title = 'Cheat'), 'author deletes a cancelled mission'; end $$;
+
+-- photo proof: only the approver signs off
+insert into public.missions (crew_id, created_by, assignee, category, title, requires_proof, objectives)
+  values ((select id from code_holder), auth.uid(), :A, 'romance', 'Proof job', true, '[{"id":"o1","text":"Find it","done":true}]');
+do $$ begin assert (select objectives->0->>'done' from public.missions where title = 'Proof job') = 'false', 'objectives start unticked'; end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+update public.missions set status = 'active' where title = 'Proof job';
+update public.missions set objectives = '[{"id":"o1","text":"Find it","done":true}]' where title = 'Proof job';
+select pg_temp.refused($$update public.missions set objectives = '[{"id":"o1","text":"Nothing","done":true}]' where title = 'Proof job'$$, 'rewrite objectives');
+select pg_temp.refused($$update public.missions set status = 'review' where title = 'Proof job'$$, 'review without a photo');
+select pg_temp.refused($$update public.missions set status = 'completed' where title = 'Proof job'$$, 'skip the review');
+update public.missions set status = 'review', proof_path = 'x/y/p.jpg', proof_note = 'done' where title = 'Proof job';
+select pg_temp.refused($$update public.missions set status = 'completed' where title = 'Proof job'$$, 'approve your own proof');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+update public.missions set status = 'completed' where title = 'Proof job';
+do $$ begin assert (select submitted_by from public.missions where title = 'Proof job') = '11111111-1111-1111-1111-111111111111', 'submitted by Alex'; end $$;
+
+-- ── secret missions: the content never reaches the player until it is revealed ──
+insert into public.missions (crew_id, created_by, assignee, category, title, briefing, is_secret, lat, lng, radius_m, place_name)
+  values ((select id from code_holder), auth.uid(), :A, 'romance', 'Meet me at the Plaza', 'Wear the blue dress', true, 40.7644, -73.9745, 150, 'The Plaza');
+insert into public.missions (crew_id, created_by, assignee, category, title, is_secret)
+  values ((select id from code_holder), auth.uid(), :A, 'romance', 'Surprise on accept', true);
+insert into public.missions (crew_id, created_by, assignee, category, title, is_secret, unlock_at)
+  values ((select id from code_holder), auth.uid(), :A, 'romance', 'Tomorrow night', true, now() + interval '1 day');
+do $$ begin assert (select count(*) from public.mission_secrets) = 3, 'author reads own secrets'; end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (select count(*) from public.missions where title in ('Meet me at the Plaza','Surprise on accept','Tomorrow night')) = 0, 'secret titles never reach Alex'; end $$;
+do $$ begin assert (select count(*) from public.missions where briefing = 'Wear the blue dress' or place_name = 'The Plaza') = 0, 'nor briefing or place'; end $$;
+do $$ begin assert (select count(*) from public.mission_secrets) = 0, 'Alex cannot read the sealed table'; end $$;
+update public.missions set status = 'active' where is_secret;
+do $$ begin assert (select count(*) from public.missions where title = 'Surprise on accept') = 1, 'a secret without conditions opens on accept'; end $$;
+select pg_temp.refused($$select public.reveal_mission((select id from public.missions where lat is not null and is_secret), 40.70, -74.00)$$, 'reveal from far away');
+select pg_temp.refused($$select public.reveal_mission((select id from public.missions where unlock_at is not null))$$, 'reveal before its time');
+select pg_temp.refused($$update public.missions set unlocked_at = now() where is_secret$$, 'set unlocked_at directly');
+select pg_temp.refused($$update public.missions set status = 'completed' where lat is not null and is_secret$$, 'complete while still classified');
+select public.reveal_mission((select id from public.missions where lat is not null and is_secret), 40.7646, -73.9747);
+do $$ begin assert (select briefing from public.missions where title = 'Meet me at the Plaza') = 'Wear the blue dress', 'revealed at the marker'; end $$;
+update public.missions set status = 'completed' where title = 'Meet me at the Plaza';
+
+-- ── storage: your crew folder, your own sub-folder ──
 insert into storage.objects (bucket_id, name, owner)
   values ('photos', (select id from code_holder)::text || '/11111111-1111-1111-1111-111111111111/p.jpg', auth.uid());
+select pg_temp.refused($$insert into storage.objects (bucket_id, name, owner) values ('photos', (select id from code_holder)::text || '/22222222-2222-2222-2222-222222222222/fake.jpg', auth.uid())$$, 'upload into partner folder');
 update public.profiles set name = 'Alexis', lat = 25.7, lng = -80.2 where id = auth.uid();
 update public.profiles set name = 'Hacked' where id = '22222222-2222-2222-2222-222222222222';
 insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values (auth.uid(), 'https://push/1', 'k', 'a');
+select pg_temp.refused($$update public.crews set invite_code = 'HACKED'$$, 'change invite code');
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 do $$ begin assert (select name from public.profiles where id = '22222222-2222-2222-2222-222222222222') = 'Sam', 'cannot edit partner'; end $$;
 do $$ begin assert (select count(*) from storage.objects) = 1, 'Sam sees crew photo'; end $$;
 do $$ begin assert (select count(*) from public.push_subscriptions) = 0, 'push subs are private'; end $$;
--- money: Sam logs, Alex can read, intruder cannot
+
+-- ── money, places, savings: everyone reads, you change only your own ──
 insert into public.money_entries (crew_id, user_id, day, kind, amount, category)
   values ((select id from code_holder), auth.uid(), '2026-12-01', 'made', 1250.50, 'salary');
-do $$ begin
-  begin
-    insert into public.money_entries (crew_id, user_id, day, kind, amount) values ((select id from code_holder), auth.uid(), '2026-12-01', 'spent', -5);
-    raise exception 'should have failed';
-  exception when check_violation then null; end;
-end $$;
+select pg_temp.refused($$insert into public.money_entries (crew_id, user_id, day, kind, amount) values ((select id from code_holder), auth.uid(), '2026-12-01', 'spent', -5)$$, 'negative amount');
+select pg_temp.refused($$insert into public.money_entries (crew_id, user_id, day, kind, amount) values ((select id from code_holder), '11111111-1111-1111-1111-111111111111', '2026-12-01', 'spent', 5)$$, 'log money as partner');
 update public.crews set monthly_goal = 800;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 do $$ begin assert (select sum(amount) from public.money_entries) = 1250.50, 'Alex sees crew money'; end $$;
 do $$ begin assert (select monthly_goal from public.crews) = 800, 'goal saved'; end $$;
-set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
-do $$ begin assert (select count(*) from public.money_entries) = 0, 'intruder sees no money'; end $$;
-
--- places, gifts, savings: Alex adds, Sam sees, intruder sees nothing and cannot write
-set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-insert into public.places (crew_id, user_id, name, kind, lat, lng)
-  values ((select id from code_holder), auth.uid(), 'Office', 'work', 40.74, -73.99);
-insert into public.gifts (crew_id, giver, recipient, achievement_id, text, surprise)
-  values ((select id from code_holder), auth.uid(), '22222222-2222-2222-2222-222222222222', 'ten', 'Dinner anywhere', true);
-insert into public.savings_snapshots (crew_id, user_id, owner, day, balance)
-  values ((select id from code_holder), auth.uid(), null, '2026-12-01', 12500.00);
-do $$ begin
-  begin
-    insert into public.gifts (crew_id, giver, recipient, achievement_id, text)
-      values ((select id from code_holder), auth.uid(), '22222222-2222-2222-2222-222222222222', 'ten', 'Second');
-    raise exception 'should have failed';
-  exception when unique_violation then null; end;
-end $$;
-do $$ begin
-  begin
-    insert into public.savings_snapshots (crew_id, user_id, day, balance) values ((select id from code_holder), auth.uid(), '2026-12-02', -1);
-    raise exception 'should have failed';
-  exception when check_violation then null; end;
-end $$;
-do $$ begin
-  begin
-    insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'castle', 1, 1);
-    raise exception 'should have failed';
-  exception when check_violation then null; end;
-end $$;
+select pg_temp.untouched($$delete from public.money_entries$$, 'delete partner money');
+select pg_temp.untouched($$update public.money_entries set amount = 1$$, 'edit partner money');
+insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'Office', 'work', 40.74, -73.99);
+insert into public.savings_snapshots (crew_id, user_id, owner, day, balance) values ((select id from code_holder), auth.uid(), null, '2026-12-01', 12500.00);
+select pg_temp.refused($$insert into public.savings_snapshots (crew_id, user_id, owner, day, balance) values ((select id from code_holder), auth.uid(), '33333333-3333-3333-3333-333333333333', '2026-12-01', 1)$$, 'savings account of an outsider');
+select pg_temp.refused($$insert into public.savings_snapshots (crew_id, user_id, day, balance) values ((select id from code_holder), auth.uid(), '2026-12-02', -1)$$, 'negative balance');
+select pg_temp.refused($$insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'castle', 1, 1)$$, 'bad place kind');
 update public.crews set savings_goal = 20000, savings_goal_label = 'Japan trip';
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
-do $$ begin assert (select count(*) from public.places) = 1, 'Sam sees crew places'; end $$;
-do $$ begin assert (select text from public.gifts) = 'Dinner anywhere', 'Sam sees gift'; end $$;
-do $$ begin assert (select balance from public.savings_snapshots) = 12500, 'Sam sees savings'; end $$;
+do $$ begin assert (select count(*) from public.places) = 1 and (select balance from public.savings_snapshots) = 12500, 'Sam sees places and savings'; end $$;
+select pg_temp.untouched($$delete from public.places$$, 'delete partner place');
+select pg_temp.untouched($$update public.places set name = 'x'$$, 'rename partner place');
+select pg_temp.untouched($$delete from public.savings_snapshots$$, 'delete partner balance');
 do $$ begin assert (select savings_goal_label from public.crews) = 'Japan trip', 'savings goal saved'; end $$;
-update public.gifts set unlocked_at = now();
-set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
-do $$ begin assert (select count(*) from public.places) + (select count(*) from public.gifts) + (select count(*) from public.savings_snapshots) = 0, 'intruder sees none'; end $$;
-do $$ begin
-  begin
-    insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'work', 1, 1);
-    raise exception 'should have failed';
-  exception when insufficient_privilege then null; end;
-end $$;
+
+-- ── gifts: set by the giver, opened by the server, surprise text sealed until then ──
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.refused($$insert into public.gifts (crew_id, giver, recipient, achievement_id, text) values ((select id from code_holder), auth.uid(), '22222222-2222-2222-2222-222222222222', 'ten', 'x')$$, 'insert a gift directly');
+select public.set_gift(:S, 'ten', 'Something small', false);
+select public.set_gift(:S, 'ten', 'Dinner anywhere', true);
+select pg_temp.refused($$select public.set_gift('11111111-1111-1111-1111-111111111111', 'ten', 'x', false)$$, 'gift to yourself');
+select pg_temp.refused($$select public.set_gift('22222222-2222-2222-2222-222222222222', 'made-up', 'x', false)$$, 'unknown achievement');
+do $$ begin assert (select text from public.gift_secrets) = 'Dinner anywhere' and (select count(*) from public.gifts) = 1, 'giver reads the sealed text; one gift per achievement'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select text from public.gifts) = '' and (select surprise from public.gifts), 'surprise text never reaches Sam'; end $$;
+do $$ begin assert (select count(*) from public.gift_secrets) = 0, 'Sam cannot read the sealed text'; end $$;
+select pg_temp.refused($$select public.unlock_gift((select id from public.gifts))$$, 'open before the achievement');
+select pg_temp.untouched($$update public.gifts set unlocked_at = now()$$, 'set unlocked_at directly');
+select pg_temp.refused($$select public.redeem_gift((select id from public.gifts))$$, 'cash in before unlock');
 reset role;
-do $$ begin assert (select unlocked_at from public.gifts) is not null, 'recipient recorded unlock'; end $$;
+set request.jwt.claim.sub = '';  -- the server itself
+insert into public.missions (crew_id, created_by, assignee, category, title, status, completed_at, xp_reward, cash_reward)
+  select (select id from code_holder), '11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222', 'errand', 'Job ' || g, 'completed', now(), 100, 250
+  from generate_series(1, 10) g;
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert public.unlock_gift((select id from public.gifts)) = 'Dinner anywhere', 'opens after 10 missions'; end $$;
+do $$ begin assert (select text from public.gifts) = 'Dinner anywhere', 'text revealed to Sam'; end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.refused($$select public.set_gift('22222222-2222-2222-2222-222222222222', 'ten', 'Changed my mind', false)$$, 'edit an unlocked gift');
+select pg_temp.refused($$select public.delete_gift((select id from public.gifts))$$, 'remove an unlocked gift');
+select pg_temp.refused($$select public.redeem_gift((select id from public.gifts))$$, 'giver cashes in');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select public.redeem_gift((select id from public.gifts));
+do $$ begin assert (select redeemed_at from public.gifts) is not null, 'Sam cashed it in'; end $$;
+
+-- ── Reward Shop: the server checks the cash ──
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.shop_items (crew_id, owner, title, price) values ((select id from code_holder), auth.uid(), 'Massage', 2000);
+insert into public.shop_items (crew_id, owner, title, price) values ((select id from code_holder), auth.uid(), 'Car', 900000);
+select pg_temp.refused($$insert into public.shop_items (crew_id, owner, title, price) values ((select id from code_holder), '22222222-2222-2222-2222-222222222222', 'x', 1)$$, 'stock partner shop');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.refused($$insert into public.purchases (crew_id, buyer, seller, title, price) values ((select id from code_holder), auth.uid(), '11111111-1111-1111-1111-111111111111', 'Massage', 0)$$, 'insert a purchase directly');
+select pg_temp.refused($$select public.buy_item((select id from public.shop_items where title = 'Car'))$$, 'buy without the cash');
+select public.buy_item((select id from public.shop_items where title = 'Massage'));
+do $$ begin assert (select price from public.purchases) = 2000, 'bought at the shop price'; end $$;
+select pg_temp.refused($$select public.buy_item((select id from public.shop_items where title = 'Massage'))$$, 'spend the same cash twice');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.refused($$select public.redeem_purchase((select id from public.purchases))$$, 'seller cashes in the voucher');
+select pg_temp.untouched($$delete from public.shop_items where owner <> auth.uid()$$, 'delete partner shop item');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.untouched($$update public.purchases set price = 0$$, 'rewrite a price');
+select public.redeem_purchase((select id from public.purchases));
+do $$ begin assert (select status from public.purchases) = 'redeemed', 'voucher cashed in'; end $$;
+
+-- ── daily challenges: same three as the app, fixed rewards, once each ──
+do $$ begin
+  assert public.daily_challenge_xp('11111111-1111-1111-1111-111111111111', '2026-12-15', 'question') = 40
+     and public.daily_challenge_xp('11111111-1111-1111-1111-111111111111', '2026-12-15', 'plan') = 40
+     and public.daily_challenge_xp('11111111-1111-1111-1111-111111111111', '2026-12-15', 'selfie') = 35
+     and public.daily_challenge_xp('11111111-1111-1111-1111-111111111111', '2026-12-15', 'water') is null
+     and public.daily_challenge_xp('22222222-2222-2222-2222-222222222222', '2026-12-16', 'stretch') = 35
+     and public.daily_challenge_xp('22222222-2222-2222-2222-222222222222', '2026-12-16', 'thanks') = 35
+     and public.daily_challenge_xp('9f3c1a2b-77de-4c1e-a0b2-5e6f7a8b9c0d', '2027-01-01', 'phone-free') = 50
+     and public.daily_challenge_xp('9f3c1a2b-77de-4c1e-a0b2-5e6f7a8b9c0d', '2027-01-01', 'note') = 50
+     and public.daily_challenge_xp('11111111-1111-1111-1111-111111111111', '2026-02-28', 'song') = 30, 'server picks the same challenges as src/game/daily.ts';
+end $$;
+create temp table today_key as
+  select k from unnest(array['voice-note','selfie','water','compliment','walk','note','cook','phone-free','song','memory','chore',
+    'stretch','plan','thanks','hug','new-thing','photo-walk','gif','bed','question','dance']) k
+  where public.daily_challenge_xp(auth.uid(), (now() at time zone 'UTC')::date, k) is not null limit 1;
+select public.complete_daily((now() at time zone 'UTC')::date, (select k from today_key));
+select public.complete_daily((now() at time zone 'UTC')::date, (select k from today_key));
+do $$ begin assert (select count(*) from public.daily_completions) = 1 and (select cash from public.daily_completions) = 50, 'counted once, $50'; end $$;
+select pg_temp.refused($$select public.complete_daily((now() at time zone 'UTC')::date, 'not-a-challenge')$$, 'made-up challenge');
+select pg_temp.refused($$select public.complete_daily('2026-01-01', 'water')$$, 'a day long gone');
+select pg_temp.refused($$insert into public.daily_completions (crew_id, user_id, day, challenge_key, xp, cash) values ((select id from code_holder), auth.uid(), '2026-12-15', 'zz', 200, 500)$$, 'insert a daily directly');
+
+-- ── the outsider: sees nothing, can touch nothing ──
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.missions) + (select count(*) from public.places) + (select count(*) from public.gifts)
+  + (select count(*) from public.savings_snapshots) + (select count(*) from public.money_entries) + (select count(*) from public.purchases)
+  + (select count(*) from public.shop_items) + (select count(*) from public.daily_completions) + (select count(*) from public.mission_secrets)
+  + (select count(*) from public.gift_secrets) + (select count(*) from storage.objects) = 0, 'outsider sees none'; end $$;
+select pg_temp.refused($$insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'work', 1, 1)$$, 'outsider writes a place');
+select pg_temp.refused($$select public.buy_item((select id from shop_items limit 1))$$, 'outsider buys');
+select pg_temp.refused($$select public.reveal_mission('00000000-0000-0000-0000-000000000000')$$, 'outsider reveals');
+reset role;
+set request.jwt.claim.sub = '';
+set role anon;
+select pg_temp.refused($$select public.join_crew('ABCDEF')$$, 'anonymous calls a function');
+select pg_temp.refused($$select * from public.missions$$, 'anonymous reads');
+reset role;
 do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 10, 'realtime tables'; end $$;
 select 'ALL SQL TESTS PASSED' as result;

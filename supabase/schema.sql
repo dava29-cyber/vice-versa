@@ -140,8 +140,10 @@ create table if not exists public.gifts (
   unlocked_at timestamptz,
   redeemed_at timestamptz,
   created_at timestamptz not null default now(),
-  unique (recipient, achievement_id)
+  unique (crew_id, recipient, achievement_id)
 );
+-- (first release keyed gifts on recipient + achievement only; per crew is right)
+alter table public.gifts drop constraint if exists gifts_recipient_achievement_id_key;
 
 -- Real savings balances, updated whenever you like. owner null = joint account.
 create table if not exists public.savings_snapshots (
@@ -158,6 +160,26 @@ create index if not exists savings_crew_idx on public.savings_snapshots(crew_id,
 
 alter table public.crews add column if not exists savings_goal numeric(12,2);
 alter table public.crews add column if not exists savings_goal_label text not null default '';
+
+-- The real content of a secret mission. Only its author can read it until the mission is revealed.
+create table if not exists public.mission_secrets (
+  mission_id uuid primary key references public.missions(id) on delete cascade deferrable initially deferred,
+  crew_id uuid not null references public.crews(id) on delete cascade,
+  created_by uuid not null references public.profiles(id) on delete cascade,
+  title text not null,
+  briefing text not null default '',
+  objectives jsonb not null default '[]'::jsonb,
+  place_name text not null default '',
+  reward_text text not null default ''
+);
+
+-- The text of a surprise gift. Only the giver can read it until the gift unlocks.
+create table if not exists public.gift_secrets (
+  gift_id uuid primary key references public.gifts(id) on delete cascade deferrable initially deferred,
+  crew_id uuid not null references public.crews(id) on delete cascade,
+  giver uuid not null references public.profiles(id) on delete cascade,
+  text text not null
+);
 
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
@@ -245,6 +267,8 @@ grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
 
 -- ───────────────────────── row level security ─────────────────────────
+-- Reading: everything in your crew. Writing: only your own rows, and anything that pays out
+-- (missions, purchases, daily challenges, gifts) goes through the server rules further down.
 
 alter table public.crews enable row level security;
 alter table public.profiles enable row level security;
@@ -257,6 +281,8 @@ alter table public.money_entries enable row level security;
 alter table public.places enable row level security;
 alter table public.gifts enable row level security;
 alter table public.savings_snapshots enable row level security;
+alter table public.mission_secrets enable row level security;
+alter table public.gift_secrets enable row level security;
 
 drop policy if exists crews_read on public.crews;
 create policy crews_read on public.crews for select to authenticated using (id = public.my_crew());
@@ -277,17 +303,471 @@ create policy profiles_insert on public.profiles for insert to authenticated
 do $$
 declare t text;
 begin
+  -- the old catch-all policies
   foreach t in array array['missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots'] loop
     execute format('drop policy if exists %1$s_crew on public.%1$s', t);
-    execute format(
-      'create policy %1$s_crew on public.%1$s for all to authenticated
-         using (crew_id = public.my_crew()) with check (crew_id = public.my_crew())', t);
+  end loop;
+  -- everyone in the crew reads
+  foreach t in array array['missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots'] loop
+    execute format('drop policy if exists %1$s_read on public.%1$s', t);
+    execute format('create policy %1$s_read on public.%1$s for select to authenticated using (crew_id = public.my_crew())', t);
+  end loop;
+  -- you write only your own rows
+  foreach t in array array['money_entries','places','savings_snapshots'] loop
+    execute format('drop policy if exists %1$s_insert on public.%1$s', t);
+    execute format('drop policy if exists %1$s_update on public.%1$s', t);
+    execute format('drop policy if exists %1$s_delete on public.%1$s', t);
+    execute format('create policy %1$s_insert on public.%1$s for insert to authenticated
+      with check (crew_id = public.my_crew() and user_id = auth.uid())', t);
+    execute format('create policy %1$s_update on public.%1$s for update to authenticated
+      using (crew_id = public.my_crew() and user_id = auth.uid()) with check (crew_id = public.my_crew() and user_id = auth.uid())', t);
+    execute format('create policy %1$s_delete on public.%1$s for delete to authenticated
+      using (crew_id = public.my_crew() and user_id = auth.uid())', t);
   end loop;
 end $$;
+
+-- a savings account belongs to the couple (owner null) or to one of you
+drop policy if exists savings_snapshots_insert on public.savings_snapshots;
+create policy savings_snapshots_insert on public.savings_snapshots for insert to authenticated
+  with check (crew_id = public.my_crew() and user_id = auth.uid()
+    and (owner is null or exists (select 1 from public.profiles p where p.id = owner and p.crew_id = public.my_crew())));
+
+drop policy if exists missions_insert on public.missions;
+create policy missions_insert on public.missions for insert to authenticated
+  with check (crew_id = public.my_crew() and created_by = auth.uid());
+drop policy if exists missions_update on public.missions;
+create policy missions_update on public.missions for update to authenticated
+  using (crew_id = public.my_crew()) with check (crew_id = public.my_crew());
+-- only the author deletes, and never a completed mission (its rewards are already earned)
+drop policy if exists missions_delete on public.missions;
+create policy missions_delete on public.missions for delete to authenticated
+  using (crew_id = public.my_crew() and created_by = auth.uid() and status <> 'completed');
+
+drop policy if exists shop_items_insert on public.shop_items;
+create policy shop_items_insert on public.shop_items for insert to authenticated
+  with check (crew_id = public.my_crew() and owner = auth.uid());
+drop policy if exists shop_items_delete on public.shop_items;
+create policy shop_items_delete on public.shop_items for delete to authenticated
+  using (crew_id = public.my_crew() and owner = auth.uid());
+-- purchases, daily_completions and gifts: read-only here; buy_item, complete_daily, set_gift & co. write them.
+
+drop policy if exists mission_secrets_read on public.mission_secrets;
+create policy mission_secrets_read on public.mission_secrets for select to authenticated
+  using (crew_id = public.my_crew() and created_by = auth.uid());
+drop policy if exists gift_secrets_read on public.gift_secrets;
+create policy gift_secrets_read on public.gift_secrets for select to authenticated
+  using (crew_id = public.my_crew() and giver = auth.uid());
 
 drop policy if exists push_own on public.push_subscriptions;
 create policy push_own on public.push_subscriptions for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ───────────────────────── server rules ─────────────────────────
+-- The app is never trusted with anything that pays out or reveals a secret.
+
+-- True for the server itself (service role, SQL editor) and inside the functions below.
+create or replace function public.vv_trusted() returns boolean
+language sql stable as $$
+  select auth.uid() is null or coalesce(current_setting('vv.trusted', true), '') = 'on'
+$$;
+
+create or replace function public.mission_xp(d int) returns int language sql immutable as
+  $$ select (array[50, 100, 175, 275, 400])[least(5, greatest(1, d))] $$;
+create or replace function public.mission_cash(d int) returns int language sql immutable as
+  $$ select (array[100, 250, 500, 1000, 2000])[least(5, greatest(1, d))] $$;
+
+create or replace function public.distance_m(lat1 float8, lng1 float8, lat2 float8, lng2 float8) returns float8
+language sql immutable as $$
+  select 2 * 6371000 * asin(sqrt(
+    power(sin(radians(lat2 - lat1) / 2), 2) +
+    cos(radians(lat1)) * cos(radians(lat2)) * power(sin(radians(lng2 - lng1) / 2), 2)))
+$$;
+
+-- New mission: the server fills in the author, the rewards (from difficulty) and a fresh state,
+-- and seals the content of a secret mission away from the player it is for.
+create or replace function public.missions_guard_insert() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if public.vv_trusted() then return new; end if;
+  new.created_by := me;
+  if new.assignee is not null and (new.assignee = me
+     or not exists (select 1 from profiles where id = new.assignee and crew_id = new.crew_id)) then
+    raise exception 'Missions go to your partner' using errcode = '42501';
+  end if;
+  new.status := 'offered';
+  new.accepted_at := null; new.submitted_at := null; new.completed_at := null; new.unlocked_at := null;
+  new.submitted_by := null; new.proof_path := null; new.proof_note := '';
+  new.xp_reward := public.mission_xp(new.difficulty);
+  new.cash_reward := public.mission_cash(new.difficulty);
+  new.created_at := now(); new.updated_at := now();
+  new.objectives := (select coalesce(jsonb_agg(o || '{"done": false}'::jsonb order by n), '[]'::jsonb)
+                     from jsonb_array_elements(coalesce(new.objectives, '[]'::jsonb)) with ordinality as x(o, n));
+  if new.is_secret then
+    insert into mission_secrets (mission_id, crew_id, created_by, title, briefing, objectives, place_name, reward_text)
+    values (new.id, new.crew_id, me, new.title, new.briefing, new.objectives, new.place_name, new.reward_text);
+    new.title := 'Classified'; new.briefing := ''; new.objectives := '[]'::jsonb;
+    new.place_name := ''; new.reward_text := '';
+  end if;
+  return new;
+end $$;
+
+-- Mission changes: only the moves the game allows, by the right player, with server timestamps.
+create or replace function public.missions_guard_update() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  creator boolean := old.created_by = me;
+  participant boolean;
+  approver uuid;
+  locked boolean := old.is_secret and old.unlocked_at is null and old.created_by <> me;
+  want_path text := new.proof_path;
+  want_note text := new.proof_note;
+  s mission_secrets;
+begin
+  if public.vv_trusted() then return new; end if;
+  if (new.id, new.crew_id, new.created_by, new.assignee, new.category, new.title, new.briefing, new.difficulty,
+      new.xp_reward, new.cash_reward, new.reward_text, new.lat, new.lng, new.place_name, new.radius_m, new.deadline,
+      new.is_secret, new.unlock_at, new.unlocked_at, new.requires_proof, new.created_at)
+     is distinct from
+     (old.id, old.crew_id, old.created_by, old.assignee, old.category, old.title, old.briefing, old.difficulty,
+      old.xp_reward, old.cash_reward, old.reward_text, old.lat, old.lng, old.place_name, old.radius_m, old.deadline,
+      old.is_secret, old.unlock_at, old.unlocked_at, old.requires_proof, old.created_at) then
+    raise exception 'A mission can''t be changed after it is sent' using errcode = '42501';
+  end if;
+  participant := old.assignee = me or (old.assignee is null and exists (select 1 from profiles where id = me and crew_id = old.crew_id));
+  approver := case when old.assignee is not null then old.created_by
+                   else coalesce((select id from profiles where crew_id = old.crew_id and id is distinct from old.submitted_by limit 1), old.created_by) end;
+
+  -- ticking objectives: the players doing it, while it is active and revealed; wording stays as written
+  if new.objectives is distinct from old.objectives then
+    if not (participant and old.status = 'active' and new.status = old.status and not locked)
+       or (select jsonb_agg(o - 'done' order by n) from jsonb_array_elements(new.objectives) with ordinality as x(o, n))
+          is distinct from
+          (select jsonb_agg(o - 'done' order by n) from jsonb_array_elements(old.objectives) with ordinality as x(o, n)) then
+      raise exception 'Objectives can only be ticked off by the player doing the mission' using errcode = '42501';
+    end if;
+  end if;
+
+  -- bookkeeping is the server's
+  new.accepted_at := old.accepted_at; new.submitted_at := old.submitted_at; new.submitted_by := old.submitted_by;
+  new.completed_at := old.completed_at; new.proof_path := old.proof_path; new.proof_note := old.proof_note;
+
+  if new.status is distinct from old.status then
+    if old.status = 'offered' and new.status in ('active', 'declined') and participant and not creator then
+      if new.status = 'active' then
+        new.accepted_at := now();
+        -- a secret with no place and no reveal time opens the moment it is accepted
+        if old.is_secret and old.lat is null and old.unlock_at is null then
+          select * into s from mission_secrets where mission_id = old.id;
+          new.unlocked_at := now();
+          if s.mission_id is not null then
+            new.title := s.title; new.briefing := s.briefing; new.objectives := s.objectives;
+            new.place_name := s.place_name; new.reward_text := s.reward_text;
+          end if;
+        end if;
+      end if;
+    elsif old.status in ('offered', 'active') and new.status = 'cancelled' and creator then
+      null;
+    elsif old.status in ('offered', 'active') and new.status = 'failed' and old.deadline is not null and old.deadline < now() then
+      null;
+    elsif old.status = 'active' and new.status = 'review' and participant and old.requires_proof and not locked
+          and want_path is not null then
+      new.submitted_by := me; new.submitted_at := now(); new.proof_path := want_path; new.proof_note := coalesce(want_note, '');
+    elsif old.status = 'active' and new.status = 'completed' and participant and not old.requires_proof and not locked then
+      new.submitted_by := me; new.submitted_at := now(); new.completed_at := now();
+      new.proof_path := want_path; new.proof_note := coalesce(want_note, '');
+    elsif old.status = 'review' and new.status = 'completed' and me = approver then
+      new.completed_at := now();
+    elsif old.status = 'review' and new.status = 'active' and me = approver then
+      new.submitted_by := null; new.submitted_at := null; new.proof_note := coalesce(want_note, '');
+    else
+      raise exception 'That move is not available any more' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists missions_guard_insert on public.missions;
+create trigger missions_guard_insert before insert on public.missions
+  for each row execute function public.missions_guard_insert();
+drop trigger if exists missions_guard_update on public.missions;
+create trigger missions_guard_update before update on public.missions
+  for each row execute function public.missions_guard_update();
+
+-- Reveal a secret mission: when its time has come, when it had no condition, or when the player is at the marker.
+create or replace function public.reveal_mission(mission uuid, at_lat float8 default null, at_lng float8 default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare m missions; s mission_secrets; me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Not signed in'; end if;
+  select * into m from missions where id = mission and crew_id = my_crew() for update;
+  if m.id is null then raise exception 'Mission not found'; end if;
+  if not m.is_secret or m.unlocked_at is not null then return; end if;
+  if not (m.assignee = me or m.assignee is null) then raise exception 'This secret is not for you' using errcode = '42501'; end if;
+  if m.status not in ('active', 'review', 'completed') then raise exception 'Accept the mission first'; end if;
+  if not ((m.unlock_at is not null and m.unlock_at <= now())
+          or (m.lat is null and m.unlock_at is null)
+          or (m.lat is not null and at_lat is not null and at_lng is not null
+              and public.distance_m(m.lat, m.lng, at_lat, at_lng) <= m.radius_m + 50)) then
+    raise exception 'Still classified' using errcode = '42501';
+  end if;
+  select * into s from mission_secrets where mission_id = m.id;
+  perform set_config('vv.trusted', 'on', true);
+  update missions set unlocked_at = now(),
+    title = coalesce(s.title, title), briefing = coalesce(s.briefing, briefing), objectives = coalesce(s.objectives, objectives),
+    place_name = coalesce(s.place_name, place_name), reward_text = coalesce(s.reward_text, reward_text)
+  where id = m.id;
+  perform set_config('vv.trusted', '', true);
+end $$;
+
+-- What a player has achieved, computed from the shared history (mirrors src/game/stats.ts).
+create or replace function public.player_progress(uid uuid, tz text default 'America/New_York') returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  c uuid; zone text; r jsonb; total_xp bigint; lvl int := 1; streak int := 0; d date; days date[];
+begin
+  select crew_id into c from profiles where id = uid;
+  zone := coalesce((select name from pg_timezone_names where name = tz limit 1), 'America/New_York');
+  with mine as (
+    select * from missions where crew_id = c and status = 'completed' and (assignee = uid or assignee is null)
+  )
+  select jsonb_build_object(
+    'completed', count(*),
+    'errand', count(*) filter (where category = 'errand'), 'romance', count(*) filter (where category = 'romance'),
+    'date', count(*) filter (where category = 'date'), 'adventure', count(*) filter (where category = 'adventure'),
+    'challenge', count(*) filter (where category = 'challenge'),
+    'coop', count(*) filter (where assignee is null), 'secrets', count(*) filter (where is_secret),
+    'mission_xp', coalesce(sum(xp_reward), 0),
+    'days', coalesce(array_agg(distinct (completed_at at time zone zone)::date) filter (where completed_at is not null), '{}'))
+  into r from mine;
+  total_xp := (r->>'mission_xp')::bigint
+      + 15 * (select count(*) from missions where crew_id = c and status = 'completed' and created_by = uid and assignee is not null)
+      + coalesce((select sum(d.xp) from daily_completions d where d.user_id = uid and d.crew_id = c), 0);
+  while 50 * lvl * (lvl + 1) <= total_xp loop lvl := lvl + 1; end loop;
+  select array(select jsonb_array_elements_text(r->'days')::date union select day from daily_completions where user_id = uid and crew_id = c)
+    into days;
+  d := (now() at time zone zone)::date;
+  if not d = any(days) then d := d - 1; end if;
+  while d = any(days) loop streak := streak + 1; d := d - 1; end loop;
+  return r - 'days' - 'mission_xp' || jsonb_build_object(
+    'xp', total_xp, 'level', lvl, 'streak', streak,
+    'proofs', (select count(*) from missions where crew_id = c and status = 'completed' and submitted_by = uid and proof_path is not null),
+    'sent', (select count(*) from missions where crew_id = c and created_by = uid),
+    'dailies', (select count(*) from daily_completions where crew_id = c and user_id = uid),
+    'money_days', (select count(distinct day) from money_entries where crew_id = c and user_id = uid),
+    'purchases', (select count(*) from purchases where crew_id = c and buyer = uid));
+end $$;
+
+-- The 19 achievements (mirrors src/game/achievements.ts).
+create or replace function public.achievement_reached(uid uuid, achievement text, tz text default 'America/New_York') returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare p jsonb := public.player_progress(uid, tz);
+  n int := case achievement
+    when 'first' then (p->>'completed')::int >= 1   when 'ten' then (p->>'completed')::int >= 10
+    when 'fifty' then (p->>'completed')::int >= 50  when 'romance' then (p->>'romance')::int >= 5
+    when 'date' then (p->>'date')::int >= 5         when 'adventure' then (p->>'adventure')::int >= 5
+    when 'challenge' then (p->>'challenge')::int >= 5 when 'errand' then (p->>'errand')::int >= 10
+    when 'heist' then (p->>'coop')::int >= 3        when 'secret' then (p->>'secrets')::int >= 1
+    when 'proof' then (p->>'proofs')::int >= 10     when 'sent' then (p->>'sent')::int >= 10
+    when 'daily' then (p->>'dailies')::int >= 15    when 'streak3' then (p->>'streak')::int >= 3
+    when 'streak7' then (p->>'streak')::int >= 7    when 'money' then (p->>'money_days')::int >= 20
+    when 'spender' then (p->>'purchases')::int >= 1 when 'level5' then (p->>'level')::int >= 5
+    when 'level10' then (p->>'level')::int >= 10    else false end::int;
+begin
+  return n = 1;
+end $$;
+
+-- Gifts --------------------------------------------------------------------------------------
+create or replace function public.set_gift(recipient uuid, achievement text, gift_text text, surprise boolean)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); c uuid := public.my_crew(); g gifts; gid uuid; clean text := trim(gift_text);
+begin
+  if me is null or c is null then raise exception 'Not signed in'; end if;
+  if set_gift.recipient = me or not exists (select 1 from profiles where id = set_gift.recipient and crew_id = c) then
+    raise exception 'Gifts are for your partner' using errcode = '42501';
+  end if;
+  if set_gift.achievement not in ('first','ten','fifty','romance','date','adventure','challenge','errand','heist','secret',
+                         'proof','sent','daily','streak3','streak7','money','spender','level5','level10') then
+    raise exception 'Unknown achievement';
+  end if;
+  if clean = '' or length(clean) > 120 then raise exception 'Describe the gift in up to 120 characters'; end if;
+  select * into g from gifts where crew_id = c and gifts.recipient = set_gift.recipient and gifts.achievement_id = set_gift.achievement for update;
+  if g.id is not null then
+    if g.unlocked_at is not null then raise exception 'This gift is already unlocked. It can''t be changed now.'; end if;
+    update gifts set giver = me, text = case when set_gift.surprise then '' else clean end, surprise = set_gift.surprise where id = g.id;
+    gid := g.id;
+  else
+    insert into gifts (crew_id, giver, recipient, achievement_id, text, surprise)
+    values (c, me, set_gift.recipient, set_gift.achievement, case when set_gift.surprise then '' else clean end, set_gift.surprise)
+    returning id into gid;
+  end if;
+  if set_gift.surprise then
+    insert into gift_secrets (gift_id, crew_id, giver, text) values (gid, c, me, clean)
+    on conflict (gift_id) do update set text = excluded.text, giver = excluded.giver;
+  else
+    delete from gift_secrets where gift_id = gid;
+  end if;
+  return gid;
+end $$;
+
+create or replace function public.delete_gift(gift uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare g gifts;
+begin
+  select * into g from gifts where id = gift and crew_id = public.my_crew() for update;
+  if g.id is null then raise exception 'Gift not found'; end if;
+  if g.giver <> auth.uid() then raise exception 'Only the giver can remove a gift' using errcode = '42501'; end if;
+  if g.unlocked_at is not null then raise exception 'This gift is already unlocked. It can''t be removed now.'; end if;
+  delete from gifts where id = g.id;
+end $$;
+
+-- The recipient opens a gift once the server agrees the achievement is reached. Returns the gift text.
+create or replace function public.unlock_gift(gift uuid, tz text default 'America/New_York') returns text
+language plpgsql security definer set search_path = public as $$
+declare g gifts; secret text;
+begin
+  select * into g from gifts where id = gift and crew_id = public.my_crew() for update;
+  if g.id is null then raise exception 'Gift not found'; end if;
+  if g.recipient <> auth.uid() then raise exception 'This gift is not for you' using errcode = '42501'; end if;
+  if g.unlocked_at is not null then return g.text; end if;
+  if not public.achievement_reached(g.recipient, g.achievement_id, tz) then
+    raise exception 'Unlock the achievement first' using errcode = '42501';
+  end if;
+  select text into secret from gift_secrets where gift_id = g.id;
+  update gifts set unlocked_at = now(), text = coalesce(secret, text) where id = g.id returning text into secret;
+  return secret;
+end $$;
+
+create or replace function public.redeem_gift(gift uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare g gifts;
+begin
+  select * into g from gifts where id = gift and crew_id = public.my_crew() for update;
+  if g.id is null then raise exception 'Gift not found'; end if;
+  if g.recipient <> auth.uid() then raise exception 'This gift is not for you' using errcode = '42501'; end if;
+  if g.unlocked_at is null then raise exception 'Unlock the achievement first'; end if;
+  if g.redeemed_at is not null then return; end if;
+  update gifts set redeemed_at = now() where id = g.id;
+end $$;
+
+-- Reward Shop -----------------------------------------------------------------------------------
+-- Mission cash: what your completed missions and daily challenges paid, minus what you spent.
+create or replace function public.cash_balance(uid uuid) returns bigint
+language sql stable security definer set search_path = public as $$
+  select coalesce((select sum(cash_reward) from missions m join profiles p on p.id = uid and p.crew_id = m.crew_id
+                   where m.status = 'completed' and (m.assignee = uid or m.assignee is null)), 0)
+       + coalesce((select sum(cash) from daily_completions d join profiles p on p.id = uid and p.crew_id = d.crew_id
+                   where d.user_id = uid), 0)
+       - coalesce((select sum(price) from purchases b join profiles p on p.id = uid and p.crew_id = b.crew_id
+                   where b.buyer = uid), 0)
+$$;
+
+create or replace function public.buy_item(item uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); i shop_items; pid uuid;
+begin
+  if me is null then raise exception 'Not signed in'; end if;
+  perform pg_advisory_xact_lock(hashtext('buy:' || me::text));  -- two taps can't both spend the same cash
+  select * into i from shop_items where id = item and crew_id = public.my_crew();
+  if i.id is null then raise exception 'That reward is no longer in the shop'; end if;
+  if i.owner = me then raise exception 'You can''t buy your own reward'; end if;
+  if public.cash_balance(me) < i.price then raise exception 'Not enough mission cash yet'; end if;
+  insert into purchases (crew_id, item_id, buyer, seller, title, price)
+  values (i.crew_id, i.id, me, i.owner, i.title, i.price) returning id into pid;
+  return pid;
+end $$;
+
+create or replace function public.redeem_purchase(purchase uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare b purchases;
+begin
+  select * into b from purchases where id = purchase and crew_id = public.my_crew() for update;
+  if b.id is null then raise exception 'Voucher not found'; end if;
+  if b.buyer <> auth.uid() then raise exception 'Only its owner can cash in a voucher' using errcode = '42501'; end if;
+  if b.status = 'redeemed' then return; end if;
+  update purchases set status = 'redeemed', redeemed_at = now() where id = b.id;
+end $$;
+
+-- Daily challenges -------------------------------------------------------------------------------
+-- Same picker as src/game/daily.ts: FNV-1a over the user id and day, three distinct challenges.
+create or replace function public.vv_hash(s text) returns bigint language plpgsql immutable as $$
+declare h bigint := 2166136261; i int;
+begin
+  for i in 1..length(s) loop
+    h := h # ascii(substr(s, i, 1));
+    h := (h * 16777619) % 4294967296;
+  end loop;
+  return h;
+end $$;
+
+create or replace function public.daily_challenge_xp(uid uuid, d date, challenge text) returns int
+language plpgsql immutable as $$
+declare
+  keys text[] := array['voice-note','selfie','water','compliment','walk','note','cook','phone-free','song','memory','chore',
+                       'stretch','plan','thanks','hug','new-thing','photo-walk','gif','bed','question','dance'];
+  xps int[] := array[40,35,30,45,40,50,40,50,30,30,50,35,40,35,30,55,35,30,30,40,45];
+  picked int[] := '{}'; seed bigint; i int;
+begin
+  seed := public.vv_hash(uid::text || '|' || to_char(d, 'YYYY-MM-DD'));
+  while coalesce(array_length(picked, 1), 0) < 3 loop
+    seed := public.vv_hash(seed::text);
+    i := (seed % 21)::int + 1;
+    if not i = any(picked) then picked := picked || i; end if;
+  end loop;
+  for i in 1..3 loop
+    if keys[picked[i]] = challenge then return xps[picked[i]]; end if;
+  end loop;
+  return null;  -- not one of today's three
+end $$;
+
+create or replace function public.complete_daily(day date, challenge text) returns void
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare me uuid := auth.uid(); c uuid := public.my_crew(); x int;
+begin
+  if me is null or c is null then raise exception 'Not signed in'; end if;
+  -- your local "today" is within a day of the server's, wherever you are
+  if complete_daily.day not between (now() at time zone 'UTC')::date - 1 and (now() at time zone 'UTC')::date + 1 then
+    raise exception 'Daily challenges count on their own day';
+  end if;
+  x := public.daily_challenge_xp(me, complete_daily.day, complete_daily.challenge);
+  if x is null then raise exception 'That is not one of today''s challenges'; end if;
+  insert into daily_completions (crew_id, user_id, day, challenge_key, xp, cash)
+  values (c, me, complete_daily.day, complete_daily.challenge, x, 50)
+  on conflict (user_id, day, challenge_key) do nothing;
+end $$;
+
+-- Crews: the invite code is the server's.
+create or replace function public.crews_guard_update() returns trigger
+language plpgsql as $$
+begin
+  if not public.vv_trusted() and (new.id, new.invite_code, new.created_at) is distinct from (old.id, old.invite_code, old.created_at) then
+    raise exception 'That can''t be changed' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+drop trigger if exists crews_guard_update on public.crews;
+create trigger crews_guard_update before update on public.crews
+  for each row execute function public.crews_guard_update();
+
+-- Functions are callable by signed-in players only (Postgres lets everyone call them by default).
+do $$
+declare f text;
+begin
+  foreach f in array array['public.my_crew()', 'public.create_crew(text, date)', 'public.join_crew(text)',
+    'public.reveal_mission(uuid, float8, float8)', 'public.set_gift(uuid, text, text, boolean)', 'public.delete_gift(uuid)',
+    'public.unlock_gift(uuid, text)', 'public.redeem_gift(uuid)', 'public.buy_item(uuid)', 'public.redeem_purchase(uuid)',
+    'public.complete_daily(date, text)', 'public.player_progress(uuid, text)', 'public.achievement_reached(uuid, text, text)',
+    'public.cash_balance(uuid)'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+-- internal helpers: not callable from the app at all
+revoke execute on function public.player_progress(uuid, text) from authenticated;
+revoke execute on function public.achievement_reached(uuid, text, text) from authenticated;
+revoke execute on function public.cash_balance(uuid) from authenticated;
 
 -- ───────────────────────── storage (photos) ─────────────────────────
 -- Files live at photos/<crew id>/<user id>/<file>.jpg and only your crew can see them.
@@ -301,7 +781,8 @@ create policy photos_crew_read on storage.objects for select to authenticated
   using (bucket_id = 'photos' and (storage.foldername(name))[1] = public.my_crew()::text);
 drop policy if exists photos_crew_write on storage.objects;
 create policy photos_crew_write on storage.objects for insert to authenticated
-  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = public.my_crew()::text);
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = public.my_crew()::text
+              and (storage.foldername(name))[2] = auth.uid()::text);
 drop policy if exists photos_crew_delete on storage.objects;
 create policy photos_crew_delete on storage.objects for delete to authenticated
   using (bucket_id = 'photos' and owner = auth.uid());
