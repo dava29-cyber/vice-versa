@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { levelInfo, levelThreshold, missionRewards, rankTitle } from './progression';
 import { wantedStars } from './wanted';
-import { allowedActions, applyAction, approverOf, dueForReveal, isLocked, sweepExpired } from './missionFlow';
+import { allowedActions, applyAction, approverOf, dueForReveal, isLocked, REJECT_REASONS, sentBackReason, sweepExpired } from './missionFlow';
 import { canAfford, playerTotals, streakFrom, dayKey } from './stats';
 import { achievementsFor } from './achievements';
 import { dailyChallenges } from './daily';
@@ -182,4 +182,17 @@ describe('achievements the server can confirm', () => {
     const w = mkWorld({ dailies: [d('2026-12-14', 'a'), d('2026-12-15', 'b'), d('2026-12-16', 'c')] });
     expect(playerTotals(w, A, NOON).streak).toBe(1);
   });
+});
+
+describe('proof sent back', () => {
+  const reviewed = () => mkMission({ created_by: A, assignee: B, status: 'review', requires_proof: true, submitted_by: B, submitted_at: '2026-12-10T10:00:00Z', proof_path: 'p/1.jpg', proof_note: 'Done!' });
+  it('carries the reason the approver gave', () => {
+    const m = { ...reviewed(), ...applyAction(reviewed(), 'reject', A, NOW, { note: 'Both of us in the photo' }) };
+    expect(sentBackReason(m)).toBe('Both of us in the photo');
+  });
+  it('is nothing for a mission that was never sent back', () => {
+    expect(sentBackReason(mkMission({ status: 'active' }))).toBeNull();
+    expect(sentBackReason(reviewed())).toBeNull();
+  });
+  it('offers ready-made reasons', () => expect(REJECT_REASONS.length).toBeGreaterThanOrEqual(3));
 });

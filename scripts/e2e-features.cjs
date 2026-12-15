@@ -23,6 +23,8 @@ const ok = (k, v) => { results[k] = v; };
     if (await p.$('.recap')) await p.click('.recap .btn.primary');
     return p;
   };
+  // the app asks in its own dialog before buying or cashing in: say yes
+  const yes = async (p) => { await p.waitForSelector('.confirm', { timeout: 3000 }).catch(() => {}); if (await p.$('.confirm')) await p.click('.confirm-actions .btn:last-child'); };
   const david = await open('david');
   await david.evaluate(() => { localStorage.clear(); });
   await david.reload(); await david.waitForTimeout(2200);
@@ -70,6 +72,7 @@ const ok = (k, v) => { results[k] = v; };
     // she unlocks it by buying something in David's shop
     await aislinn.click('.tab >> text=Phone');
     await aislinn.click('.shop-item .btn.good >> nth=0');
+    await yes(aislinn);
     await aislinn.waitForSelector('.ov-gift', { timeout: 8000 }).then(() => ok('giftOverlay', true)).catch(() => ok('giftOverlay', false));
     await aislinn.waitForTimeout(600);
     await aislinn.screenshot({ path: SHOTS + '/f-gift-unlocked.png' });
@@ -77,6 +80,7 @@ const ok = (k, v) => { results[k] = v; };
     await aislinn.waitForTimeout(400);
     ok('giftVoucher', !!(await aislinn.$('.voucher.gift:has-text("Movie night, my treat")')));
     await aislinn.click('.voucher.gift:has-text("Movie night, my treat") >> text=Cash in');
+    await yes(aislinn);
     await aislinn.waitForTimeout(600);
     ok('giftRedeemed', !(await aislinn.$('.voucher.gift:has-text("Movie night, my treat")')));
   }

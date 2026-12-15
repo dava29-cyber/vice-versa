@@ -5,6 +5,7 @@ import { rankTitle, formatCash } from '../game/progression';
 import { isLocked } from '../game/missionFlow';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
+import { confirmAsk } from '../components/Confirm';
 import { Photo } from '../components/Photo';
 import { sfx } from '../lib/sound';
 import { categoryLabel, formatMoney, monthLabel, monthSummary } from '../game/money';
@@ -66,7 +67,7 @@ function Incoming({ o }: { o: Extract<Overlay, { kind: 'incoming' }> }) {
         <span className="cash">+{formatCash(m.cash_reward)}</span>
       </div>
       <div className="call-buttons">
-        <button className="call-btn decline" onClick={() => { if (!confirm('Turn down this mission? Your partner will be told.')) return; dismissOverlay(); void act(m, 'decline'); }}><Icon name="x" size={30} /><span className="hud">Decline</span></button>
+        <button className="call-btn decline" onClick={async () => { if (!(await confirmAsk({ title: 'Turn down this mission?', body: 'Your partner will be told.', ok: 'Turn down' }))) return; dismissOverlay(); void act(m, 'decline'); }}><Icon name="x" size={30} /><span className="hud">Decline</span></button>
         <button className="call-btn view" onClick={() => { dismissOverlay(); openMission(m.id); }}><Icon name="eye" size={28} /><span className="hud">Briefing</span></button>
         <button className="call-btn accept" onClick={() => { dismissOverlay(); void act(m, 'accept'); }}><Icon name="check" size={30} /><span className="hud">Accept</span></button>
       </div>

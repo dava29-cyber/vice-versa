@@ -107,3 +107,11 @@ export function sweepExpired(
     )
     .map((m) => ({ id: m.id, patch: { status: 'failed' as const } }));
 }
+
+/** Quick answers when sending proof back. */
+export const REJECT_REASONS = ['Photo is too dark', 'Not the right place', 'An objective is missing', 'Both of us in the photo'];
+
+/** Why the proof was sent back, while the mission is waiting for another try; otherwise null. */
+export function sentBackReason(m: Mission): string | null {
+  return m.status === 'active' && m.submitted_by == null && m.proof_note ? m.proof_note : null;
+}

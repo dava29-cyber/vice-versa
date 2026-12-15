@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon, SHOP_ICONS } from '../components/Icon';
 import { Photo } from '../components/Photo';
 import { Sheet } from '../components/Sheet';
+import { confirmAsk } from '../components/Confirm';
 import { PhotoInput } from '../components/PhotoInput';
 import { canAfford, daysTogether, playerIds } from '../game/stats';
 import { formatCash } from '../game/progression';
@@ -49,21 +50,21 @@ export function PhoneScreen() {
   // one tap, one purchase; the partner hears about it only once the server agreed
   const [, guard] = useBusy();
   const cashInGift = (id: string, text: string, giver: string) => guard(async () => {
-    if (!confirm(`Cash in “${text}” now?`)) return;
+    if (!(await confirmAsk({ title: `Cash in “${text}” now?`, body: 'Your partner gets a heads-up to make it happen.', ok: 'Cash in', tone: 'primary' }))) return;
     const ok = await s.run(async () => { await backend.redeemGift(id); return true; }, 'Gift cashed in');
     if (ok) void backend.notify(giver, '🎁 Gift cashed in', `${me.name} is cashing in “${text}”. Time to deliver!`);
   });
 
   const buy = (item: ShopItem) => guard(async () => {
     if (!canAfford(world, uid, item.price)) { s.toast(`Not enough cash. You need ${formatCash(item.price)}.`, 'bad'); return; }
-    if (!confirm(`Buy “${item.title}” for ${formatCash(item.price)}?`)) return;
+    if (!(await confirmAsk({ title: `Buy “${item.title}”?`, body: `${formatCash(item.price)} of mission cash.`, ok: 'Buy', tone: 'primary' }))) return;
     const ok = await s.run(async () => { await backend.buyItem(item.id); return true; }, 'Purchased! Find it in your vouchers.');
     if (!ok) return;
     sfx.cash();
     void backend.notify(item.owner, 'Reward purchased 💸', `${me.name} bought “${item.title}”`);
   });
   const redeem = (id: string, title: string, seller: string) => guard(async () => {
-    if (!confirm(`Cash in “${title}” now?`)) return;
+    if (!(await confirmAsk({ title: `Cash in “${title}” now?`, body: 'Your partner gets a heads-up to make it happen.', ok: 'Cash in', tone: 'primary' }))) return;
     const ok = await s.run(async () => { await backend.redeem(id); return true; }, 'Voucher cashed in');
     if (ok) void backend.notify(seller, 'Voucher cashed in', `${me.name} is cashing in “${title}”. Time to deliver!`);
   });
@@ -107,7 +108,7 @@ export function PhoneScreen() {
               </div>
               {mine && <>
                 <button className="icon-btn sm" aria-label="Edit place" onClick={() => s.editPlace({ ...pl })}><Icon name="edit" size={15} /></button>
-                <button className="icon-btn sm" aria-label="Delete place" onClick={() => confirm(`Remove “${pl.name}”?`) && s.run(() => backend.deletePlace(pl.id))}><Icon name="trash" size={15} /></button>
+                <button className="icon-btn sm" aria-label="Delete place" onClick={() => void confirmAsk({ title: `Remove “${pl.name}”?`, body: 'It comes off the map for both of you.', ok: 'Remove' }).then((ok) => { if (ok) void s.run(() => backend.deletePlace(pl.id)); })}><Icon name="trash" size={15} /></button>
               </>}
             </div>
           );
@@ -131,7 +132,7 @@ export function PhoneScreen() {
               <button className={`btn sm ${canAfford(world, uid, i.price) ? 'good' : 'ghost'}`} onClick={() => buy(i)}>{formatCash(i.price)}</button>
             ) : (
               <div className="row"><span className="cash grow">{formatCash(i.price)}</span>
-                <button className="icon-btn" style={{ width: 34, height: 34 }} aria-label="Remove" onClick={() => confirm('Remove from your shop?') && s.run(() => backend.deleteShopItem(i.id))}><Icon name="trash" size={15} /></button></div>
+                <button className="icon-btn" style={{ width: 34, height: 34 }} aria-label="Remove" onClick={() => void confirmAsk({ title: `Remove “${i.title}” from your shop?`, ok: 'Remove' }).then((ok) => { if (ok) void s.run(() => backend.deleteShopItem(i.id)); })}><Icon name="trash" size={15} /></button></div>
             )}
           </div>
         ))}
@@ -205,7 +206,7 @@ export function PhoneScreen() {
         {backend.mode === 'demo' && (
           <button className="btn ghost block" onClick={() => backend.switchPlayer?.()}><Icon name="users" size={18} /> Demo: play as {partner?.name}</button>
         )}
-        <button className="btn bad block" onClick={() => confirm(backend.mode === 'demo' ? 'Reset the demo?' : 'Sign out?') && backend.signOut()}>
+        <button className="btn bad block" onClick={() => void confirmAsk(backend.mode === 'demo' ? { title: 'Reset the demo?', ok: 'Reset' } : { title: 'Sign out?', body: 'Your missions and money stay saved.', ok: 'Sign out' }).then((ok) => { if (ok) void backend.signOut(); })}>
           <Icon name="logout" size={18} /> {backend.mode === 'demo' ? 'Reset demo' : 'Sign out'}
         </button>
         <div className="mute hud center" style={{ fontSize: 11, marginTop: 8 }}>VICE VERSA · {backend.mode === 'demo' ? 'Demo mode (this device only)' : 'Live'} · version {__BUILD__}</div>

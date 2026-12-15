@@ -251,7 +251,18 @@ begin
   return c;
 end $$;
 
+-- Wrong invite codes, kept for an hour, so nobody can try codes until one works.
+-- Only the join function reads and writes it (row level security, no policies).
+create table if not exists public.join_attempts (
+  user_id uuid not null,
+  at timestamptz not null default now()
+);
+create index if not exists join_attempts_user_idx on public.join_attempts(user_id, at);
+alter table public.join_attempts enable row level security;
+
 -- Join an existing crew with its invite code. A crew holds two players.
+-- A wrong or full code returns nothing rather than an error, so the wrong guess stays counted:
+-- ten wrong guesses in an hour and the next try is refused until the hour is up.
 create or replace function public.join_crew(code text)
 returns public.crews
 language plpgsql security definer set search_path = public as $$
@@ -259,13 +270,20 @@ declare c public.crews; members int;
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
   if public.my_crew() is not null then raise exception 'You''re already in a crew' using errcode = '42501'; end if;
+  delete from public.join_attempts where at < now() - interval '1 day';
+  if (select count(*) from public.join_attempts where user_id = auth.uid() and at > now() - interval '1 hour') >= 10 then
+    raise exception 'Too many tries with the wrong code. Wait an hour, then try again.' using errcode = '42501';
+  end if;
   -- the row lock makes two people joining at the same moment take turns
   select * into c from public.crews where invite_code = upper(trim(code)) for update;
   if c.id is not null then
     select count(*) into members from public.profiles where crew_id = c.id;
   end if;
   -- one answer for "no such code" and "full", so guessing can't find live codes
-  if c.id is null or members >= 2 then raise exception 'That code doesn''t work. Check it with your partner.'; end if;
+  if c.id is null or members >= 2 then
+    insert into public.join_attempts (user_id) values (auth.uid());
+    return null;
+  end if;
   update public.profiles set crew_id = c.id where id = auth.uid();
   if members + 1 >= 2 then
     -- full now: retire the code, so it lets nobody in later
@@ -294,6 +312,8 @@ grant usage on schema public to authenticated, service_role;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
+-- the guess log is the join function's alone
+revoke all on public.join_attempts from authenticated, anon;
 
 -- ───────────────────────── row level security ─────────────────────────
 -- Reading: everything in your crew. Writing: only your own rows, and anything that pays out
@@ -358,6 +378,11 @@ end $$;
 -- a savings account belongs to the couple (owner null) or to one of you
 drop policy if exists savings_snapshots_insert on public.savings_snapshots;
 create policy savings_snapshots_insert on public.savings_snapshots for insert to authenticated
+  with check (crew_id = public.my_crew() and user_id = auth.uid()
+    and (owner is null or exists (select 1 from public.profiles p where p.id = owner and p.crew_id = public.my_crew())));
+drop policy if exists savings_snapshots_update on public.savings_snapshots;
+create policy savings_snapshots_update on public.savings_snapshots for update to authenticated
+  using (crew_id = public.my_crew() and user_id = auth.uid())
   with check (crew_id = public.my_crew() and user_id = auth.uid()
     and (owner is null or exists (select 1 from public.profiles p where p.id = owner and p.crew_id = public.my_crew())));
 
@@ -524,6 +549,34 @@ drop trigger if exists missions_guard_update on public.missions;
 create trigger missions_guard_update before update on public.missions
   for each row execute function public.missions_guard_update();
 
+-- When you share your location, the server stamps the time it arrived (a phone can't backdate it).
+create or replace function public.profiles_stamp_location() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if public.vv_trusted() then return new; end if;
+  if (new.lat, new.lng) is distinct from (old.lat, old.lng) then
+    new.location_at := case when new.lat is null then null else now() end;
+  else
+    new.location_at := old.location_at;
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_stamp_location on public.profiles;
+create trigger profiles_stamp_location before update on public.profiles
+  for each row execute function public.profiles_stamp_location();
+
+-- Could the player have got from the last position they shared (within 3 hours) to here?
+-- Faster than a plane (300 m/s) is not believed; 2 km of slack covers GPS jitter.
+create or replace function public.plausible_move(uid uuid, to_lat float8, to_lng float8) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select public.distance_m(p.lat, p.lng, to_lat, to_lng) <= 2000 + 300 * greatest(extract(epoch from now() - p.location_at), 0)
+    from public.profiles p
+    where p.id = uid and p.lat is not null and p.location_at > now() - interval '3 hours'
+  ), true)
+$$;
+revoke execute on function public.plausible_move(uuid, float8, float8) from public, anon, authenticated;
+
 -- Reveal a secret mission: when its time has come, when it had no condition, or when the player is at the marker.
 create or replace function public.reveal_mission(mission uuid, at_lat float8 default null, at_lng float8 default null)
 returns void language plpgsql security definer set search_path = public as $$
@@ -540,6 +593,10 @@ begin
           or (m.lat is not null and at_lat is not null and at_lng is not null
               and public.distance_m(m.lat, m.lng, at_lat, at_lng) <= m.radius_m + 50)) then
     raise exception 'Still classified' using errcode = '42501';
+  end if;
+  -- a phone can claim any position; at least it has to fit the last one it shared
+  if at_lat is not null and not public.plausible_move(me, at_lat, at_lng) then
+    raise exception 'Your location jumped too far, too fast. Try again in a minute.' using errcode = '42501';
   end if;
   select * into s from mission_secrets where mission_id = m.id;
   perform set_config('vv.trusted', 'on', true);

@@ -75,7 +75,7 @@ export function Intro({ mode = 'full', onDone }: { mode?: IntroMode; onDone: () 
 
       <div className="intro-union">
         <div className="intro-glow" />
-        <svg className="intro-heart" viewBox="-3 -4 22 20" shapeRendering="crispEdges">
+        <svg className="intro-heart" viewBox="-5 -5 26 22">
           <g className="hearts">
             <HeartRoute className="path" fill={CREAM} />
             <PixelHalf side="left" className="half-l" />

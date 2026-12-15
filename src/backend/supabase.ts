@@ -68,7 +68,9 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       check(await sb.rpc('create_crew', { crew_name: name, started: startedOn }));
     },
     async joinCrew(code) {
-      check(await sb.rpc('join_crew', { code }));
+      const data = check(await sb.rpc('join_crew', { code }));
+      // a wrong or full code comes back empty (the server keeps count of wrong guesses)
+      if (!(data as { id?: string } | null)?.id) throw new Error('That code doesn’t work. Check it with your partner.');
     },
     async load() {
       const me = await backend.myProfile();
@@ -204,6 +206,9 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const [id, cid] = await Promise.all([uid(), crewId()]);
       check(await sb.from('money_entries').insert({ ...e, crew_id: cid, user_id: id }));
     },
+    async updateMoney(id, patch) {
+      check(await sb.from('money_entries').update(patch).eq('id', id));
+    },
     async deleteMoney(id) {
       check(await sb.from('money_entries').delete().eq('id', id));
     },
@@ -234,6 +239,9 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     async addSavings(s) {
       const [id, cid] = await Promise.all([uid(), crewId()]);
       check(await sb.from('savings_snapshots').insert({ ...s, crew_id: cid, user_id: id }));
+    },
+    async updateSavings(id, patch) {
+      check(await sb.from('savings_snapshots').update(patch).eq('id', id));
     },
     async deleteSavings(id) {
       check(await sb.from('savings_snapshots').delete().eq('id', id));

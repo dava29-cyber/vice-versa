@@ -12,6 +12,7 @@ import { Icon } from '../components/Icon';
 import { sfx } from '../lib/sound';
 import { canEditGift, giftFor, giftState } from '../game/gifts';
 import { Sheet } from '../components/Sheet';
+import { confirmAsk } from '../components/Confirm';
 import type { Achievement } from '../game/achievements';
 
 export function ProgressScreen() {
@@ -173,7 +174,7 @@ function GiftSheet({ a, recipient, recipientName, onClose }: { a: Achievement; r
             <span className={`toggle ${surprise ? 'on' : ''}`} />
           </div>
           <button className="btn primary block" disabled={!text.trim() || busy} onClick={save}>{existing ? 'Save gift' : 'Promise this gift'}</button>
-          {existing && <button className="btn ghost block" onClick={async () => { if (!confirm('Remove this gift?')) return; await s.run(() => backend.deleteGift(existing.id), 'Gift removed'); onClose(); }}>Remove gift</button>}
+          {existing && <button className="btn ghost block" onClick={async () => { if (!(await confirmAsk({ title: 'Remove this gift?', ok: 'Remove' }))) return; await s.run(() => backend.deleteGift(existing.id), 'Gift removed'); onClose(); }}>Remove gift</button>}
         </div>
       </div>
     </Sheet>

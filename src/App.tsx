@@ -11,6 +11,7 @@ import { Auth, Boot, CrewSetup, OfflineBoot } from './screens/Onboarding';
 import { Overlays } from './overlays/Overlays';
 import { Intro, shouldPlayIntro } from './screens/Intro';
 import { Icon } from './components/Icon';
+import { ConfirmHost } from './components/Confirm';
 import { approverOf, participantsOf } from './game/missionFlow';
 import { playerIds } from './game/stats';
 import { backend } from './backend';
@@ -33,6 +34,7 @@ export default function App() {
       {!booting && s.phase === 'ready' && <Game deferMap={!!intro} />}
       {s.phase === 'offline' && <OfflineBoot onRetry={() => void s.refresh()} />}
       {s.phase === 'ready' && s.offline && <div className="offline-bar hud" role="status">Offline. Showing what was last loaded.</div>}
+      <ConfirmHost />
       <Toasts />
     </div>
   );

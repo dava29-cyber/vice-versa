@@ -3,12 +3,13 @@ import { useStore } from '../store';
 import { backend } from '../backend';
 import { Sheet } from '../components/Sheet';
 import { Icon } from '../components/Icon';
+import { askText, confirmAsk } from '../components/Confirm';
 import { Stars } from '../components/Stars';
 import { Avatar } from '../components/Avatar';
 import { Photo } from '../components/Photo';
 import { PhotoInput } from '../components/PhotoInput';
 import { CAT } from '../game/categories';
-import { allowedActions, approverOf, isLocked, participantsOf } from '../game/missionFlow';
+import { allowedActions, approverOf, isLocked, participantsOf, REJECT_REASONS, sentBackReason } from '../game/missionFlow';
 import { playerIds } from '../game/stats';
 import { timeLeftLabel, wantedStars } from '../game/wanted';
 import { formatCash } from '../game/progression';
@@ -30,6 +31,7 @@ export function MissionSheet() {
   const c = CAT[m.category];
   const locked = isLocked(m, uid, now);
   const actions = allowedActions(m, uid, ids, now);
+  const sentBack = sentBackReason(m);
   const creator = world.profiles.find((p) => p.id === m.created_by) ?? null;
   const assignees = participantsOf(m, ids).map((id) => world.profiles.find((p) => p.id === id)).filter(Boolean);
   const isParticipant = participantsOf(m, ids).includes(uid);
@@ -114,17 +116,20 @@ export function MissionSheet() {
           </div>
         )}
 
+        {sentBack && (
+          <div className="card sent-back" role="status">
+            <div className="hud sent-back-label"><Icon name="refresh" size={14} /> Sent back</div>
+            <div>{sentBack}</div>
+          </div>
+        )}
         {m.proof_path && (
           <>
-            <div className="section-title">Proof</div>
+            <div className="section-title">{sentBack ? 'Last proof' : 'Proof'}</div>
             <div className="proof">
               <Photo path={m.proof_path} className="proof-img" onClick={() => setViewPhoto(true)} />
-              {m.proof_note && <div className="proof-note">“{m.proof_note}” <span className="dim">— {name(m.submitted_by)}</span></div>}
+              {m.proof_note && !sentBack && <div className="proof-note">“{m.proof_note}” <span className="dim">— {name(m.submitted_by)}</span></div>}
             </div>
           </>
-        )}
-        {m.status === 'active' && m.proof_note && !m.proof_path && (
-          <div className="card dim">Note: {m.proof_note}</div>
         )}
 
         {m.status === 'review' && approverOf(m, ids) !== uid && (
@@ -144,20 +149,20 @@ export function MissionSheet() {
 
         <div className="sheet-actions">
           {actions.includes('accept') && <button className="btn good grow" disabled={submitting} onClick={() => doAct('accept')}><Icon name="check" /> Accept</button>}
-          {actions.includes('decline') && <button className="btn bad" disabled={submitting} onClick={() => confirm('Turn down this mission? Your partner will be told.') && doAct('decline')}>Decline</button>}
+          {actions.includes('decline') && <button className="btn bad" disabled={submitting} onClick={() => void confirmAsk({ title: 'Turn down this mission?', body: 'Your partner will be told.', ok: 'Turn down' }).then((ok) => { if (ok) void doAct('decline'); })}>Decline</button>}
           {actions.includes('complete') && (
             <button className="btn primary grow" disabled={submitting || (m.requires_proof && !proof)} onClick={() => doAct('complete', { proofPath: proof, note })}>
               {m.requires_proof ? 'Submit for review' : 'Mission complete'}
             </button>
           )}
           {actions.includes('approve') && <button className="btn good grow" disabled={submitting} onClick={() => doAct('approve')}><Icon name="check" /> Approve</button>}
-          {actions.includes('reject') && <button className="btn bad" disabled={submitting} onClick={() => doAct('reject', { note: 'Not quite. Try again.' })}>Reject</button>}
-          {actions.includes('cancel') && <button className="btn ghost" disabled={submitting} onClick={() => confirm('Call off this mission?') && doAct('cancel')}>Call off</button>}
+          {actions.includes('reject') && <button className="btn bad" disabled={submitting} onClick={() => void askText({ title: 'Send the proof back?', body: `${name(m.submitted_by)} sees your reason and can try again.`, ok: 'Send back', input: { label: 'What’s missing (optional)', placeholder: 'e.g. Both of us in the photo', suggestions: REJECT_REASONS } }).then((why) => { if (why !== null) void doAct('reject', { note: why || 'Not quite. Try again.' }); })}>Reject</button>}
+          {actions.includes('cancel') && <button className="btn ghost" disabled={submitting} onClick={() => void confirmAsk({ title: 'Call off this mission?', body: 'Your partner will be told.', ok: 'Call off' }).then((ok) => { if (ok) void doAct('cancel'); })}>Call off</button>}
           {m.created_by === uid && ['cancelled', 'declined', 'failed'].includes(m.status) && (
             <button className="btn ghost" onClick={() => { s.openComposer({ ...m, deadline: null }); close(); }}><Icon name="refresh" size={16} /> Send again</button>
           )}
           {m.created_by === uid && m.status !== 'completed' && (
-            <button className="btn ghost" aria-label="Delete" onClick={async () => { if (confirm('Delete this mission for good?')) { await s.run(() => backend.deleteMission(m.id)); close(); } }}><Icon name="trash" size={18} /></button>
+            <button className="btn ghost" aria-label="Delete" onClick={async () => { if (await confirmAsk({ title: 'Delete this mission for good?', body: 'It disappears from both phones.', ok: 'Delete' })) { await s.run(() => backend.deleteMission(m.id)); close(); } }}><Icon name="trash" size={18} /></button>
           )}
         </div>
       </div>

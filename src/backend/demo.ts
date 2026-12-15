@@ -288,6 +288,9 @@ export function createDemoBackend(): Backend {
     async addMoney(e) {
       write((db) => { db.money ??= []; db.money.push({ ...e, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
     },
+    async updateMoney(id, patch) {
+      write((db) => { const x = db.money?.find((e) => e.id === id && e.user_id === me()); if (x) Object.assign(x, patch); });
+    },
     async deleteMoney(id) { write((db) => { db.money = (db.money ?? []).filter((x) => x.id !== id); }); },
     async addPlace(pl) {
       write((db) => { (db.places ??= []).push({ ...pl, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
@@ -319,6 +322,9 @@ export function createDemoBackend(): Backend {
     },
     async addSavings(s) {
       write((db) => { (db.savings ??= []).push({ ...s, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
+    },
+    async updateSavings(id, patch) {
+      write((db) => { const x = db.savings?.find((e) => e.id === id && e.user_id === me()); if (x) Object.assign(x, patch); });
     },
     async deleteSavings(id) { write((db) => { db.savings = (db.savings ?? []).filter((x) => x.id !== id); }); },
     async savePushSubscription() {},

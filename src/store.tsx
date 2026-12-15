@@ -340,7 +340,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           else notifyIds([m.created_by, ...recipientsOf(m, ids)], 'Mission passed', `${myName} completed “${m.title}”`, m.id);
           break;
         case 'approve': notifyIds(recipientsOf(m, ids), 'MISSION PASSED', `“${m.title}” approved: +${m.xp_reward} XP, +$${m.cash_reward}`, m.id); break;
-        case 'reject': notifyIds([m.submitted_by], 'Proof rejected', `${myName} wants another attempt at “${m.title}”`, m.id); break;
+        case 'reject': notifyIds([m.submitted_by], 'Proof sent back', `${myName} wants another try at “${m.title}”${extra.note ? `: ${extra.note}` : ''}`, m.id); break;
       }
       return true;
     });

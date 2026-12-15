@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { backend } from '../backend';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
+import { confirmAsk } from '../components/Confirm';
 import { Sheet } from '../components/Sheet';
 import { XpBar } from '../components/XpBar';
 import { dayKey } from '../game/stats';
@@ -12,7 +13,7 @@ import {
   monthLabel, monthSummary,
 } from '../game/money';
 import { accountChanges, accountLabel, latestByAccount, savingsChange, savingsHistory } from '../game/savings';
-import type { MoneyKind, World } from '../game/types';
+import type { MoneyEntry, MoneyKind, SavingsSnapshot, World } from '../game/types';
 
 const shortDay = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.slice(0, 4) !== String(new Date().getFullYear()) ? { year: 'numeric' } : {}) });
 import { sfx } from '../lib/sound';
@@ -38,6 +39,8 @@ export function BankScreen() {
   const today = dayKey(Date.now());
   const [day, setDay] = useState(today);
   const [adding, setAdding] = useState<MoneyKind | null>(null);
+  const [editing, setEditing] = useState<MoneyEntry | null>(null);
+  const [editingSnap, setEditingSnap] = useState<SavingsSnapshot | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
   const [savingsOpen, setSavingsOpen] = useState(false);
   const [savingsGoalOpen, setSavingsGoalOpen] = useState(false);
@@ -110,18 +113,19 @@ export function BankScreen() {
             const who = world.profiles.find((p) => p.id === e.user_id) ?? null;
             const mine = e.user_id === uid;
             return (
-              <button key={e.id} className="entry-row" disabled={!mine}
-                onClick={() => mine && confirm(`Delete “${e.note || categoryLabel(e.kind, e.category)}”?`) && s.run(() => backend.deleteMoney(e.id))}>
+              <button key={e.id} className="entry-row" disabled={!mine} aria-label={mine ? `Change ${e.note || categoryLabel(e.kind, e.category)}` : undefined}
+                onClick={() => { if (mine) { sfx.tap(); setEditing(e); } }}>
                 <Avatar p={who} size={26} />
                 <div className="grow" style={{ textAlign: 'left' }}>
                   <div style={{ fontWeight: 600 }}>{e.note || categoryLabel(e.kind, e.category)}</div>
                   <div className="dim hud" style={{ fontSize: 12 }}>{categoryLabel(e.kind, e.category)} · {who?.name}</div>
                 </div>
                 <span className={`entry-amt tnum ${e.kind}`}>{e.kind === 'made' ? '+' : '−'}{formatMoney(e.amount)}</span>
+                {mine && <Icon name="edit" size={14} className="entry-edit" />}
               </button>
             );
           })}
-          <div className="mute hud center" style={{ fontSize: 11 }}>Tap one of your own entries to delete it</div>
+          <div className="mute hud center" style={{ fontSize: 11 }}>Tap one of your own entries to change or delete it</div>
         </div>
       )}
 
@@ -155,7 +159,7 @@ export function BankScreen() {
 
       {/* ─── the savings ─── */}
       <div className="section-title">Savings</div>
-      <SavingsCard world={world} uid={uid} onUpdate={() => { sfx.tap(); setSavingsOpen(true); }} onGoal={() => setSavingsGoalOpen(true)} />
+      <SavingsCard world={world} uid={uid} onUpdate={() => { sfx.tap(); setSavingsOpen(true); }} onGoal={() => setSavingsGoalOpen(true)} onEdit={(x) => { sfx.tap(); setEditingSnap(x); }} />
 
       {past.length > 0 && (
         <>
@@ -182,8 +186,10 @@ export function BankScreen() {
       )}
 
       {adding && <AddMoney kind={adding} day={day} onClose={() => setAdding(null)} />}
+      {editing && <AddMoney kind={editing.kind} day={editing.day} entry={editing} onClose={() => setEditing(null)} />}
       {goalOpen && <GoalSheet onClose={() => setGoalOpen(false)} />}
       {savingsOpen && <UpdateBalance onClose={() => setSavingsOpen(false)} />}
+      {editingSnap && <UpdateBalance snap={editingSnap} onClose={() => setEditingSnap(null)} />}
       {savingsGoalOpen && <SavingsGoalSheet onClose={() => setSavingsGoalOpen(false)} />}
     </div>
   );
@@ -238,12 +244,12 @@ function DailyChart({ days, selected, today, onPick }: { days: { day: string; sa
   );
 }
 
-function AddMoney({ kind: initial, day: initialDay, onClose }: { kind: MoneyKind; day: string; onClose: () => void }) {
+function AddMoney({ kind: initial, day: initialDay, entry, onClose }: { kind: MoneyKind; day: string; entry?: MoneyEntry; onClose: () => void }) {
   const s = useStore();
   const [kind, setKind] = useState<MoneyKind>(initial);
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState(initial === 'made' ? 'salary' : 'food');
-  const [note, setNote] = useState('');
+  const [amount, setAmount] = useState(entry ? String(entry.amount) : '');
+  const [category, setCategory] = useState(entry?.category ?? (initial === 'made' ? 'salary' : 'food'));
+  const [note, setNote] = useState(entry?.note ?? '');
   const [day, setDay] = useState(initialDay);
   const cats = kind === 'made' ? MADE_CATEGORIES : SPENT_CATEGORIES;
   const value = Number(amount.replace(/[^0-9.]/g, ''));
@@ -251,8 +257,16 @@ function AddMoney({ kind: initial, day: initialDay, onClose }: { kind: MoneyKind
   const [busy, guard] = useBusy();
   const save = () => guard(async () => {
     if (!valid) return;
-    const ok = await s.run(async () => { await backend.addMoney({ kind, amount: Math.round(value * 100) / 100, category, note: note.trim(), day }); return true; }, `${kind === 'made' ? 'Made' : 'Spent'} ${formatMoney(value)} logged`);
-    if (ok) { sfx.cash(); onClose(); }
+    const e = { kind, amount: Math.round(value * 100) / 100, category, note: note.trim(), day };
+    const ok = entry
+      ? await s.run(async () => { await backend.updateMoney(entry.id, e); return true; }, 'Entry updated')
+      : await s.run(async () => { await backend.addMoney(e); return true; }, `${kind === 'made' ? 'Made' : 'Spent'} ${formatMoney(value)} logged`);
+    if (ok) { if (!entry) sfx.cash(); onClose(); }
+  });
+  const remove = () => guard(async () => {
+    if (!entry || !(await confirmAsk({ title: `Delete “${entry.note || categoryLabel(entry.kind, entry.category)}”?`, body: `${formatMoney(entry.amount)} comes off ${prettyDay(entry.day, dayKey(Date.now()))}.`, ok: 'Delete' }))) return;
+    const ok = await s.run(async () => { await backend.deleteMoney(entry.id); return true; }, 'Entry deleted');
+    if (ok) onClose();
   });
   return (
     <Sheet onClose={onClose} accent={kind === 'made' ? SAVED_COLOR : OVERSPENT_COLOR}>
@@ -273,7 +287,14 @@ function AddMoney({ kind: initial, day: initialDay, onClose }: { kind: MoneyKind
           <div className="field grow"><label>Note</label><input className="input" maxLength={60} placeholder={kind === 'made' ? 'e.g. Paycheck' : 'e.g. Dinner in the Village'} value={note} onChange={(e) => setNote(e.target.value)} /></div>
           <div className="field" style={{ width: 150 }}><label>Day</label><input className="input" type="date" max={dayKey(Date.now())} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></div>
         </div>
-        <button className={`btn block ${kind}`} style={{ marginTop: 16 }} disabled={!valid || busy} onClick={save}>Log {valid ? formatMoney(value) : ''}</button>
+        {entry ? (
+          <div className="sheet-actions">
+            <button className="btn bad" disabled={busy} onClick={remove}><Icon name="trash" size={16} /> Delete</button>
+            <button className={`btn grow ${kind}`} disabled={!valid || busy} onClick={save}>Save changes</button>
+          </div>
+        ) : (
+          <button className={`btn block ${kind}`} style={{ marginTop: 16 }} disabled={!valid || busy} onClick={save}>Log {valid ? formatMoney(value) : ''}</button>
+        )}
       </div>
     </Sheet>
   );
@@ -299,8 +320,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** Real money already put away: latest balance per account (Joint + each of you), how it grew, and the big goal. */
-function SavingsCard({ world, uid, onUpdate, onGoal }: { world: World; uid: string; onUpdate: () => void; onGoal: () => void }) {
-  const s = useStore();
+function SavingsCard({ world, uid, onUpdate, onGoal, onEdit }: { world: World; uid: string; onUpdate: () => void; onGoal: () => void; onEdit: (x: SavingsSnapshot) => void }) {
   const snaps = world.savings;
   const { total, change, since, asOf, baselineOnly } = savingsChange(snaps);
   const history = useMemo(() => savingsHistory(snaps), [snaps]);
@@ -362,14 +382,14 @@ function SavingsCard({ world, uid, onUpdate, onGoal }: { world: World; uid: stri
             {recent.map((x) => {
               const mine = x.user_id === uid;
               return (
-                <button key={x.id} className="entry-row" disabled={!mine}
-                  onClick={() => mine && confirm(`Delete the ${accountLabel(x.owner, world)} update from ${x.day}?`) && s.run(() => backend.deleteSavings(x.id))}>
+                <button key={x.id} className="entry-row" disabled={!mine} aria-label={mine ? `Change the ${accountLabel(x.owner, world)} update` : undefined}
+                  onClick={() => mine && onEdit(x)}>
                   <div className="grow" style={{ textAlign: 'left' }}>
                     <div style={{ fontWeight: 600 }}>{accountLabel(x.owner, world)}{x.note ? ` · ${x.note}` : ''}</div>
                     <div className="dim hud" style={{ fontSize: 12 }}>{new Date(x.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}{deltas.get(x.id) == null ? ' · starting balance' : ''}</div>
                   </div>
                   <span className="hud tnum">{formatMoney(x.balance)}</span>
-                  {mine && <Icon name="trash" size={15} />}
+                  {mine && <Icon name="edit" size={14} className="entry-edit" />}
                 </button>
               );
             })}
@@ -397,32 +417,42 @@ function Sparkline({ points }: { points: number[] }) {
   );
 }
 
-function UpdateBalance({ onClose }: { onClose: () => void }) {
+function UpdateBalance({ snap, onClose }: { snap?: SavingsSnapshot; onClose: () => void }) {
   const s = useStore();
   const world = s.world!;
   const latest = latestByAccount(world.savings);
-  const [owner, setOwner] = useState<string | null>(null);
-  const [amount, setAmount] = useState('');
-  const [day, setDay] = useState(dayKey(Date.now()));
-  const [note, setNote] = useState('');
-  const current = latest.get(owner ?? 'joint')?.balance;
+  const [owner, setOwner] = useState<string | null>(snap ? snap.owner : null);
+  const [amount, setAmount] = useState(snap ? String(snap.balance) : '');
+  const [day, setDay] = useState(snap?.day ?? dayKey(Date.now()));
+  const [note, setNote] = useState(snap?.note ?? '');
+  const current = snap ? undefined : latest.get(owner ?? 'joint')?.balance;
   const value = Number(amount);
   const valid = amount !== '' && value >= 0 && value < 1_000_000_000;
   const [busy, guard] = useBusy();
   const save = () => guard(async () => {
     if (!valid) return;
-    const ok = await s.run(async () => { await backend.addSavings({ owner, day, balance: Math.round(value * 100) / 100, note: note.trim() }); return true; }, `${accountLabel(owner, world)} balance updated`);
-    if (ok) { sfx.cash(); onClose(); }
+    const balance = Math.round(value * 100) / 100;
+    const ok = snap
+      ? await s.run(async () => { await backend.updateSavings(snap.id, { day, balance, note: note.trim() }); return true; }, 'Balance update changed')
+      : await s.run(async () => { await backend.addSavings({ owner, day, balance, note: note.trim() }); return true; }, `${accountLabel(owner, world)} balance updated`);
+    if (ok) { if (!snap) sfx.cash(); onClose(); }
+  });
+  const remove = () => guard(async () => {
+    if (!snap || !(await confirmAsk({ title: `Delete the ${accountLabel(snap.owner, world)} update from ${shortDay(snap.day)}?`, body: 'The balance before it counts again.', ok: 'Delete' }))) return;
+    const ok = await s.run(async () => { await backend.deleteSavings(snap.id); return true; }, 'Balance update deleted');
+    if (ok) onClose();
   });
   const accounts: (string | null)[] = [null, ...world.profiles.map((p) => p.id)];
   return (
     <Sheet onClose={onClose} accent={SAVED_COLOR}>
       <div className="sheet-body savings-sheet">
-        <div className="display" style={{ fontSize: 28 }}>Update balance</div>
-        <p className="dim" style={{ marginTop: 4 }}>What's in the account right now. Only the newest balance of each account counts.</p>
-        <div className="chips" style={{ marginTop: 10 }}>
-          {accounts.map((o) => <button key={o ?? 'joint'} className={`chip ${owner === o ? 'on' : ''}`} onClick={() => setOwner(o)}>{accountLabel(o, world)}</button>)}
-        </div>
+        <div className="display" style={{ fontSize: 28 }}>{snap ? `Change ${accountLabel(snap.owner, world)} update` : 'Update balance'}</div>
+        <p className="dim" style={{ marginTop: 4 }}>{snap ? 'Fix a typo or the date. The account stays the same.' : "What's in the account right now. Only the newest balance of each account counts."}</p>
+        {!snap && (
+          <div className="chips" style={{ marginTop: 10 }}>
+            {accounts.map((o) => <button key={o ?? 'joint'} className={`chip ${owner === o ? 'on' : ''}`} onClick={() => setOwner(o)}>{accountLabel(o, world)}</button>)}
+          </div>
+        )}
         <div className="amount-wrap">
           <span className="display">$</span>
           <input className="amount-input display" data-autofocus inputMode="decimal" placeholder={current != null ? String(current) : '0'} value={amount}
@@ -434,7 +464,14 @@ function UpdateBalance({ onClose }: { onClose: () => void }) {
           <div className="field grow"><label>Note</label><input className="input" maxLength={60} placeholder="e.g. Bonus went in" value={note} onChange={(e) => setNote(e.target.value)} /></div>
           <div className="field" style={{ width: 150 }}><label>As of</label><input className="input" type="date" max={dayKey(Date.now())} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></div>
         </div>
-        <button className="btn block primary" style={{ marginTop: 16 }} disabled={!valid || busy} onClick={save}>Save {valid ? formatMoney(value) : ''}</button>
+        {snap ? (
+          <div className="sheet-actions">
+            <button className="btn bad" disabled={busy} onClick={remove}><Icon name="trash" size={16} /> Delete</button>
+            <button className="btn grow primary" disabled={!valid || busy} onClick={save}>Save changes</button>
+          </div>
+        ) : (
+          <button className="btn block primary" style={{ marginTop: 16 }} disabled={!valid || busy} onClick={save}>Save {valid ? formatMoney(value) : ''}</button>
+        )}
       </div>
     </Sheet>
   );

@@ -56,6 +56,8 @@ export interface Backend {
   /** Tick off one of today's daily challenges; the server checks it is one of yours and sets the reward. */
   completeDaily(day: string, challengeKey: string): Promise<void>;
   addMoney(e: NewMoney): Promise<void>;
+  /** Correct one of your own entries. */
+  updateMoney(id: string, patch: Partial<NewMoney>): Promise<void>;
   deleteMoney(id: string): Promise<void>;
 
   addPlace(p: NewPlace): Promise<void>;
@@ -68,6 +70,8 @@ export interface Backend {
   unlockGift(id: string): Promise<string>;
   redeemGift(id: string): Promise<void>;
   addSavings(s: NewSavings): Promise<void>;
+  /** Correct one of your own balance updates (the account stays the same). */
+  updateSavings(id: string, patch: Partial<Omit<NewSavings, 'owner'>>): Promise<void>;
   deleteSavings(id: string): Promise<void>;
 
   savePushSubscription(sub: PushSubscriptionJSON): Promise<void>;

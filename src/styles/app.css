@@ -506,7 +506,7 @@
 .savings-history .entry-row { width: 100%; }
 
 /* the cover heart above the logo on the loading and sign-in screens */
-.cover-heart { position: relative; z-index: 2; display: block; overflow: visible; filter: drop-shadow(0 0 18px rgba(255, 61, 127, 0.45)); }
+.cover-heart { position: relative; z-index: 2; display: block; overflow: visible; filter: drop-shadow(0 0 18px rgba(238, 35, 64, 0.42)); }
 .cover-heart .cover-path rect { animation: cover-dash 2.4s ease-in-out infinite; }
 .cover-heart .cover-path rect:nth-child(2n) { animation-delay: -1.2s; }
 @keyframes cover-dash { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
@@ -540,3 +540,29 @@
 .ach-gift-btn::after, .savings-goal-edit::after { content: ''; position: absolute; inset: -10px -6px; }
 .crash-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; text-align: center; }
 .crash-screen p { max-width: 320px; line-height: 1.45; }
+
+/* ───── confirmations (instead of the browser's confirm()) ───── */
+.confirm-wrap {
+  position: fixed; inset: 0; z-index: 85; display: grid; place-items: center; padding: 24px;
+  background: rgba(4, 3, 10, 0.66); animation: fade-in 0.16s;
+}
+.confirm {
+  width: min(100%, 360px); padding: 22px 20px 18px; border-radius: 22px;
+  background: linear-gradient(180deg, #2a1c4d 0%, var(--panel-solid) 160px);
+  box-shadow: 0 24px 70px rgba(8, 3, 25, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: confirm-in 0.2s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+@keyframes confirm-in { from { transform: scale(0.94); opacity: 0; } to { transform: none; opacity: 1; } }
+.confirm-title { font: 600 20px/1.25 var(--body); color: var(--text); }
+.confirm-body { margin: 8px 0 0; color: var(--dim); font-size: 15px; line-height: 1.45; }
+.confirm-field { margin-top: 16px; }
+.confirm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.confirm-chips .chip { font-size: 12px; min-height: 32px; padding: 6px 10px; text-transform: none; letter-spacing: 0.02em; }
+.confirm-actions { display: flex; gap: 10px; margin-top: 20px; }
+.confirm-actions .btn { flex: 1; min-height: 46px; padding: 0 12px; font-size: 16px; }
+.btn.bad.solid { background: #e0445c; color: #fff; }
+.app:has(.confirm-wrap) .toasts { bottom: auto; top: calc(var(--safe-top) + 14px); }
+@media (prefers-reduced-motion: reduce) { .confirm-wrap, .confirm { animation: none; } }
+.sent-back { border-color: rgba(255, 180, 90, 0.35); background: rgba(255, 160, 70, 0.08); display: grid; gap: 4px; }
+.sent-back-label { display: flex; align-items: center; gap: 6px; color: #ffb45a; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+.entry-edit { color: var(--mute); flex: none; }

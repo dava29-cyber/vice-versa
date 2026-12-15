@@ -24,10 +24,8 @@ insert into public.missions (crew_id, created_by, assignee, category, title)
   values ((select id from code_holder), '22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', 'romance', 'Breakfast');
 -- Intruder: cannot join a full crew, cannot see anything
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
-do $$ begin
-  begin perform public.join_crew((select invite_code from code_holder)); raise exception 'should have failed';
-  exception when others then assert sqlerrm like '%code doesn''t work%', 'full crew refused, without saying the code exists: ' || sqlerrm; end;
-end $$;
+do $$ begin assert (public.join_crew((select invite_code from code_holder))).id is null, 'full crew refused, the same way as a wrong code'; end $$;
+do $$ begin assert (select crew_id from public.profiles where id = auth.uid()) is null, 'intruder still has no crew'; end $$;
 do $$ begin assert (select count(*) from public.missions) = 0, 'intruder sees no missions'; end $$;
 do $$ begin assert (select count(*) from public.profiles) = 1, 'intruder sees only self'; end $$;
 do $$ begin
@@ -139,6 +137,16 @@ select pg_temp.refused($$select public.reveal_mission((select id from public.mis
 select pg_temp.refused($$select public.reveal_mission((select id from public.missions where unlock_at is not null))$$, 'reveal before its time');
 select pg_temp.refused($$update public.missions set unlocked_at = now() where is_secret$$, 'set unlocked_at directly');
 select pg_temp.refused($$update public.missions set status = 'completed' where lat is not null and is_secret$$, 'complete while still classified');
+-- the phone said Miami a moment ago: being at the Plaza now doesn't add up
+update public.profiles set lat = 25.7617, lng = -80.1918, location_at = now() - interval '5 hours' where id = auth.uid();
+do $$ begin assert (select location_at from public.profiles where id = auth.uid()) > now() - interval '1 minute', 'the server stamps when a location was sent'; end $$;
+select pg_temp.refused($$select public.reveal_mission((select id from public.missions where lat is not null and is_secret), 40.7646, -73.9747)$$, 'reveal after an impossible jump');
+-- hours later the old position says nothing
+reset role;
+select set_config('vv.trusted', 'on', false);
+update public.profiles set location_at = now() - interval '6 hours' where id = :A;
+select set_config('vv.trusted', '', false);
+set role authenticated;
 select public.reveal_mission((select id from public.missions where lat is not null and is_secret), 40.7646, -73.9747);
 do $$ begin assert (select briefing from public.missions where title = 'Meet me at the Plaza') = 'Wear the blue dress', 'revealed at the marker'; end $$;
 update public.missions set status = 'completed' where title = 'Meet me at the Plaza';
@@ -171,6 +179,9 @@ insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((sele
 insert into public.savings_snapshots (crew_id, user_id, owner, day, balance) values ((select id from code_holder), auth.uid(), null, '2026-12-01', 12500.00);
 select pg_temp.refused($$insert into public.savings_snapshots (crew_id, user_id, owner, day, balance) values ((select id from code_holder), auth.uid(), '33333333-3333-3333-3333-333333333333', '2026-12-01', 1)$$, 'savings account of an outsider');
 select pg_temp.refused($$insert into public.savings_snapshots (crew_id, user_id, day, balance) values ((select id from code_holder), auth.uid(), '2026-12-02', -1)$$, 'negative balance');
+update public.savings_snapshots set note = 'Checked the app' where user_id = auth.uid();
+do $$ begin assert (select note from public.savings_snapshots) = 'Checked the app', 'edit own balance'; end $$;
+select pg_temp.refused($$update public.savings_snapshots set owner = '33333333-3333-3333-3333-333333333333' where user_id = auth.uid()$$, 'move a balance into an outsider account');
 select pg_temp.refused($$insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'castle', 1, 1)$$, 'bad place kind');
 update public.crews set savings_goal = 20000, savings_goal_label = 'Japan trip';
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
@@ -178,6 +189,12 @@ do $$ begin assert (select count(*) from public.places) = 1 and (select balance 
 select pg_temp.untouched($$delete from public.places$$, 'delete partner place');
 select pg_temp.untouched($$update public.places set name = 'x'$$, 'rename partner place');
 select pg_temp.untouched($$delete from public.savings_snapshots$$, 'delete partner balance');
+select pg_temp.untouched($$update public.savings_snapshots set balance = 1$$, 'edit partner balance');
+update public.money_entries set amount = 1300.25, note = 'Paycheck', category = 'salary', day = '2026-12-02' where user_id = auth.uid();
+do $$ begin assert (select amount from public.money_entries where note = 'Paycheck') = 1300.25, 'edit own money entry'; end $$;
+select pg_temp.refused($$update public.money_entries set user_id = '11111111-1111-1111-1111-111111111111' where user_id = auth.uid()$$, 'hand a money entry to the partner');
+select pg_temp.refused($$update public.money_entries set amount = 0 where user_id = auth.uid()$$, 'zero amount');
+update public.money_entries set amount = 1250.50, day = '2026-12-01' where user_id = auth.uid();
 do $$ begin assert (select savings_goal_label from public.crews) = 'Japan trip', 'savings goal saved'; end $$;
 
 -- ── gifts: set by the giver, opened by the server, surprise text sealed until then ──
@@ -308,6 +325,21 @@ do $$ begin assert (select objectives from public.missions where title = 'Two-ph
   = '[{"id":"o1","text":"One","done":true},{"id":"o2","text":"Two","done":true}]'::jsonb, 'both ticks kept'; end $$;
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select pg_temp.refused($$select public.tick_objective((select id from public.missions where title = 'Two-phone heist'), 'o1', false)$$, 'outsider ticks');
+
+-- ── invite codes: ten wrong guesses an hour, then a wait ──
+set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
+do $$ begin
+  for i in 1..10 loop assert (public.join_crew('WRONG' || i)).id is null, 'wrong code ' || i; end loop;
+end $$;
+select pg_temp.refused($$select public.join_crew('WRONG11')$$, 'the eleventh guess');
+do $$ begin
+  begin perform public.join_crew('WRONG12'); exception when others then assert sqlerrm like '%Too many tries%', 'says why: ' || sqlerrm; return; end;
+  raise exception 'NOT REFUSED: twelfth guess';
+end $$;
+reset role;
+do $$ begin assert (select count(*) from public.join_attempts) = 11, 'ten guesses here, one by the intruder; refused ones not counted'; end $$;
+set role authenticated;
+select pg_temp.refused($$select * from public.join_attempts$$, 'read the guess log') ;
 
 -- ── the outsider: sees nothing, can touch nothing ──
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
