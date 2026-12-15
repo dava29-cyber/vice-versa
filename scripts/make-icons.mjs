@@ -46,6 +46,6 @@ await shot(icon(false), 512, 'public/icons/icon-512.png');
 await shot(icon(false), 192, 'public/icons/icon-192.png');
 await shot(icon(false), 180, 'public/icons/apple-touch-icon.png');
 await shot(badge, 96, 'public/icons/badge-96.png');
-await shot(icon(true), 512, 'public/icons/preview.png');
+await shot(icon(true), 512, 'docs/img/icon-preview.png');
 await browser.close();
 console.log('icons written');
