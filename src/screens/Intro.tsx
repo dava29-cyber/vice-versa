@@ -4,18 +4,27 @@ import { Logo } from './Onboarding';
 import '../styles/intro.css';
 
 /** Total length of the journey, in ms. Every keyframe in intro.css is a percentage of it. */
-export const INTRO_MS = 5600;
-const PLAYED_KEY = 'vv-intro-played';
+export const INTRO_MS = 6400;
+/** Later launches: just the two halves meeting. */
+export const SHORT_INTRO_MS = 1500;
+const PLAYED_KEY = 'vv-intro-played'; // this session (an in-app reload plays nothing)
+const SEEN_KEY = 'vv-intro-seen'; // this device has seen the whole journey once
 
-/** Play on a cold launch only: not after an in-session reload, not under automation, not with reduced motion.
- *  `?intro` in the URL forces it (for previews). */
-export function shouldPlayIntro(): boolean {
-  const force = /[?&]intro\b/.test(location.search);
-  if (force) return true;
-  if (sessionStorage.getItem(PLAYED_KEY)) return false;
-  if (navigator.webdriver) return false;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
-  return true;
+export type IntroMode = 'full' | 'short';
+
+/** The full journey on the first launch on a device, the short union after that, nothing after an in-session
+ *  reload, under automation or with reduced motion. `?intro` forces the full one and `?intro=short` the short one. */
+export function shouldPlayIntro(): IntroMode | null {
+  const force = location.search.match(/[?&]intro(=short)?\b/);
+  if (force) return force[1] ? 'short' : 'full';
+  try {
+    if (sessionStorage.getItem(PLAYED_KEY)) return null;
+    if (navigator.webdriver) return null;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
+    return localStorage.getItem(SEEN_KEY) ? 'short' : 'full';
+  } catch {
+    return null; // storage blocked: never risk a loop of intros
+  }
 }
 
 const CREAM = '#fff3c4';
@@ -26,7 +35,8 @@ const INK = '#2a1748';
  * by bird, horse carriage, airplane, car and phone, and lands as the two halves of the cover heart,
  * which come together.
  */
-export function Intro({ onDone }: { onDone: () => void }) {
+export function Intro({ mode = 'full', onDone }: { mode?: IntroMode; onDone: () => void }) {
+  const short = mode === 'short';
   const [leaving, setLeaving] = useState(false);
   const done = useRef(false);
   const finish = () => {
@@ -36,30 +46,38 @@ export function Intro({ onDone }: { onDone: () => void }) {
     setTimeout(onDone, 380);
   };
   useEffect(() => {
-    sessionStorage.setItem(PLAYED_KEY, '1');
-    const t = setTimeout(finish, INTRO_MS);
+    try {
+      sessionStorage.setItem(PLAYED_KEY, '1');
+      if (!short) localStorage.setItem(SEEN_KEY, '1');
+    } catch { /* private mode: fine */ }
+    const t = setTimeout(finish, short ? SHORT_INTRO_MS : INTRO_MS);
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={`intro ${leaving ? 'leaving' : ''}`} onClick={finish} role="img" aria-label="VICE VERSA: a love letter travels by bird, carriage, plane, car and phone, until two heart halves join">
-      <div className="intro-sky dawn" />
-      <div className="intro-sky dusk" />
+    <div className={`intro ${short ? 'short' : ''} ${leaving ? 'leaving' : ''}`} onClick={finish} role="img"
+      aria-label={short ? 'VICE VERSA' : 'VICE VERSA: a love letter travels by bird, carriage, steam train, plane, car and phone, until two heart halves join'}>
+      {!short && <div className="intro-sky dawn" />}
+      {!short && <div className="intro-sky dusk" />}
       <div className="intro-sky night" />
-      <div className="intro-hills" />
-      <div className="intro-city" />
-      <div className="intro-ground" />
-      <div className="intro-road" />
-      <div className="intro-streak" />
-
-      <div className="intro-traveller">
-        <Bird />
-        <Carriage />
-        <Plane />
-        <Car />
-        <Phone />
-        <svg className="iv iv-env" viewBox="0 0 200 160"><g className="env"><Envelope /></g></svg>
-      </div>
+      {!short && (
+        <>
+          <div className="intro-hills" />
+          <div className="intro-city" />
+          <div className="intro-ground" />
+          <div className="intro-road" />
+          <div className="intro-streak" />
+          <div className="intro-traveller">
+            <Bird />
+            <Carriage />
+            <Train />
+            <Plane />
+            <Car />
+            <Phone />
+            <svg className="iv iv-env" viewBox="0 0 200 160"><g className="env"><Envelope /></g></svg>
+          </div>
+        </>
+      )}
 
       <div className="intro-union">
         <div className="intro-glow" />
@@ -73,7 +91,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
         <div className="intro-logo"><Logo size={44} /></div>
       </div>
 
-      <div className="intro-bars" />
+      {!short && <div className="intro-bars" />}
+      {!short && <button className="intro-skip hud" onClick={(e) => { e.stopPropagation(); finish(); }}>Skip</button>}
     </div>
   );
 }
@@ -139,6 +158,41 @@ function Carriage() {
       <circle cx={109} cy={78} r={3} fill="#ffd47a" />
       <Wheel cx={52} cy={114} r={16} />
       <Wheel cx={92} cy={118} r={12} />
+    </svg>
+  );
+}
+
+function Train() {
+  return (
+    <svg className="iv iv-train" viewBox="0 0 200 160">
+      {/* smoke */}
+      <circle className="puff" cx={165} cy={50} r={6} fill={CREAM} opacity={0.7} />
+      <circle className="puff p2" cx={165} cy={50} r={6} fill={CREAM} opacity={0.7} />
+      <circle className="puff p3" cx={165} cy={50} r={6} fill={CREAM} opacity={0.7} />
+      {/* mail coach: the note rides in its window */}
+      <rect x={10} y={62} width={76} height={6} rx={3} fill={CREAM} />
+      <rect x={14} y={68} width={68} height={46} rx={3} fill={CREAM} />
+      <rect x={20} y={76} width={22} height={20} rx={2} fill={INK} />
+      <rect x={46} y={76} width={22} height={20} rx={2} fill={INK} />
+      <rect x={14} y={104} width={68} height={2.4} fill={INK} opacity={0.35} />
+      <line x1={82} y1={110} x2={94} y2={110} stroke={CREAM} strokeWidth={2.4} />
+      {/* locomotive */}
+      <rect x={88} y={56} width={38} height={7} rx={2} fill={CREAM} />
+      <rect x={92} y={63} width={30} height={51} fill={CREAM} />
+      <rect x={98} y={70} width={18} height={16} rx={2} fill={INK} />
+      <rect x={120} y={80} width={58} height={30} rx={10} fill={CREAM} />
+      <path d="M160 82 L160 64 L156 58 L174 58 L170 64 L170 82 Z" fill={CREAM} />
+      <path d="M134 80 Q134 70 142 70 Q150 70 150 80 Z" fill={CREAM} />
+      <rect x={176} y={84} width={8} height={24} rx={3} fill={CREAM} />
+      <circle cx={186} cy={90} r={3.2} fill="#ffd47a" />
+      <path d="M178 110 L196 128 L170 128 Z" fill={CREAM} />
+      <rect x={96} y={110} width={74} height={4} fill={INK} opacity={0.35} />
+      <Wheel cx={30} cy={121} r={9} />
+      <Wheel cx={66} cy={121} r={9} />
+      <Wheel cx={110} cy={118} r={12} />
+      <Wheel cx={138} cy={118} r={12} />
+      <Wheel cx={163} cy={122} r={8} />
+      <line className="rod" x1={110} y1={118} x2={138} y2={118} stroke="#ffb27a" strokeWidth={2.6} strokeLinecap="round" />
     </svg>
   );
 }

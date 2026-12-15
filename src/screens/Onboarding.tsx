@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { Icon } from '../components/Icon';
 import { sfx } from '../lib/sound';
 import { isIos, isStandalone } from '../lib/push';
+import { CoverHeart } from '../art/PixelHeart';
 
 export function Logo({ size = 64 }: { size?: number }) {
   return (
@@ -28,6 +29,7 @@ export function Boot() {
     <div className="boot">
       <div className="boot-sun" />
       <div className="boot-city" />
+      <CoverHeart size={92} className="boot-heart" />
       <Logo size={78} />
       <div className="boot-bottom">
         <div className="loading-bar"><span /></div>
@@ -65,6 +67,7 @@ export function Auth() {
   return (
     <div className="onboard">
       <div className="boot-sun small" />
+      <CoverHeart size={96} className="onboard-heart" />
       <Logo size={64} />
       <p className="hud dim center" style={{ letterSpacing: '0.2em', marginTop: 10 }}>Two players. One city. Real life.</p>
       {isIos() && !isStandalone() && (

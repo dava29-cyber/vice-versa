@@ -24,7 +24,7 @@ export default function App() {
   const booting = s.phase === 'boot';
   return (
     <div className="app" onPointerDown={() => sfx.unlock()}>
-      {intro && <Intro onDone={() => setIntro(false)} />}
+      {intro && <Intro mode={intro} onDone={() => setIntro(null)} />}
       {booting && <Boot />}
       {!booting && s.phase === 'signed-out' && <Auth />}
       {!booting && s.phase === 'no-crew' && <CrewSetup />}

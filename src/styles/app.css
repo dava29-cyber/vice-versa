@@ -503,3 +503,12 @@
 .savings-history { margin-top: 12px; }
 .savings-history summary { font-size: 12px; cursor: pointer; }
 .savings-history .entry-row { width: 100%; }
+
+/* the cover heart above the logo on the loading and sign-in screens */
+.cover-heart { position: relative; z-index: 2; display: block; overflow: visible; filter: drop-shadow(0 0 18px rgba(255, 61, 127, 0.45)); }
+.cover-heart .cover-path rect { animation: cover-dash 2.4s ease-in-out infinite; }
+.cover-heart .cover-path rect:nth-child(2n) { animation-delay: -1.2s; }
+@keyframes cover-dash { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.boot-heart { margin-bottom: 18px; }
+.onboard-heart { margin: 0 auto 16px; flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) { .cover-heart .cover-path rect { animation: none; } }

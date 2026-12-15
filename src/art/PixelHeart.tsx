@@ -64,3 +64,15 @@ export function TinyHeart({ x, y, cell }: { x: number; y: number; cell: number }
   }));
   return <g>{out}</g>;
 }
+
+/** The cover art: both halves apart (left a little higher), the dashed road between them. Same proportions as the
+ *  app icon and the intro's first union frame. */
+export function CoverHeart({ size = 120, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg className={`cover-heart ${className}`} width={size} height={(size * 20) / 22} viewBox="-3 -4 22 20" shapeRendering="crispEdges" aria-hidden="true">
+      <g className="cover-path">{[-2.5, -0.5, 1.5, 3.5, 5.5, 7.5, 9.5, 11.5, 13.5].map((y) => <rect key={y} x={7.6} y={y} width={0.8} height={0.8} fill="#fff3c4" />)}</g>
+      <g transform="translate(-1.8 -1.3)"><PixelHalf side="left" className="cover-half l" /></g>
+      <g transform="translate(1.8 1.3)"><PixelHalf side="right" className="cover-half r" /></g>
+    </svg>
+  );
+}
