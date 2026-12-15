@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useBusy } from '../lib/useBusy';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { achievementsFor } from '../game/achievements';
@@ -148,13 +149,15 @@ function GiftSheet({ a, recipient, recipientName, onClose }: { a: Achievement; r
   const existing = giftFor(s.world!, recipient, a.id);
   const [text, setText] = useState(existing?.text ?? '');
   const [surprise, setSurprise] = useState(existing?.surprise ?? false);
-  const save = async () => {
-    await s.run(() => backend.setGift({ recipient, achievement_id: a.id, text: text.trim(), surprise }), 'Gift set');
+  const [busy, guard] = useBusy();
+  const save = () => guard(async () => {
+    const ok = await s.run(async () => { await backend.setGift({ recipient, achievement_id: a.id, text: text.trim(), surprise }); return true; }, 'Gift set');
+    if (!ok) return; // refused: keep the sheet open, tell no one
     void backend.notify(recipient, '🎁 A gift is waiting', surprise
       ? `${s.me?.name ?? 'Your partner'} hid a surprise behind “${a.title}”`
       : `Unlock “${a.title}” to get: ${text.trim()}`);
     onClose();
-  };
+  });
   return (
     <Sheet onClose={onClose}>
       <div className="sheet-body gift-sheet">
@@ -169,7 +172,7 @@ function GiftSheet({ a, recipient, recipientName, onClose }: { a: Achievement; r
             <div className="grow"><div style={{ fontWeight: 600 }}>Keep it a surprise</div><div className="dim" style={{ fontSize: 13 }}>{recipientName} only sees “Gift waiting” until it unlocks</div></div>
             <span className={`toggle ${surprise ? 'on' : ''}`} />
           </div>
-          <button className="btn primary block" disabled={!text.trim()} onClick={save}>{existing ? 'Save gift' : 'Promise this gift'}</button>
+          <button className="btn primary block" disabled={!text.trim() || busy} onClick={save}>{existing ? 'Save gift' : 'Promise this gift'}</button>
           {existing && <button className="btn ghost block" onClick={async () => { if (!confirm('Remove this gift?')) return; await s.run(() => backend.deleteGift(existing.id), 'Gift removed'); onClose(); }}>Remove gift</button>}
         </div>
       </div>

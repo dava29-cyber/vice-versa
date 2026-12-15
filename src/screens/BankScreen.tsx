@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useBusy } from '../lib/useBusy';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { Avatar } from '../components/Avatar';
@@ -247,12 +248,12 @@ function AddMoney({ kind: initial, day: initialDay, onClose }: { kind: MoneyKind
   const cats = kind === 'made' ? MADE_CATEGORIES : SPENT_CATEGORIES;
   const value = Number(amount.replace(/[^0-9.]/g, ''));
   const valid = value > 0 && value < 10_000_000;
-  const save = async () => {
+  const [busy, guard] = useBusy();
+  const save = () => guard(async () => {
     if (!valid) return;
-    sfx.cash();
-    await s.run(() => backend.addMoney({ kind, amount: Math.round(value * 100) / 100, category, note: note.trim(), day }), `${kind === 'made' ? 'Made' : 'Spent'} ${formatMoney(value)} logged`);
-    onClose();
-  };
+    const ok = await s.run(async () => { await backend.addMoney({ kind, amount: Math.round(value * 100) / 100, category, note: note.trim(), day }); return true; }, `${kind === 'made' ? 'Made' : 'Spent'} ${formatMoney(value)} logged`);
+    if (ok) { sfx.cash(); onClose(); }
+  });
   return (
     <Sheet onClose={onClose} accent={kind === 'made' ? SAVED_COLOR : OVERSPENT_COLOR}>
       <div className="sheet-body">
@@ -272,7 +273,7 @@ function AddMoney({ kind: initial, day: initialDay, onClose }: { kind: MoneyKind
           <div className="field grow"><label>Note</label><input className="input" maxLength={60} placeholder={kind === 'made' ? 'e.g. Paycheck' : 'e.g. Dinner in the Village'} value={note} onChange={(e) => setNote(e.target.value)} /></div>
           <div className="field" style={{ width: 150 }}><label>Day</label><input className="input" type="date" max={dayKey(Date.now())} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></div>
         </div>
-        <button className={`btn block ${kind}`} style={{ marginTop: 16 }} disabled={!valid} onClick={save}>Log {valid ? formatMoney(value) : ''}</button>
+        <button className={`btn block ${kind}`} style={{ marginTop: 16 }} disabled={!valid || busy} onClick={save}>Log {valid ? formatMoney(value) : ''}</button>
       </div>
     </Sheet>
   );
@@ -407,12 +408,12 @@ function UpdateBalance({ onClose }: { onClose: () => void }) {
   const current = latest.get(owner ?? 'joint')?.balance;
   const value = Number(amount);
   const valid = amount !== '' && value >= 0 && value < 1_000_000_000;
-  const save = async () => {
+  const [busy, guard] = useBusy();
+  const save = () => guard(async () => {
     if (!valid) return;
-    sfx.cash();
-    await s.run(() => backend.addSavings({ owner, day, balance: Math.round(value * 100) / 100, note: note.trim() }), `${accountLabel(owner, world)} balance updated`);
-    onClose();
-  };
+    const ok = await s.run(async () => { await backend.addSavings({ owner, day, balance: Math.round(value * 100) / 100, note: note.trim() }); return true; }, `${accountLabel(owner, world)} balance updated`);
+    if (ok) { sfx.cash(); onClose(); }
+  });
   const accounts: (string | null)[] = [null, ...world.profiles.map((p) => p.id)];
   return (
     <Sheet onClose={onClose} accent={SAVED_COLOR}>
@@ -433,7 +434,7 @@ function UpdateBalance({ onClose }: { onClose: () => void }) {
           <div className="field grow"><label>Note</label><input className="input" maxLength={60} placeholder="e.g. Bonus went in" value={note} onChange={(e) => setNote(e.target.value)} /></div>
           <div className="field" style={{ width: 150 }}><label>As of</label><input className="input" type="date" max={dayKey(Date.now())} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></div>
         </div>
-        <button className="btn block primary" style={{ marginTop: 16 }} disabled={!valid} onClick={save}>Save {valid ? formatMoney(value) : ''}</button>
+        <button className="btn block primary" style={{ marginTop: 16 }} disabled={!valid || busy} onClick={save}>Save {valid ? formatMoney(value) : ''}</button>
       </div>
     </Sheet>
   );

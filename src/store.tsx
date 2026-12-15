@@ -73,7 +73,8 @@ interface Store {
   toast: (text: string, tone?: Toast['tone']) => void;
   refresh: () => Promise<void>;
   act: (m: Mission, action: MissionAction, extra?: ActionExtra) => Promise<void>;
-  createMission: (m: NewMission) => Promise<void>;
+  /** Resolves true once the server has the mission. */
+  createMission: (m: NewMission) => Promise<boolean>;
   toggleObjective: (m: Mission, objectiveId: string) => Promise<void>;
   startLocation: () => void;
   run: <T>(fn: () => Promise<T>, okText?: string) => Promise<T | undefined>;
@@ -321,7 +322,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const createMission = useCallback(async (m: NewMission) => {
     const created = await run(() => backend.insertMission(m));
-    if (!created || !world) return;
+    if (!created || !world) return !!created;
     sfx.cash();
     toast('Mission sent', 'good');
     const to = created.assignee ? [created.assignee] : playerIds(world);
@@ -331,6 +332,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       created.is_secret ? `${me?.name ?? 'Your partner'} sent you a secret mission…` : `${me?.name ?? 'Your partner'}: ${created.title}`,
       created.id,
     );
+    return true;
   }, [run, world, me, toast, notifyIds]);
 
   const toggleObjective = useCallback(async (m: Mission, oid: string) => {

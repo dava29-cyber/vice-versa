@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useBusy } from '../lib/useBusy';
 import { useStore } from '../store';
 import { CATEGORIES, CAT } from '../game/categories';
 import { missionRewards, formatCash } from '../game/progression';
@@ -50,6 +51,7 @@ export function Composer() {
   const [proof, setProof] = useState(preset.requires_proof ?? true);
   const [reward, setReward] = useState(preset.reward_text ?? '');
   const [sending, setSending] = useState(false);
+  const [, guard] = useBusy();
   const [picking, setPicking] = useState(false);
 
   useEffect(() => { if (category === 'heist') setCoop(true); }, [category]);
@@ -85,7 +87,7 @@ export function Composer() {
   if (!title.trim()) problems.push('Give the mission a title.');
   if (secret && secretMode === 'arrive' && !loc) problems.push('A secret that unlocks on arrival needs a location.');
 
-  const send = async () => {
+  const send = () => guard(async () => {
     if (problems.length || !partner) return;
     setSending(true);
     const m: NewMission = {
@@ -107,10 +109,10 @@ export function Composer() {
       unlock_at: secret && secretMode === 'time' ? unlockAt.toISOString() : null,
       requires_proof: proof,
     };
-    await s.createMission(m);
+    const ok = await s.createMission(m);
     setSending(false);
-    s.closeComposer();
-  };
+    if (ok) s.closeComposer(); // on failure the draft stays, so nothing typed is lost
+  });
 
   return (
     <div className="composer" style={{ display: picking ? 'none' : 'flex', ['--c' as string]: c.color }}>
