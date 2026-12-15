@@ -34,7 +34,7 @@ export function ProgressScreen() {
 
   const completeDaily = async (key: string, xp: number, cash: number) => {
     sfx.cash();
-    await s.run(() => backend.completeDaily({ day: today, challenge_key: key, xp, cash, proof_path: null }), `+${xp} XP · +$${cash}`);
+    await s.run(() => backend.completeDaily(today, key), `+${xp} XP · +$${cash}`);
   };
 
   return (

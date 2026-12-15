@@ -18,11 +18,15 @@ export function approverOf(m: Mission, playerIds: string[]): string {
   return playerIds.find((p) => p !== m.submitted_by) ?? m.created_by;
 }
 
-/** True when the secret details are still hidden from `me`. */
-export function isLocked(m: Mission, me: string, now: number): boolean {
-  if (!m.is_secret || m.unlocked_at || m.created_by === me) return false;
-  if (m.unlock_at && Date.parse(m.unlock_at) <= now) return false;
-  return true;
+/** True when the secret details are still hidden from `me`. Only the server reveals them (it sets unlocked_at). */
+export function isLocked(m: Mission, me: string, _now?: number): boolean {
+  return m.is_secret && !m.unlocked_at && m.created_by !== me;
+}
+
+/** A secret whose reveal time has passed but that the server has not revealed yet: ask it to. */
+export function dueForReveal(m: Mission, me: string, playerIds: string[], now: number): boolean {
+  return isLocked(m, me) && ['active', 'review'].includes(m.status) && participantsOf(m, playerIds).includes(me)
+    && !!m.unlock_at && Date.parse(m.unlock_at) <= now;
 }
 
 export function allowedActions(
@@ -64,12 +68,9 @@ export function applyAction(
 ): Partial<Mission> {
   const ts = new Date(now).toISOString();
   switch (action) {
-    case 'accept': {
-      const patch: Partial<Mission> = { status: 'active', accepted_at: ts };
-      // A secret with no place and no reveal time unlocks the moment it is accepted.
-      if (m.is_secret && m.lat == null && !m.unlock_at) patch.unlocked_at = ts;
-      return patch;
-    }
+    case 'accept':
+      // (a secret with no place and no reveal time is revealed by the server on accept)
+      return { status: 'active', accepted_at: ts };
     case 'decline':
       return { status: 'declined' };
     case 'cancel':

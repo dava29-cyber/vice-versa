@@ -6,13 +6,20 @@ import type { Gift, Mission, PlaceKind, Profile, World } from './game/types';
 import { newlyUnlockedGifts } from './game/gifts';
 import { achievementsFor } from './game/achievements';
 import {
-  allowedActions, applyAction, approverOf, isCoop, isLocked, participantsOf, recipientsOf, sweepExpired,
+  allowedActions, applyAction, approverOf, dueForReveal, isCoop, isLocked, participantsOf, recipientsOf, sweepExpired,
   type ActionExtra, type MissionAction,
 } from './game/missionFlow';
 import { partnerOf, playerIds, playerTotals, type PlayerTotals } from './game/stats';
 import { distanceM, type LatLng } from './lib/geo';
 import { sfx } from './lib/sound';
 import { monthKey, prevMonth } from './game/money';
+
+/** Does this world hold a row with this id? (Realtime deletes arrive for every couple, with only an id.) */
+function holds(w: World | null, id: string): boolean {
+  if (!w || !id) return false;
+  return [w.missions, w.shop, w.purchases, w.dailies, w.money, w.places, w.gifts, w.savings, w.profiles]
+    .some((rows) => (rows as { id: string }[] | undefined)?.some((x) => x.id === id));
+}
 
 export type Tab = 'map' | 'jobs' | 'bank' | 'progress' | 'phone';
 export type Phase = 'boot' | 'signed-out' | 'no-crew' | 'ready';
@@ -101,6 +108,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const lastSentPos = useRef<{ p: LatLng; t: number } | null>(null);
   const watchId = useRef<number | null>(null);
   const unlocking = useRef(new Set<string>());
+  const worldRef = useRef<World | null>(null);
+  worldRef.current = world;
   const loading = useRef<Promise<void> | null>(null);
   const reloadAgain = useRef(false);
 
@@ -133,16 +142,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       else if (m.status === 'completed' && m.created_by === uid) toast(`“${m.title}” complete`, 'good');
     }
 
-    // Gifts: record the unlock once (so it survives a relocking achievement), then celebrate it.
+    // Gifts: the server opens a gift once it agrees the achievement is reached (it then stays open,
+    // even if a streak breaks later). Celebrate only what the server confirmed.
     for (const g of newlyUnlockedGifts(w, uid)) {
-      void backend.patchGift(g.id, { unlocked_at: new Date().toISOString() }).catch(() => {});
-      const k = `gift:${g.id}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      if (first) continue;
+      if (unlocking.current.has('gift:' + g.id)) continue;
+      unlocking.current.add('gift:' + g.id);
       const title = achievementsFor(w, uid).find((a) => a.id === g.achievement_id)?.title ?? 'Achievement';
-      queue.push({ kind: 'gift', gift: g, achievement: title });
-      void backend.notify(g.giver, '🎁 Gift unlocked', `${name(uid)} unlocked “${title}”. Time to deliver: ${g.text}`);
+      void backend.unlockGift(g.id).then((text) => {
+        void backend.notify(g.giver, '🎁 Gift unlocked', `${name(uid)} unlocked “${title}”. Time to deliver: ${text}`);
+        if (first) return;
+        sfx.levelUp();
+        setOverlays((o) => [...o, { kind: 'gift', gift: { ...g, text, unlocked_at: new Date().toISOString() }, achievement: title }]);
+      }).catch(() => { /* not yet by the server's count; try again on the next refresh */ })
+        .finally(() => unlocking.current.delete('gift:' + g.id));
     }
     localStorage.setItem(seenKey(uid), JSON.stringify([...seen].slice(-2000)));
 
@@ -183,10 +195,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return;
         }
         const expired = sweepExpired(w.missions, Date.now());
-        if (expired.length) {
-          await Promise.all(expired.map((e) => backend.patchMission(e.id, e.patch)));
-          w = { ...w, missions: w.missions.map((m) => ({ ...m, ...(expired.find((e) => e.id === m.id)?.patch ?? {}) })) };
-        }
+        // both phones may sweep the same mission: the second one is refused, which is fine
+        if (expired.length) await Promise.allSettled(expired.map((e) => backend.patchMission(e.id, e.patch)));
+        // secrets whose reveal time has come: the server opens them
+        const due = w.missions.filter((m) => dueForReveal(m, s.userId, playerIds(w as World), Date.now()));
+        if (due.length) await Promise.allSettled(due.map((m) => backend.revealMission(m.id)));
+        if (expired.length || due.length) w = (await backend.load()) ?? w;
         setWorld(w);
         setMyProfile(w.profiles.find((p) => p.id === s.userId) ?? null);
         setPhase('ready');
@@ -221,7 +235,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!crewId) return;
     let t: ReturnType<typeof setTimeout> | undefined;
     const debounced = () => { clearTimeout(t); t = setTimeout(() => void refresh(), 250); };
-    const off = backend.subscribe(crewId, debounced);
+    const off = backend.subscribe(crewId, (deletedId) => {
+      if (deletedId !== undefined && !holds(worldRef.current, deletedId)) return; // another couple's row
+      debounced();
+    });
     const onVis = () => { if (document.visibilityState === 'visible') debounced(); };
     document.addEventListener('visibilitychange', onVis);
     const tick = setInterval(debounced, 60_000);
@@ -327,7 +344,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         unlocking.current.add(m.id);
         sfx.levelUp();
         toast('Secret mission unlocked!', 'good');
-        void run(() => backend.patchMission(m.id, { unlocked_at: new Date().toISOString() }));
+        void run(() => backend.revealMission(m.id, position));
         openMission(m.id);
       }
     }

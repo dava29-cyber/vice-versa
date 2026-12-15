@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { levelInfo, levelThreshold, missionRewards, rankTitle } from './progression';
 import { wantedStars } from './wanted';
-import { allowedActions, applyAction, approverOf, isLocked, sweepExpired } from './missionFlow';
+import { allowedActions, applyAction, approverOf, dueForReveal, isLocked, sweepExpired } from './missionFlow';
 import { canAfford, playerTotals, streakFrom, dayKey } from './stats';
 import { achievementsFor } from './achievements';
 import { dailyChallenges } from './daily';
@@ -78,9 +78,15 @@ describe('mission flow', () => {
     expect(isLocked(m, B, NOW)).toBe(true);
     expect(isLocked(m, A, NOW)).toBe(false);
     expect(allowedActions(m, B, IDS, NOW)).toEqual([]);
-    expect(isLocked({ ...m, unlock_at: '2026-12-10T11:00:00Z' }, B, NOW)).toBe(false);
-    const noPlace = mkMission({ is_secret: true });
-    expect(applyAction(noPlace, 'accept', B, NOW).unlocked_at).toBeTruthy();
+    // the reveal time passing does not open it on the phone: the server reveals it, the app asks once it is due
+    const timed = { ...m, unlock_at: '2026-12-10T11:00:00Z' };
+    expect(isLocked(timed, B, NOW)).toBe(true);
+    expect(dueForReveal(timed, B, IDS, NOW)).toBe(true);
+    expect(dueForReveal({ ...m, unlock_at: '2026-12-10T13:00:00Z' }, B, IDS, NOW)).toBe(false);
+    expect(dueForReveal(timed, A, IDS, NOW)).toBe(false); // the author already sees it
+    expect(isLocked({ ...m, unlocked_at: '2026-12-10T11:00:00Z' }, B, NOW)).toBe(false);
+    // accepting never sets unlocked_at from the phone (the server does that for no-condition secrets)
+    expect(applyAction(mkMission({ is_secret: true }), 'accept', B, NOW).unlocked_at).toBeUndefined();
   });
   it('sweepExpired fails overdue unfinished missions only', () => {
     const ms = [

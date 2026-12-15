@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
-import type { Crew, Mission, MoneyEntry, Profile, SavingsSnapshot, World } from '../game/types';
+import type { Crew, Gift, Mission, MoneyEntry, Profile, SavingsSnapshot, World } from '../game/types';
 
 const CREW_TABLES = [
   'missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles', 'places', 'gifts', 'savings_snapshots',
@@ -82,6 +82,13 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         sb.from('gifts').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('savings_snapshots').select('*').eq('crew_id', cid).order('day'),
       ]);
+      // Sealed content the server lets only its author read: my own secret missions and surprise gifts.
+      const [missionSecrets, giftSecrets] = await Promise.all([
+        sb.from('mission_secrets').select('*').eq('crew_id', cid),
+        sb.from('gift_secrets').select('*').eq('crew_id', cid),
+      ]);
+      const ms = new Map((check(missionSecrets) as { mission_id: string; title: string; briefing: string; objectives: Mission['objectives']; place_name: string; reward_text: string }[]).map((x) => [x.mission_id, x]));
+      const gs = new Map((check(giftSecrets) as { gift_id: string; text: string }[]).map((x) => [x.gift_id, x.text]));
       const c = check(crew) as Crew;
       return {
         crew: {
@@ -91,23 +98,37 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
           savings_goal_label: c.savings_goal_label ?? '',
         },
         profiles: check(profiles) as Profile[],
-        missions: check(missions) as Mission[],
+        missions: (check(missions) as Mission[]).map((m) => {
+          const x = ms.get(m.id);
+          return x && !m.unlocked_at
+            ? { ...m, title: x.title, briefing: x.briefing, objectives: x.objectives, place_name: x.place_name, reward_text: x.reward_text }
+            : m;
+        }),
         shop: check(shop),
         purchases: check(purchases),
         dailies: check(dailies),
         money: (check(money) as MoneyEntry[]).map((e) => ({ ...e, amount: Number(e.amount) })),
         places: check(places),
-        gifts: check(gifts),
+        gifts: (check(gifts) as Gift[]).map((g) => (gs.has(g.id) && !g.text ? { ...g, text: gs.get(g.id) as string } : g)),
         savings: (check(savings) as SavingsSnapshot[]).map((x) => ({ ...x, balance: Number(x.balance) })),
       } as World;
     },
     subscribe(cid, cb) {
       const ch = sb.channel('crew-' + cid);
       for (const table of CREW_TABLES) {
-        ch.on('postgres_changes', { event: '*', schema: 'public', table, filter: `crew_id=eq.${cid}` }, cb);
+        for (const event of ['INSERT', 'UPDATE'] as const) {
+          ch.on('postgres_changes', { event, schema: 'public', table, filter: `crew_id=eq.${cid}` }, () => cb());
+        }
+        // A deleted row carries only its id, so a crew filter can never match it: listen unfiltered
+        // and let the store check whether the id is one of ours.
+        ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, (p) => cb(String((p.old as { id?: string })?.id ?? '')));
       }
-      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'crews', filter: `id=eq.${cid}` }, cb);
-      ch.subscribe();
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'crews', filter: `id=eq.${cid}` }, () => cb());
+      // After a dropped connection (phone asleep, tunnel), catch up on whatever was missed.
+      let joined = false;
+      ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') { if (joined) cb(); joined = true; }
+      });
       return () => {
         sb.removeChannel(ch);
       };
@@ -124,6 +145,9 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async deleteMission(id) {
       check(await sb.from('missions').delete().eq('id', id));
+    },
+    async revealMission(id, at) {
+      check(await sb.rpc('reveal_mission', { mission: id, at_lat: at?.lat ?? null, at_lng: at?.lng ?? null }));
     },
     async updateProfile(patch) {
       const id = await uid();
@@ -160,20 +184,14 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     async deleteShopItem(id) {
       check(await sb.from('shop_items').delete().eq('id', id));
     },
-    async addPurchase(p) {
-      const [id, cid] = await Promise.all([uid(), crewId()]);
-      check(await sb.from('purchases').insert({ ...p, crew_id: cid, buyer: id }));
+    async buyItem(itemId) {
+      check(await sb.rpc('buy_item', { item: itemId }));
     },
     async redeem(purchaseId) {
-      check(
-        await sb.from('purchases')
-          .update({ status: 'redeemed', redeemed_at: new Date().toISOString() })
-          .eq('id', purchaseId),
-      );
+      check(await sb.rpc('redeem_purchase', { purchase: purchaseId }));
     },
-    async completeDaily(d) {
-      const [id, cid] = await Promise.all([uid(), crewId()]);
-      check(await sb.from('daily_completions').insert({ ...d, crew_id: cid, user_id: id }));
+    async completeDaily(day, challengeKey) {
+      check(await sb.rpc('complete_daily', { day, challenge: challengeKey }));
     },
 
     async addMoney(e) {
@@ -195,17 +213,17 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       check(await sb.from('places').delete().eq('id', id));
     },
     async setGift(g) {
-      const [id, cid] = await Promise.all([uid(), crewId()]);
-      check(await sb.from('gifts').upsert(
-        { ...g, crew_id: cid, giver: id }, // never touches unlocked_at / redeemed_at: an owed gift stays owed
-        { onConflict: 'recipient,achievement_id' },
-      ));
+      check(await sb.rpc('set_gift', { recipient: g.recipient, achievement: g.achievement_id, gift_text: g.text, surprise: g.surprise }));
     },
     async deleteGift(id) {
-      check(await sb.from('gifts').delete().eq('id', id));
+      check(await sb.rpc('delete_gift', { gift: id }));
     },
-    async patchGift(id, patch) {
-      check(await sb.from('gifts').update(patch).eq('id', id));
+    async unlockGift(id) {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York';
+      return String(check(await sb.rpc('unlock_gift', { gift: id, tz })) ?? '');
+    },
+    async redeemGift(id) {
+      check(await sb.rpc('redeem_gift', { gift: id }));
     },
     async addSavings(s) {
       const [id, cid] = await Promise.all([uid(), crewId()]);

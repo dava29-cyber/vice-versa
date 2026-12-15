@@ -1,4 +1,4 @@
-import type { DailyCompletion, Mission, MoneyEntry, Profile, Purchase, ShopItem, World, Crew, Place, Gift, SavingsSnapshot } from '../game/types';
+import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -12,9 +12,7 @@ export type NewMission = Omit<
 >;
 
 export type NewShopItem = Pick<ShopItem, 'title' | 'description' | 'price' | 'icon'>;
-export type NewPurchase = Pick<Purchase, 'item_id' | 'seller' | 'title' | 'price'>;
 export type NewMoney = Pick<MoneyEntry, 'day' | 'kind' | 'amount' | 'category' | 'note'>;
-export type NewDaily = Pick<DailyCompletion, 'day' | 'challenge_key' | 'xp' | 'cash' | 'proof_path'>;
 export type NewPlace = Pick<Place, 'name' | 'kind' | 'lat' | 'lng' | 'address'>;
 export type NewGift = Pick<Gift, 'recipient' | 'achievement_id' | 'text' | 'surprise'>;
 export type NewSavings = Pick<SavingsSnapshot, 'owner' | 'day' | 'balance' | 'note'>;
@@ -32,12 +30,15 @@ export interface Backend {
   joinCrew(code: string): Promise<void>;
   /** Everything the crew can see. Null when the player has no crew yet. */
   load(): Promise<World | null>;
-  /** Calls `cb` whenever something in the crew changes (other phone, other tab). */
-  subscribe(crewId: string, cb: () => void): () => void;
+  /** Calls `cb` whenever something in the crew changes (other phone, other tab). A delete passes the deleted
+   *  row's id, which may belong to another crew: the store checks it against what it holds. */
+  subscribe(crewId: string, cb: (deletedId?: string) => void): () => void;
 
   insertMission(m: NewMission): Promise<Mission>;
   patchMission(id: string, patch: Partial<Mission>): Promise<void>;
   deleteMission(id: string): Promise<void>;
+  /** Reveal a secret mission for its player: the server checks the time, or that `at` is at the marker. */
+  revealMission(id: string, at?: { lat: number; lng: number } | null): Promise<void>;
   updateProfile(patch: Partial<Profile>): Promise<void>;
   updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal' | 'savings_goal' | 'savings_goal_label'>>): Promise<void>;
 
@@ -46,9 +47,11 @@ export interface Backend {
 
   addShopItem(item: NewShopItem): Promise<void>;
   deleteShopItem(id: string): Promise<void>;
-  addPurchase(p: NewPurchase): Promise<void>;
+  /** Buy a reward from the partner's shop; the server checks the price and your cash. */
+  buyItem(itemId: string): Promise<void>;
   redeem(purchaseId: string): Promise<void>;
-  completeDaily(d: NewDaily): Promise<void>;
+  /** Tick off one of today's daily challenges; the server checks it is one of yours and sets the reward. */
+  completeDaily(day: string, challengeKey: string): Promise<void>;
   addMoney(e: NewMoney): Promise<void>;
   deleteMoney(id: string): Promise<void>;
 
@@ -58,7 +61,9 @@ export interface Backend {
   /** Creates or replaces the gift for this recipient and achievement. */
   setGift(g: NewGift): Promise<void>;
   deleteGift(id: string): Promise<void>;
-  patchGift(id: string, patch: Partial<Pick<Gift, 'unlocked_at' | 'redeemed_at'>>): Promise<void>;
+  /** The recipient opens a gift once the server agrees the achievement is reached. Returns the gift's text. */
+  unlockGift(id: string): Promise<string>;
+  redeemGift(id: string): Promise<void>;
   addSavings(s: NewSavings): Promise<void>;
   deleteSavings(id: string): Promise<void>;
 

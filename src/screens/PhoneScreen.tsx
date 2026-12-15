@@ -47,7 +47,7 @@ export function PhoneScreen() {
   const owedGifts = world.gifts.filter((g) => g.giver === uid && giftState(g, world) === 'unlocked');
   const cashInGift = async (id: string, text: string, giver: string) => {
     if (!confirm(`Cash in “${text}” now?`)) return;
-    await s.run(() => backend.patchGift(id, { redeemed_at: new Date().toISOString() }), 'Gift cashed in');
+    await s.run(() => backend.redeemGift(id), 'Gift cashed in');
     void backend.notify(giver, '🎁 Gift cashed in', `${me.name} is cashing in “${text}”. Time to deliver!`);
   };
 
@@ -55,7 +55,7 @@ export function PhoneScreen() {
     if (!canAfford(world, uid, item.price)) { s.toast(`Not enough cash. You need ${formatCash(item.price)}.`, 'bad'); return; }
     if (!confirm(`Buy “${item.title}” for ${formatCash(item.price)}?`)) return;
     sfx.cash();
-    await s.run(() => backend.addPurchase({ item_id: item.id, seller: item.owner, title: item.title, price: item.price }), 'Purchased! Find it in your vouchers.');
+    await s.run(() => backend.buyItem(item.id), 'Purchased! Find it in your vouchers.');
     void backend.notify(item.owner, 'Reward purchased 💸', `${me.name} bought “${item.title}”`);
   };
   const redeem = async (id: string, title: string, seller: string) => {

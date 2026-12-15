@@ -1,7 +1,8 @@
 import type { Backend } from './types';
 import type { Mission, MoneyEntry, SavingsSnapshot, World } from '../game/types';
 import { missionRewards } from '../game/progression';
-import { dayKey } from '../game/stats';
+import { canAfford, dayKey } from '../game/stats';
+import { dailyChallenges } from '../game/daily';
 
 /**
  * Demo mode: the whole crew lives in this browser's localStorage.
@@ -222,6 +223,9 @@ export function createDemoBackend(): Backend {
       });
     },
     async deleteMission(id) { write((db) => { db.missions = db.missions.filter((m) => m.id !== id); }); },
+    async revealMission(id) {
+      write((db) => { const m = db.missions.find((x) => x.id === id); if (m && !m.unlocked_at) m.unlocked_at = nowIso(); });
+    },
     async updateProfile(patch) {
       write((db) => { const p = db.profiles.find((x) => x.id === me()); if (p) Object.assign(p, patch); });
     },
@@ -254,16 +258,23 @@ export function createDemoBackend(): Backend {
       write((db) => db.shop.push({ ...item, id: uuid(), crew_id: db.crew.id, owner: me(), created_at: nowIso() }));
     },
     async deleteShopItem(id) { write((db) => { db.shop = db.shop.filter((s) => s.id !== id); }); },
-    async addPurchase(p) {
-      write((db) => db.purchases.unshift({ ...p, id: uuid(), crew_id: db.crew.id, buyer: me(), status: 'owned', created_at: nowIso(), redeemed_at: null }));
+    async buyItem(itemId) {
+      const db0 = read();
+      const item = db0.shop.find((x) => x.id === itemId);
+      if (!item) throw new Error('That reward is no longer in the shop');
+      if (item.owner === me()) throw new Error('You can’t buy your own reward');
+      if (!canAfford({ ...db0, places: [], gifts: [], savings: [] } as World, me(), item.price)) throw new Error('Not enough mission cash yet');
+      write((db) => db.purchases.unshift({ item_id: item.id, seller: item.owner, title: item.title, price: item.price, id: uuid(), crew_id: db.crew.id, buyer: me(), status: 'owned', created_at: nowIso(), redeemed_at: null }));
     },
     async redeem(id) {
       write((db) => { const p = db.purchases.find((x) => x.id === id); if (p) Object.assign(p, { status: 'redeemed', redeemed_at: nowIso() }); });
     },
-    async completeDaily(d) {
+    async completeDaily(day, key) {
+      const c = dailyChallenges(me(), day).find((x) => x.key === key);
+      if (!c) throw new Error('That is not one of today’s challenges');
       write((db) => {
-        if (db.dailies.some((x) => x.user_id === me() && x.day === d.day && x.challenge_key === d.challenge_key)) return;
-        db.dailies.push({ ...d, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() });
+        if (db.dailies.some((x) => x.user_id === me() && x.day === day && x.challenge_key === key)) return;
+        db.dailies.push({ day, challenge_key: key, xp: c.xp, cash: c.cash, proof_path: null, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() });
       });
     },
     async addMoney(e) {
@@ -280,13 +291,23 @@ export function createDemoBackend(): Backend {
     async setGift(g) {
       write((db) => {
         const cur = (db.gifts ??= []).find((x) => x.recipient === g.recipient && x.achievement_id === g.achievement_id);
-        if (cur) Object.assign(cur, g, { giver: me() }); // same row, same unlock state, like the live upsert
+        if (cur?.unlocked_at) throw new Error('This gift is already unlocked. It can’t be changed now.');
+        if (cur) Object.assign(cur, g, { giver: me() }); // same row, same unlock state, like the server
         else db.gifts.push({ ...g, id: uuid(), crew_id: db.crew.id, giver: me(), unlocked_at: null, redeemed_at: null, created_at: nowIso() });
       });
     },
-    async deleteGift(id) { write((db) => { db.gifts = (db.gifts ?? []).filter((x) => x.id !== id); }); },
-    async patchGift(id, patch) {
-      write((db) => { const x = db.gifts?.find((g) => g.id === id); if (x) Object.assign(x, patch); });
+    async deleteGift(id) {
+      const g = read().gifts?.find((x) => x.id === id);
+      if (g?.unlocked_at) throw new Error('This gift is already unlocked. It can’t be removed now.');
+      write((db) => { db.gifts = (db.gifts ?? []).filter((x) => x.id !== id); });
+    },
+    async unlockGift(id) {
+      let text = '';
+      write((db) => { const g = db.gifts?.find((x) => x.id === id); if (g) { g.unlocked_at ??= nowIso(); text = g.text; } });
+      return text;
+    },
+    async redeemGift(id) {
+      write((db) => { const g = db.gifts?.find((x) => x.id === id); if (g && g.unlocked_at && !g.redeemed_at) g.redeemed_at = nowIso(); });
     },
     async addSavings(s) {
       write((db) => { (db.savings ??= []).push({ ...s, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
