@@ -4,9 +4,9 @@ import { Logo } from './Onboarding';
 import '../styles/intro.css';
 
 /** Total length of the journey, in ms. Every keyframe in intro.css is a percentage of it. */
-export const INTRO_MS = 6400;
+export const INTRO_MS = 4200;
 /** Later launches: just the two halves meeting. */
-export const SHORT_INTRO_MS = 1500;
+export const SHORT_INTRO_MS = 1300;
 const PLAYED_KEY = 'vv-intro-played'; // this session (an in-app reload plays nothing)
 const SEEN_KEY = 'vv-intro-seen'; // this device has seen the whole journey once
 
@@ -57,16 +57,10 @@ export function Intro({ mode = 'full', onDone }: { mode?: IntroMode; onDone: () 
   return (
     <div className={`intro ${short ? 'short' : ''} ${leaving ? 'leaving' : ''}`} onClick={finish} role="img"
       aria-label={short ? 'VICE VERSA' : 'VICE VERSA: a love letter travels by bird, carriage, steam train, plane, car and phone, until two heart halves join'}>
-      {!short && <div className="intro-sky dawn" />}
-      {!short && <div className="intro-sky dusk" />}
-      <div className="intro-sky night" />
+      <div className="intro-sky" />
       {!short && (
         <>
-          <div className="intro-hills" />
-          <div className="intro-city" />
-          <div className="intro-ground" />
           <div className="intro-road" />
-          <div className="intro-streak" />
           <div className="intro-traveller">
             <Bird />
             <Carriage />
@@ -91,7 +85,6 @@ export function Intro({ mode = 'full', onDone }: { mode?: IntroMode; onDone: () 
         <div className="intro-logo"><Logo size={44} /></div>
       </div>
 
-      {!short && <div className="intro-bars" />}
       {!short && <button className="intro-skip hud" onClick={(e) => { e.stopPropagation(); finish(); }}>Skip</button>}
     </div>
   );
@@ -192,7 +185,7 @@ function Train() {
       <Wheel cx={110} cy={118} r={12} />
       <Wheel cx={138} cy={118} r={12} />
       <Wheel cx={163} cy={122} r={8} />
-      <line className="rod" x1={110} y1={118} x2={138} y2={118} stroke="#ffb27a" strokeWidth={2.6} strokeLinecap="round" />
+      <line x1={110} y1={118} x2={138} y2={118} stroke="#ffb27a" strokeWidth={2.6} strokeLinecap="round" />
     </svg>
   );
 }
@@ -219,10 +212,6 @@ function Plane() {
 function Car() {
   return (
     <svg className="iv iv-car" viewBox="0 0 200 160">
-      <defs>
-        <linearGradient id="beam" x1="0" x2="1"><stop offset="0" stopColor={CREAM} stopOpacity=".55" /><stop offset="1" stopColor={CREAM} stopOpacity="0" /></linearGradient>
-      </defs>
-      <path d="M184 104 L240 92 L240 124 Z" fill="url(#beam)" />
       <path d="M22 113 Q22 101 36 99 L62 96 Q75 78 96 76 L130 76 Q146 78 157 96 L177 100 Q187 102 187 112 L187 118 Q187 122 181 122 L28 122 Q22 122 22 118 Z" fill={CREAM} />
       <path d="M71 96 Q81 83 96 81.5 L112 81.5 L112 96 Z" fill={INK} />
       <path d="M117 81.5 L128 81.5 Q141 83.5 149 96 L117 96 Z" fill={INK} />
@@ -246,7 +235,6 @@ function Phone() {
       <rect x={71} y={24} width={58} height={98} rx={8} fill="url(#screen)" />
       <rect x={92} y={27} width={16} height={4} rx={2} fill={CREAM} />
       <g className="screen-heart"><TinyHeart x={100 - 8 * 1.6} y={72 - 6 * 1.6} cell={1.6} /></g>
-      <rect className="screen-flash" x={71} y={24} width={58} height={98} rx={8} fill={CREAM} />
     </svg>
   );
 }

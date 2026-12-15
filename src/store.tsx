@@ -389,7 +389,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value: Store = {
     phase, offline, session, me, partner, world, totals, position,
-    tab, setTab: (t) => { sfx.tap(); setTab(t); },
+    tab, setTab: (t) => setTab(t), // silent: switching pages makes no sound
     openMissionId, openMission,
     composer,
     openComposer: (preset) => { sfx.open(); setComposer({ open: true, preset }); },

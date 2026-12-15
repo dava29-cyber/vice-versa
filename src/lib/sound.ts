@@ -36,8 +36,8 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType = '
 export const sfx = {
   /** Unlock audio on iOS: call from the first tap. */
   unlock() { ac(); },
-  /** Soft, low and quiet: a gentle tock for taps and page switches. */
-  tap() { tone(330, 0, 0.07, 'sine', 0.03, 260); },
+  /** Barely there: a low, quiet tick for a few buttons. Page switches are silent. */
+  tap() { tone(220, 0, 0.05, 'sine', 0.012, 180); },
   open() { tone(500, 0, 0.12, 'triangle', 0.08, 900); },
   incoming() {
     for (let r = 0; r < 2; r++) {

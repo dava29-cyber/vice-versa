@@ -1,155 +1,75 @@
-/* ═════════════ Intro: one continuous journey (6.4s). Every keyframe % is of the whole run. ═════════════
-   0–14 bird · 14–26.5 carriage · 26.5–39 steam train · 39–51.5 plane · 51.5–62.5 car · 62.5–73 phone
-   · 73–86 halves · 86–100 union. Later launches play .short: only the union, in 1.5s. */
+/* ═════════════ Intro: one quiet line of travel (4.2s). Every keyframe % is of the whole run. ═════════════
+   A dark sky, the dashed road from the cover art, and a note handed from carrier to carrier:
+   0–13 bird · 13–25 carriage · 25–37 steam train · 37–49 plane · 49–60 car · 60–70 phone
+   · 70–84 the two halves meet · 84–100 VICE VERSA. Later launches play .short: only the union, in 1.3s. */
 .intro {
-  --dur: 6.4s;
+  --dur: 4.2s;
   --road: 60%;
-  --w: min(68vw, 270px);
+  --w: min(64vw, 250px);
   position: fixed; inset: 0; z-index: 100; overflow: hidden; cursor: pointer;
   background: #120a24;
-  transition: opacity 0.38s ease;
+  transition: opacity 0.35s ease;
 }
 .intro.leaving { opacity: 0; }
 .intro * { animation-duration: var(--dur); animation-fill-mode: both; animation-timing-function: linear; }
 
-/* ── the sky moves through the eras: sepia dawn → golden-hour dusk → night ── */
-.intro-sky { position: absolute; inset: 0; }
-.intro-sky.dawn { background: linear-gradient(180deg, #3d2c4a 0%, #7d5466 38%, #c98f6b 62%, #ebbf8d 100%); animation-name: i-dawn; }
-.intro-sky.dusk { background: linear-gradient(180deg, #2b1856 0%, #6b2c7a 34%, #e8628f 60%, #ffb27a 100%); animation-name: i-dusk; }
-.intro-sky.night {
-  background:
-    radial-gradient(1px 1px at 18% 14%, #fff3c4 50%, transparent 51%), radial-gradient(1px 1px at 72% 9%, #fff3c4 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 41% 24%, #fff3c4 50%, transparent 51%), radial-gradient(1px 1px at 86% 31%, #fff3c4 50%, transparent 51%),
-    radial-gradient(1px 1px at 9% 36%, #fff3c4 50%, transparent 51%), radial-gradient(1.5px 1.5px at 60% 40%, #fff3c4 50%, transparent 51%),
-    linear-gradient(180deg, #120a24 0%, #2b1856 45%, #5a2470 100%);
-  animation-name: i-night;
+/* one sky, warming very slightly toward the end */
+.intro-sky { position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 62%, #3a1d5c 0%, #1d1036 45%, #120a24 100%); }
+.intro-sky::after {
+  content: ''; position: absolute; inset: 0; animation: i-warm var(--dur) both;
+  background: radial-gradient(70% 45% at 50% 42%, rgba(255, 111, 177, 0.22), transparent 70%);
 }
-@keyframes i-dawn { 0%, 26% { opacity: 1; } 44%, 100% { opacity: 0; } }
-@keyframes i-dusk { 0%, 26% { opacity: 0; } 44%, 58% { opacity: 1; } 75%, 100% { opacity: 0; } }
-@keyframes i-night { 0%, 58% { opacity: 0; } 75%, 100% { opacity: 1; } }
+@keyframes i-warm { 0%, 70% { opacity: 0; } 92%, 100% { opacity: 1; } }
 
-/* ── the land scrolls past: hills give way to the New York skyline ── */
-.intro-hills, .intro-city {
-  position: absolute; left: 0; right: 0; bottom: calc(100% - var(--road)); height: 16%;
-  background-repeat: repeat-x; background-position: 0 100%; background-size: auto 100%;
-}
-.intro-hills {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 100' preserveAspectRatio='none'%3E%3Cpath fill='%233a2440' d='M0 100V68Q60 36 120 58T230 52T330 64T400 68V100Z'/%3E%3Cpath fill='%233a2440' d='M286 60h3v-14h-6l4.5-8 4.5 8h-6v14h3z'/%3E%3C/svg%3E");
-  animation-name: i-hills, i-scroll-far; opacity: 0.75;
-}
-.intro-city {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 120' preserveAspectRatio='none'%3E%3Cpath fill='%23170d2c' d='M0 120V76h26V44h24v18h22V20h24v34h20V12h10V2l5-30 5 30v10h11v38h24V36h22v30h28V28h20v40h26V18h14V6l15-18 15 18v12h14v40h26V40h22v26h26V22h24v28h28v30h30V46h26v74Z'/%3E%3C/svg%3E");
-  animation-name: i-city, i-scroll-far;
-}
-@keyframes i-hills { 0%, 40% { opacity: 0.75; } 55%, 100% { opacity: 0; } }
-@keyframes i-city { 0%, 42% { opacity: 0; } 58%, 100% { opacity: 1; } }
-@keyframes i-scroll-far { 0% { background-position-x: 0; } 66.6% { background-position-x: -480px; } 75.4%, 100% { background-position-x: -500px; } }
-.intro-hills, .intro-city { animation-timing-function: linear, cubic-bezier(.2, .5, .4, 1); }
-
-.intro-ground { position: absolute; left: 0; right: 0; top: var(--road); bottom: 0; background: linear-gradient(180deg, #1d1133 0%, #120a24 60%); }
-
-/* ── the road: the same cream dashes as the cover art, running under everything ── */
+/* the road: the same cream dashes as the cover art */
 .intro-road {
-  position: absolute; left: 0; right: 0; top: var(--road); height: 7px; margin-top: -3px;
-  background: repeating-linear-gradient(90deg, #fff3c4 0 8px, transparent 8px 20px);
-  filter: drop-shadow(0 0 5px rgba(255, 212, 122, 0.85));
+  position: absolute; left: 0; right: 0; top: var(--road); height: 3px; margin-top: -1px;
+  background: repeating-linear-gradient(90deg, rgba(255, 243, 196, 0.75) 0 8px, transparent 8px 20px);
   animation-name: i-road;
 }
 @keyframes i-road {
   0% { background-position-x: 0; opacity: 0; }
-  4% { opacity: 1; }
-  66.6% { background-position-x: -1400px; }
-  71.9% { background-position-x: -1440px; opacity: 1; }
-  77.2%, 100% { background-position-x: -1440px; opacity: 0; }
+  5% { opacity: 1; }
+  64% { background-position-x: -900px; opacity: 1; }
+  72%, 100% { background-position-x: -960px; opacity: 0; }
 }
 
-/* a flash of light along the road hides each change of era */
-.intro-streak {
-  position: absolute; left: 50%; top: var(--road); width: 120%; height: 90px; margin: -60px 0 0 -60%;
-  background: radial-gradient(50% 50% at 50% 50%, rgba(255, 243, 196, 0.9), rgba(255, 178, 122, 0.35) 40%, transparent 70%);
-  mix-blend-mode: screen; animation-name: i-streak;
-}
-@keyframes i-streak {
-  0%, 11.5% { opacity: 0; transform: scaleX(0.2); }
-  14% { opacity: 0.8; transform: scaleX(1); }
-  16.5%, 24% { opacity: 0; transform: scaleX(0.2); }
-  26.5% { opacity: 0.8; transform: scaleX(1); }
-  29%, 36.5% { opacity: 0; transform: scaleX(0.2); }
-  39% { opacity: 0.8; transform: scaleX(1); }
-  41.5%, 49% { opacity: 0; transform: scaleX(0.2); }
-  51.5% { opacity: 0.8; transform: scaleX(1); }
-  54%, 60% { opacity: 0; transform: scaleX(0.2); }
-  62.5% { opacity: 0.8; transform: scaleX(1); }
-  65%, 100% { opacity: 0; transform: scaleX(0.2); }
-}
-
-/* ── the traveller: whatever carries the note, always on the same spot of the road ── */
+/* the traveller: whatever carries the note, always on the same spot of the road */
 .intro-traveller {
   position: absolute; left: 50%; top: var(--road); width: var(--w); aspect-ratio: 200 / 160;
   transform: translate(-50%, -81.25%);
 }
-.iv { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)); }
-.iv-env { filter: none; }
+.iv { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; }
+.iv-env { opacity: 1; }
 .iv-bird { animation-name: i-bird; }
 .iv-carriage { animation-name: i-carriage; }
 .iv-train { animation-name: i-train; }
 .iv-plane { animation-name: i-plane; }
 .iv-car { animation-name: i-car; }
 .iv-phone { animation-name: i-phone; }
-@keyframes i-bird {
-  0% { opacity: 0; transform: translateX(-30px); }  4% { opacity: 1; transform: translateX(-8px); }
-  12.5% { opacity: 1; transform: translateX(4px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  15.5%, 100% { opacity: 0; transform: translateX(18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-}
-@keyframes i-carriage {
-  0%, 12.5% { opacity: 0; transform: translateX(-18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-  15.5% { opacity: 1; transform: translateX(-6px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  25% { opacity: 1; transform: translateX(4px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  28%, 100% { opacity: 0; transform: translateX(18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-}
-@keyframes i-train {
-  0%, 25% { opacity: 0; transform: translateX(-18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-  28% { opacity: 1; transform: translateX(-6px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  37.5% { opacity: 1; transform: translateX(4px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  40.5%, 100% { opacity: 0; transform: translateX(18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-}
-@keyframes i-plane {
-  0%, 37.5% { opacity: 0; transform: translateX(-18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-  40.5% { opacity: 1; transform: translateX(-6px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  50% { opacity: 1; transform: translateX(4px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  53%, 100% { opacity: 0; transform: translateX(18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-}
-@keyframes i-car {
-  0%, 50% { opacity: 0; transform: translateX(-18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-  53% { opacity: 1; transform: translateX(-6px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  61% { opacity: 1; transform: translateX(4px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  64%, 100% { opacity: 0; transform: translateX(18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-}
-@keyframes i-phone {
-  0%, 61% { opacity: 0; transform: translateX(-18px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(8px); }
-  64% { opacity: 1; transform: translateX(-2px); filter: drop-shadow(0 0 10px rgba(255, 214, 160, 0.55)) blur(0); }
-  72.8% { opacity: 1; transform: translateX(0) scale(1); filter: drop-shadow(0 0 14px rgba(255, 214, 160, 0.8)) blur(0); }
-  77.2%, 100% { opacity: 0; transform: scale(1.12); filter: drop-shadow(0 0 14px rgba(255, 214, 160, 0.8)) blur(6px); }
-}
+@keyframes i-bird { 0% { opacity: 0; transform: translateX(-14px); } 4%, 11% { opacity: 1; transform: translateX(0); } 14%, 100% { opacity: 0; transform: translateX(10px); } }
+@keyframes i-carriage { 0%, 11% { opacity: 0; transform: translateX(-10px); } 14%, 23% { opacity: 1; transform: translateX(0); } 26%, 100% { opacity: 0; transform: translateX(10px); } }
+@keyframes i-train { 0%, 23% { opacity: 0; transform: translateX(-10px); } 26%, 35% { opacity: 1; transform: translateX(0); } 38%, 100% { opacity: 0; transform: translateX(10px); } }
+@keyframes i-plane { 0%, 35% { opacity: 0; transform: translateX(-10px); } 38%, 47% { opacity: 1; transform: translateX(0); } 50%, 100% { opacity: 0; transform: translateX(10px); } }
+@keyframes i-car { 0%, 47% { opacity: 0; transform: translateX(-10px); } 50%, 58% { opacity: 1; transform: translateX(0); } 61%, 100% { opacity: 0; transform: translateX(10px); } }
+@keyframes i-phone { 0%, 58% { opacity: 0; transform: scale(0.96); } 61%, 67% { opacity: 1; transform: scale(1); } 71%, 100% { opacity: 0; transform: scale(1.06); } }
 
 /* small life inside each carrier (these loop on their own short clocks) */
-.intro .bob { animation: i-bob 0.56s ease-in-out infinite alternate; }
-.intro .wing { transform-box: view-box; transform-origin: 100px 69px; animation: i-flap 0.28s ease-in-out infinite alternate; }
+.intro .bob { animation: i-bob 0.5s ease-in-out infinite alternate; }
+.intro .wing { transform-box: view-box; transform-origin: 100px 69px; animation: i-flap 0.26s ease-in-out infinite alternate; }
 .intro .wing.far { animation-delay: -0.05s; }
 .intro .wheel { transform-box: view-box; animation: i-spin 0.5s linear infinite; }
-.intro .leg { transform-box: view-box; animation: i-gallop 0.3s ease-in-out infinite alternate; }
+.intro .leg { transform-box: view-box; animation: i-gallop 0.28s ease-in-out infinite alternate; }
 .intro .leg.b { animation-direction: alternate-reverse; }
+.intro .puff { transform-box: fill-box; transform-origin: center; animation: i-puff 0.8s ease-out infinite; }
+.intro .puff.p2 { animation-delay: -0.27s; }
+.intro .puff.p3 { animation-delay: -0.54s; }
 .intro .prop { transform-box: fill-box; transform-origin: center; animation: i-prop 0.08s linear infinite alternate; }
-@keyframes i-bob { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
+@keyframes i-bob { from { transform: translateY(-1.5px); } to { transform: translateY(1.5px); } }
 @keyframes i-flap { from { transform: scaleY(1); } to { transform: scaleY(-0.55); } }
 @keyframes i-spin { to { transform: rotate(360deg); } }
-@keyframes i-gallop { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
-.intro .puff { transform-box: fill-box; transform-origin: center; animation: i-puff 0.9s ease-out infinite; }
-.intro .puff.p2 { animation-delay: -0.3s; }
-.intro .puff.p3 { animation-delay: -0.6s; }
-.intro .rod { animation: i-rod 0.5s linear infinite; }
-@keyframes i-puff { 0% { transform: translate(0, 0) scale(0.4); opacity: 0.9; } 100% { transform: translate(-26px, -30px) scale(1.5); opacity: 0; } }
-@keyframes i-rod { 0% { transform: translate(0, -3px); } 25% { transform: translate(3px, 0); } 50% { transform: translate(0, 3px); } 75% { transform: translate(-3px, 0); } 100% { transform: translate(0, -3px); } }
+@keyframes i-gallop { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+@keyframes i-puff { 0% { transform: translate(0, 0) scale(0.4); opacity: 0.7; } 100% { transform: translate(-22px, -26px) scale(1.4); opacity: 0; } }
 @keyframes i-prop { from { transform: scaleY(1); } to { transform: scaleY(0.4); } }
 
 /* the note: the one thing that never leaves the frame */
@@ -157,73 +77,60 @@
 @keyframes i-env {
   0% { transform: translate(100px, 97px) scale(1); opacity: 0; }
   4% { opacity: 1; }
-  12.5% { transform: translate(100px, 97px) scale(1); }
-  15.5% { transform: translate(70px, 49px) scale(1); }
-  25% { transform: translate(70px, 49px) scale(1); }
-  28% { transform: translate(57px, 87px) scale(0.85); }
-  37.5% { transform: translate(57px, 87px) scale(0.85); }
-  40.5% { transform: translate(13px, 74px) scale(1); }
-  50% { transform: translate(13px, 74px) scale(1); }
-  53% { transform: translate(104px, 89px) scale(0.72); }
-  61% { transform: translate(104px, 89px) scale(0.72); }
-  65.5% { transform: translate(100px, 72px) scale(1.25); opacity: 1; }
-  68.5%, 100% { transform: translate(100px, 72px) scale(0.5); opacity: 0; }
+  11% { transform: translate(100px, 97px) scale(1); }
+  14% { transform: translate(70px, 49px) scale(1); }
+  23% { transform: translate(70px, 49px) scale(1); }
+  26% { transform: translate(57px, 87px) scale(0.85); }
+  35% { transform: translate(57px, 87px) scale(0.85); }
+  38% { transform: translate(13px, 74px) scale(1); }
+  47% { transform: translate(13px, 74px) scale(1); }
+  50% { transform: translate(104px, 89px) scale(0.72); }
+  58% { transform: translate(104px, 89px) scale(0.72); }
+  62% { transform: translate(100px, 72px) scale(1.15); opacity: 1; }
+  65%, 100% { transform: translate(100px, 72px) scale(0.5); opacity: 0; }
 }
 .screen-heart { opacity: 0; animation-name: i-screen-heart; }
-@keyframes i-screen-heart { 0%, 65.5% { opacity: 0; } 68.5%, 100% { opacity: 1; } }
-.screen-flash { opacity: 0; animation-name: i-screen-flash; }
-@keyframes i-screen-flash { 0%, 68.5% { opacity: 0; } 73% { opacity: 0.9; } 77%, 100% { opacity: 0; } }
+@keyframes i-screen-heart { 0%, 62% { opacity: 0; } 65%, 100% { opacity: 1; } }
 
-/* ── the union: the cover's two halves, then one heart ── */
+/* the union: the cover's two halves, then one heart */
 .intro-union {
   position: absolute; left: 50%; top: calc(var(--road) - var(--w) * 0.29); width: var(--w);
   transform: translate(-50%, -50%);
 }
 .intro-heart { display: block; width: 100%; overflow: visible; position: relative; }
-.intro .hearts { transform-box: view-box; transform-origin: 8px 6px; animation-name: i-hearts; }
+.intro .hearts { transform-box: view-box; transform-origin: 8px 6px; animation-name: i-hearts; animation-timing-function: ease-out; }
 @keyframes i-hearts {
-  0%, 71.9% { opacity: 0; transform: scale(0.32); }
-  77.2% { opacity: 1; transform: scale(1); }
-  86% { transform: scale(1); }
-  89.5% { transform: scale(1.08); }
-  93.9%, 100% { opacity: 1; transform: scale(1); }
+  0%, 67% { opacity: 0; transform: scale(0.6); }
+  73% { opacity: 1; transform: scale(1); }
+  84% { transform: scale(1); }
+  88% { transform: scale(1.05); }
+  92%, 100% { opacity: 1; transform: scale(1); }
 }
 .intro .half-l { animation-name: i-half-l; animation-timing-function: cubic-bezier(.55, 0, .35, 1); }
 .intro .half-r { animation-name: i-half-r; animation-timing-function: cubic-bezier(.55, 0, .35, 1); }
-@keyframes i-half-l { 0%, 78.9% { transform: translate(-1.8px, -1.3px); } 86%, 100% { transform: translate(0, 0); } }
-@keyframes i-half-r { 0%, 78.9% { transform: translate(1.8px, 1.3px); } 86%, 100% { transform: translate(0, 0); } }
+@keyframes i-half-l { 0%, 75% { transform: translate(-1.8px, -1.3px); } 84%, 100% { transform: translate(0, 0); } }
+@keyframes i-half-r { 0%, 75% { transform: translate(1.8px, 1.3px); } 84%, 100% { transform: translate(0, 0); } }
 .intro .seam { animation-name: i-seam; }
-@keyframes i-seam { 0%, 85.1% { opacity: 1; } 86.4%, 100% { opacity: 0; } }
+@keyframes i-seam { 0%, 83.5% { opacity: 1; } 85%, 100% { opacity: 0; } }
 .intro .path { transform-box: view-box; transform-origin: 8px 6px; animation-name: i-path; }
-@keyframes i-path { 0%, 75.4% { opacity: 1; transform: scaleY(1); } 84.2%, 100% { opacity: 0; transform: scaleY(0.2); } }
+@keyframes i-path { 0%, 72% { opacity: 1; transform: scaleY(1); } 82%, 100% { opacity: 0; transform: scaleY(0.2); } }
 
 .intro-glow {
-  position: absolute; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(0.4);
-  background: radial-gradient(closest-side, rgba(255, 111, 177, 0.65), rgba(255, 178, 122, 0.25) 55%, transparent);
+  position: absolute; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(0.5);
+  background: radial-gradient(closest-side, rgba(255, 111, 177, 0.5), rgba(255, 178, 122, 0.16) 55%, transparent);
   animation-name: i-glow;
 }
 @keyframes i-glow {
-  0%, 85.1% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
-  89.5% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+  0%, 83% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+  89% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
   100% { opacity: 0.7; transform: translate(-50%, -50%) scale(1); }
 }
 .intro-logo { position: absolute; left: 0; right: 0; top: 100%; margin-top: 18px; display: flex; justify-content: center; animation-name: i-logo; }
-@keyframes i-logo { 0%, 87.7% { opacity: 0; transform: translateY(10px); } 93.9%, 100% { opacity: 1; transform: translateY(0); } }
+@keyframes i-logo { 0%, 85% { opacity: 0; transform: translateY(8px); } 93%, 100% { opacity: 1; transform: translateY(0); } }
 
-/* cinematic letterbox that opens as the halves meet */
-.intro-bars::before, .intro-bars::after {
-  content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #07040f;
-  animation: i-bars var(--dur) both;
-}
-.intro-bars::before { top: 0; }
-.intro-bars::after { bottom: 0; }
-@keyframes i-bars { 0%, 84.2% { transform: scaleY(1); } 93%, 100% { transform: scaleY(0); } }
-.intro-bars::before { transform-origin: top; }
-.intro-bars::after { transform-origin: bottom; }
-
-/* ── later launches: the same ending, on its own. Halves meet, the name appears. ── */
-.intro.short { --dur: 1.5s; }
-.intro.short .intro-sky.night { animation: none; opacity: 1; }
+/* later launches: the same ending, on its own. Halves meet, the name appears. */
+.intro.short { --dur: 1.3s; }
+.intro.short .intro-sky::after { animation-name: s-warm; }
 .intro.short .hearts { animation-name: s-hearts; }
 .intro.short .half-l { animation-name: s-half-l; }
 .intro.short .half-r { animation-name: s-half-r; }
@@ -231,18 +138,19 @@
 .intro.short .path { animation-name: s-path; }
 .intro.short .intro-glow { animation-name: s-glow; }
 .intro.short .intro-logo { animation-name: s-logo; }
-@keyframes s-hearts { 0% { opacity: 0; transform: scale(0.85); } 18% { opacity: 1; transform: scale(1); } 50% { transform: scale(1); } 60% { transform: scale(1.07); } 72%, 100% { opacity: 1; transform: scale(1); } }
+@keyframes s-warm { 0%, 40% { opacity: 0; } 75%, 100% { opacity: 1; } }
+@keyframes s-hearts { 0% { opacity: 0; transform: scale(0.9); } 18% { opacity: 1; transform: scale(1); } 50% { transform: scale(1); } 60% { transform: scale(1.05); } 72%, 100% { opacity: 1; transform: scale(1); } }
 @keyframes s-half-l { 0%, 20% { transform: translate(-1.8px, -1.3px); } 50%, 100% { transform: translate(0, 0); } }
 @keyframes s-half-r { 0%, 20% { transform: translate(1.8px, 1.3px); } 50%, 100% { transform: translate(0, 0); } }
 @keyframes s-seam { 0%, 49% { opacity: 1; } 51%, 100% { opacity: 0; } }
 @keyframes s-path { 0%, 15% { opacity: 1; transform: scaleY(1); } 45%, 100% { opacity: 0; transform: scaleY(0.2); } }
-@keyframes s-glow { 0%, 48% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 62% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(1); } }
+@keyframes s-glow { 0%, 48% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); } 62% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); } 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(1); } }
 @keyframes s-logo { 0%, 45% { opacity: 0; transform: translateY(8px); } 70%, 100% { opacity: 1; transform: translateY(0); } }
 
 .intro-skip {
-  position: absolute; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: calc(9vh + 14px + env(safe-area-inset-bottom));
+  position: absolute; z-index: 2; right: max(16px, env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom));
   min-height: 44px; padding: 0 16px; border-radius: 999px; font-size: 13px; letter-spacing: 0.12em;
-  color: rgba(255, 243, 196, 0.8); background: rgba(18, 10, 36, 0.45); border: 1px solid rgba(255, 243, 196, 0.25);
-  animation: i-skip 0.6s 0.8s both ease-out;
+  color: rgba(255, 243, 196, 0.7); background: transparent; border: 1px solid rgba(255, 243, 196, 0.2);
+  animation: i-skip 0.5s 0.6s both ease-out;
 }
 @keyframes i-skip { from { opacity: 0; } to { opacity: 1; } }
