@@ -223,6 +223,14 @@ export function createDemoBackend(): Backend {
       });
     },
     async deleteMission(id) { write((db) => { db.missions = db.missions.filter((m) => m.id !== id); }); },
+    async tickObjective(id, objective, done) {
+      write((db) => {
+        const m = db.missions.find((x) => x.id === id);
+        if (!m) throw new Error('Mission not found');
+        m.objectives = m.objectives.map((o) => (o.id === objective ? { ...o, done } : o));
+        m.updated_at = nowIso();
+      });
+    },
     async revealMission(id) {
       write((db) => { const m = db.missions.find((x) => x.id === id); if (m && !m.unlocked_at) m.unlocked_at = nowIso(); });
     },

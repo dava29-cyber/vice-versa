@@ -16,7 +16,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     u ? { userId: u.id, email: u.email ?? '' } : null;
 
   async function uid(): Promise<string> {
-    const { data } = await sb.auth.getSession();
+    const { data, error } = await sb.auth.getSession();
+    if (error) throw Object.assign(new Error(error.message), { code: (error as { code?: string }).code });
     if (!data.session) throw new Error('Not signed in');
     return data.session.user.id;
   }
@@ -38,7 +39,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     mode: 'live',
 
     async getSession() {
-      const { data } = await sb.auth.getSession();
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw fail(error); // e.g. the token refresh had no signal: the store shows "offline"
       return toSession(data.session?.user);
     },
     onAuthChange(cb) {
@@ -147,6 +149,9 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async deleteMission(id) {
       check(await sb.from('missions').delete().eq('id', id));
+    },
+    async tickObjective(id, objective, done) {
+      check(await sb.rpc('tick_objective', { mission: id, objective, done }));
     },
     async revealMission(id, at) {
       check(await sb.rpc('reveal_mission', { mission: id, at_lat: at?.lat ?? null, at_lng: at?.lng ?? null }));

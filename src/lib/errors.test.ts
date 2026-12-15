@@ -11,6 +11,9 @@ describe('friendlyError', () => {
   it('keeps the messages the server wrote for people', () => {
     expect(friendlyError(new Error('Not enough mission cash yet'))).toBe('Not enough mission cash yet');
     expect(friendlyError({ message: 'That move is not available any more', code: 'P0001' })).toBe('That move is not available any more');
+    // our rules refuse with the "not allowed" code too, and still speak for themselves
+    expect(friendlyError({ message: 'That move is not available any more', code: '42501' })).toBe('That move is not available any more');
+    expect(friendlyError({ message: 'Still classified', code: '42501' })).toBe('Still classified');
   });
   it('explains sign-in problems', () => {
     expect(friendlyError(new Error('Invalid login credentials'))).toBe('Wrong email or password.');

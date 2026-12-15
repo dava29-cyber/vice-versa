@@ -6,7 +6,7 @@ import { canAfford, playerTotals, streakFrom, dayKey } from './stats';
 import { achievementsFor } from './achievements';
 import { dailyChallenges } from './daily';
 import { randomIdea } from './ideas';
-import { A, B, mkMission, mkWorld } from './fixtures';
+import { A, B, mkMission, mkMoney, mkWorld } from './fixtures';
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 const IDS = [A, B];
@@ -119,7 +119,7 @@ describe('stats', () => {
     expect(b.byCategory.romance).toBe(1);
     const a = playerTotals(world, A, NOW);
     expect(a.xp).toBe(400 + 15); // co-op reward + director bonus for the solo mission
-    expect(a.sent).toBe(3);
+    expect(a.sent).toBe(0); // the fixture's missions were never accepted: see 'a mission counts as sent…'
   });
   it('canAfford refuses when cash is short', () => {
     expect(canAfford(world, B, 2000)).toBe(true);
@@ -150,5 +150,36 @@ describe('daily + ideas', () => {
   });
   it('random idea respects category', () => {
     expect(randomIdea('heist', () => 0.5).category).toBe('heist');
+  });
+});
+
+describe('achievements the server can confirm', () => {
+  const NOON = new Date(2026, 11, 15, 12).getTime();
+  it('a mission counts as sent once the partner accepted it', () => {
+    const w = mkWorld({
+      missions: [
+        mkMission({ status: 'offered', accepted_at: null }),
+        mkMission({ status: 'declined', accepted_at: null }),
+        mkMission({ status: 'active', accepted_at: '2026-12-14T10:00:00Z' }),
+        mkMission({ status: 'completed', accepted_at: '2026-12-13T10:00:00Z', completed_at: '2026-12-13T12:00:00Z' }),
+      ],
+    });
+    expect(playerTotals(w, A, NOON).sent).toBe(2);
+  });
+  it('money days are the days you actually logged, not the dates you typed', () => {
+    const w = mkWorld({
+      money: [
+        mkMoney({ user_id: A, day: '2026-11-01', created_at: '2026-12-15T15:00:00Z' }),
+        mkMoney({ user_id: A, day: '2026-11-02', created_at: '2026-12-15T15:01:00Z' }),
+        mkMoney({ user_id: A, day: '2026-12-14', created_at: '2026-12-14T15:00:00Z' }),
+      ],
+    });
+    expect(playerTotals(w, A, NOON).moneyDays).toBe(2);
+  });
+  it('dailies claimed in one sitting make a one-day streak', () => {
+    const at = '2026-12-15T15:00:00Z';
+    const d = (day: string, key: string) => ({ id: day + key, crew_id: 'c1', user_id: A, day, challenge_key: key, xp: 30, cash: 50, proof_path: null, created_at: at });
+    const w = mkWorld({ dailies: [d('2026-12-14', 'a'), d('2026-12-15', 'b'), d('2026-12-16', 'c')] });
+    expect(playerTotals(w, A, NOON).streak).toBe(1);
   });
 });

@@ -35,7 +35,7 @@ describe('savings', () => {
     ]);
   });
   it('reports the change since the previous update, per account', () => {
-    expect(savingsChange(snaps)).toEqual({ total: 12600.5, change: 500, asOf: '2026-12-01', since: '2026-11-01', baselineOnly: false });
+    expect(savingsChange(snaps)).toEqual({ total: 12600.5, change: 500, asOf: '2026-12-01', since: '2026-10-15', baselineOnly: false }); // only A changed on Dec 1, last updated Oct 15
   });
   it('treats an account\'s first balance as its starting point, not as growth', () => {
     // David's account is added on a later day: the total jumps, but nothing was "saved"
@@ -66,5 +66,22 @@ describe('savings', () => {
     const w = mkWorld();
     expect(accountLabel(null, w)).toBe('Joint');
     expect(accountLabel(B, w)).toBe('Sam');
+  });
+});
+
+describe('savings changes per account', () => {
+  it("measures the change against each account's own previous update", () => {
+    const s = [snap(null, '2026-10-01', 8000), snap(A, '2026-11-20', 3000), snap(null, '2026-12-01', 8500)];
+    expect(savingsChange(s)).toMatchObject({ change: 500, since: '2026-10-01', baselineOnly: false });
+  });
+  it('a same-day correction of a starting balance is still the starting balance', () => {
+    const s = [
+      snap(null, '2026-10-01', 1000, '2026-10-01T10:00:00Z'),
+      snap(null, '2026-10-01', 1200, '2026-10-01T11:00:00Z'),
+    ];
+    expect(savingsChange(s)).toMatchObject({ total: 1200, change: null, baselineOnly: true });
+    expect(monthSavings(s, '2026-10')).toMatchObject({ end: 1200, growth: null, updatedThisMonth: true });
+    const later = [...s, snap(null, '2026-11-01', 1300)];
+    expect(accountChanges(later).map((c) => c.delta)).toEqual([null, null, 100]);
   });
 });

@@ -37,10 +37,15 @@ const ordered = (snaps: SavingsSnapshot[]) =>
  */
 export function accountChanges(snaps: SavingsSnapshot[]): { snap: SavingsSnapshot; delta: number | null }[] {
   const last = new Map<string, number>();
+  const firstDay = new Map<string, string>();
   return ordered(snaps).map((x) => {
-    const prev = last.get(keyOf(x));
-    last.set(keyOf(x), x.balance);
-    return { snap: x, delta: prev === undefined ? null : cents(x.balance - prev) };
+    const k = keyOf(x);
+    if (!firstDay.has(k)) firstDay.set(k, x.day);
+    const prev = last.get(k);
+    last.set(k, x.balance);
+    // every entry on an account's first day (a typo fixed that day included) sets the starting point
+    const baseline = prev === undefined || firstDay.get(k) === x.day;
+    return { snap: x, delta: baseline ? null : cents(x.balance - (prev as number)) };
   });
 }
 
@@ -55,9 +60,14 @@ export function savingsChange(snaps: SavingsSnapshot[]): {
   if (!snaps.length) return { total, change: null, asOf: null, since: null, baselineOnly: false };
   const changes = accountChanges(snaps);
   const asOf = changes[changes.length - 1].snap.day;
-  const days = [...new Set(changes.map((c) => c.snap.day))];
-  const since = days.length > 1 ? days[days.length - 2] : null;
   const latest = changes.filter((c) => c.snap.day === asOf);
+  // "since": the oldest previous update among the accounts that changed, so the line never claims a shorter span
+  const updated = new Set(latest.map((c) => keyOf(c.snap)));
+  const before = changes.filter((c) => c.snap.day < asOf);
+  const prevOfUpdated = before.filter((c) => updated.has(keyOf(c.snap)));
+  const lastDayOf = (k: string) => prevOfUpdated.filter((c) => keyOf(c.snap) === k).map((c) => c.snap.day).sort().at(-1);
+  const prevDays = [...updated].map(lastDayOf).filter((d): d is string => !!d).sort();
+  const since = prevDays[0] ?? before.map((c) => c.snap.day).sort().at(-1) ?? null;
   // several updates of one account that day: its change is last balance minus the balance before that day
   const byAccount = new Map<string, number | null>();
   for (const c of latest) {

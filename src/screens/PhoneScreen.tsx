@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useBusy } from '../lib/useBusy';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { Avatar } from '../components/Avatar';
@@ -45,24 +46,27 @@ export function PhoneScreen() {
   const owed = world.purchases.filter((p) => p.seller === uid && p.status === 'owned');
   const myGifts = world.gifts.filter((g) => g.recipient === uid && giftState(g, world) === 'unlocked');
   const owedGifts = world.gifts.filter((g) => g.giver === uid && giftState(g, world) === 'unlocked');
-  const cashInGift = async (id: string, text: string, giver: string) => {
+  // one tap, one purchase; the partner hears about it only once the server agreed
+  const [, guard] = useBusy();
+  const cashInGift = (id: string, text: string, giver: string) => guard(async () => {
     if (!confirm(`Cash in “${text}” now?`)) return;
-    await s.run(() => backend.redeemGift(id), 'Gift cashed in');
-    void backend.notify(giver, '🎁 Gift cashed in', `${me.name} is cashing in “${text}”. Time to deliver!`);
-  };
+    const ok = await s.run(async () => { await backend.redeemGift(id); return true; }, 'Gift cashed in');
+    if (ok) void backend.notify(giver, '🎁 Gift cashed in', `${me.name} is cashing in “${text}”. Time to deliver!`);
+  });
 
-  const buy = async (item: ShopItem) => {
+  const buy = (item: ShopItem) => guard(async () => {
     if (!canAfford(world, uid, item.price)) { s.toast(`Not enough cash. You need ${formatCash(item.price)}.`, 'bad'); return; }
     if (!confirm(`Buy “${item.title}” for ${formatCash(item.price)}?`)) return;
+    const ok = await s.run(async () => { await backend.buyItem(item.id); return true; }, 'Purchased! Find it in your vouchers.');
+    if (!ok) return;
     sfx.cash();
-    await s.run(() => backend.buyItem(item.id), 'Purchased! Find it in your vouchers.');
     void backend.notify(item.owner, 'Reward purchased 💸', `${me.name} bought “${item.title}”`);
-  };
-  const redeem = async (id: string, title: string, seller: string) => {
+  });
+  const redeem = (id: string, title: string, seller: string) => guard(async () => {
     if (!confirm(`Cash in “${title}” now?`)) return;
-    await s.run(() => backend.redeem(id), 'Voucher cashed in');
-    void backend.notify(seller, 'Voucher cashed in', `${me.name} is cashing in “${title}”. Time to deliver!`);
-  };
+    const ok = await s.run(async () => { await backend.redeem(id); return true; }, 'Voucher cashed in');
+    if (ok) void backend.notify(seller, 'Voucher cashed in', `${me.name} is cashing in “${title}”. Time to deliver!`);
+  });
 
   return (
     <div className="screen phone-screen">

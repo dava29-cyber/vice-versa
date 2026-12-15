@@ -69,7 +69,7 @@ export function playerTotals(world: World, userId: string, now = Date.now()): Pl
   for (const d of myDailies) {
     xp += d.xp;
     earned += d.cash;
-    activeDays.add(d.day);
+    activeDays.add(d.created_at ? dayKey(d.created_at) : d.day); // the day it was really done, as the server counts it
   }
 
   const myPurchases = world.purchases.filter((p) => p.buyer === userId);
@@ -83,14 +83,14 @@ export function playerTotals(world: World, userId: string, now = Date.now()): Pl
     level: levelInfo(xp),
     completed,
     failed,
-    sent: world.missions.filter((m) => m.created_by === userId).length,
+    sent: world.missions.filter((m) => m.created_by === userId && m.accepted_at).length, // only missions the partner took on
     successRate: completed + failed === 0 ? 1 : completed / (completed + failed),
     proofs,
     secrets,
     coop,
     dailies: myDailies.length,
     purchases: myPurchases.length,
-    moneyDays: new Set((world.money ?? []).filter((e) => e.user_id === userId).map((e) => e.day)).size,
+    moneyDays: new Set((world.money ?? []).filter((e) => e.user_id === userId).map((e) => (e.created_at ? dayKey(e.created_at) : e.day))).size,
     streak: streakFrom(activeDays, now),
     byCategory,
   };

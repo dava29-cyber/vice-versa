@@ -39,6 +39,8 @@ export interface Backend {
   deleteMission(id: string): Promise<void>;
   /** Reveal a secret mission for its player: the server checks the time, or that `at` is at the marker. */
   revealMission(id: string, at?: { lat: number; lng: number } | null): Promise<void>;
+  /** Tick or untick one objective on the mission as it is now (two phones never undo each other). */
+  tickObjective(id: string, objective: string, done: boolean): Promise<void>;
   updateProfile(patch: Partial<Profile>): Promise<void>;
   updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal' | 'savings_goal' | 'savings_goal_label'>>): Promise<void>;
 

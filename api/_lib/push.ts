@@ -17,6 +17,16 @@ export function adminClient(): SupabaseClient {
   });
 }
 
+/** Real browser push services only: the server never posts to an address a player made up. */
+export function isPushService(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === 'https:' && /(^|\.)(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export interface PushMessage { title: string; body: string; url?: string; tag?: string }
 
 /** Send to every phone a player has enabled. Forgets phones that unsubscribed. Returns how many got it. */
@@ -26,7 +36,7 @@ export async function pushToUser(admin: SupabaseClient, userId: string, msg: Pus
   const payload = JSON.stringify({ title: msg.title, body: msg.body, url: msg.url ?? '/', tag: msg.tag ?? msg.url ?? '/' });
   let sent = 0;
   await Promise.all(
-    (subs ?? []).map(async (s) => {
+    (subs ?? []).filter((s) => isPushService(s.endpoint)).map(async (s) => {
       try {
         await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60 * 60 * 24, urgency: 'high' });
         sent++;

@@ -147,7 +147,7 @@ export function CrewSetup() {
               <div className="field"><label>Together since (optional)</label><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
             </>
           ) : (
-            <div className="field"><label>Invite code</label><input className="input display-input" style={{ textTransform: 'uppercase', letterSpacing: '0.3em' }} maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} placeholder="ABC123" /></div>
+            <div className="field"><label>Invite code</label><input className="input display-input" style={{ textTransform: 'uppercase', letterSpacing: '0.3em' }} maxLength={8} value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} placeholder="ABCD2345" autoCapitalize="characters" autoCorrect="off" spellCheck={false} /></div>
           )}
           {msg && <div className="err">{msg}</div>}
           <button className="btn primary block" disabled={busy || (mode === 'join' && code.trim().length < 6)} onClick={go}>{busy ? 'Loading…' : mode === 'create' ? 'Start crew' : 'Join crew'}</button>

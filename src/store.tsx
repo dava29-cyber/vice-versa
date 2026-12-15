@@ -112,6 +112,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [position, setPosition] = useState<LatLng | null>(null);
   const lastSentPos = useRef<{ p: LatLng; t: number } | null>(null);
   const watchId = useRef<number | null>(null);
+  const unlocked = useRef(new Set<string>()); // gifts this phone already celebrated
   const unlocking = useRef(new Set<string>());
   const worldRef = useRef<World | null>(null);
   worldRef.current = world;
@@ -150,10 +151,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Gifts: the server opens a gift once it agrees the achievement is reached (it then stays open,
     // even if a streak breaks later). Celebrate only what the server confirmed.
     for (const g of newlyUnlockedGifts(w, uid)) {
-      if (unlocking.current.has('gift:' + g.id)) continue;
+      if (unlocking.current.has('gift:' + g.id) || unlocked.current.has(g.id)) continue;
       unlocking.current.add('gift:' + g.id);
       const title = achievementsFor(w, uid).find((a) => a.id === g.achievement_id)?.title ?? 'Achievement';
       void backend.unlockGift(g.id).then((text) => {
+        unlocked.current.add(g.id);
         void backend.notify(g.giver, '🎁 Gift unlocked', `${name(uid)} unlocked “${title}”. Time to deliver: ${text}`);
         if (first) return;
         sfx.levelUp();
@@ -170,7 +172,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     // First open in a new month: show last month's money recap once.
     const lastMonth = prevMonth(monthKey(new Date()));
-    if (localStorage.getItem(recapKey(uid)) !== lastMonth && w.money.some((e) => monthKey(e.day) === lastMonth)) {
+    if (localStorage.getItem(recapKey(uid)) !== lastMonth && (w.money.some((e) => monthKey(e.day) === lastMonth) || w.savings.some((x) => monthKey(x.day) === lastMonth))) {
       queue.push({ kind: 'month', month: lastMonth });
     }
     localStorage.setItem(recapKey(uid), lastMonth);
@@ -235,8 +237,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // boot + auth changes
   useEffect(() => {
     void refresh();
-    return backend.onAuthChange(() => {
-      setOverlays([]);
+    let who: string | null | undefined;
+    return backend.onAuthChange((sess) => {
+      const id = sess?.userId ?? null;
+      if (who !== undefined && id !== who) setOverlays([]);
+      who = id;
       void refresh();
     });
   }, [refresh]);
@@ -280,6 +285,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       toast(friendlyError(e), 'bad');
       if (isNetworkError(e)) setOffline(true);
+      else void refresh(); // undo anything shown optimistically
       return undefined;
     }
   }, [refresh, toast]);
@@ -300,7 +306,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return;
     }
     const patch = applyAction(m, action, uid, Date.now(), extra);
-    await run(async () => {
+    const ok = await run(async () => {
       await backend.patchMission(m.id, patch);
       const after = { ...m, ...patch } as Mission;
       const myName = me?.name ?? 'Your partner';
@@ -315,7 +321,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case 'approve': notifyIds(recipientsOf(m, ids), 'MISSION PASSED', `“${m.title}” approved: +${m.xp_reward} XP, +$${m.cash_reward}`, m.id); break;
         case 'reject': notifyIds([m.submitted_by], 'Proof rejected', `${myName} wants another attempt at “${m.title}”`, m.id); break;
       }
+      return true;
     });
+    if (!ok) return;
     if (action === 'accept') { sfx.open(); toast('Mission started. Good luck.', 'good'); }
     if (action === 'decline') sfx.failed();
   }, [session, world, me, run, notifyIds, toast]);
@@ -339,7 +347,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const objectives = m.objectives.map((o) => (o.id === oid ? { ...o, done: !o.done } : o));
     sfx.tap();
     setWorld((w) => w && { ...w, missions: w.missions.map((x) => (x.id === m.id ? { ...x, objectives } : x)) });
-    await run(() => backend.patchMission(m.id, { objectives }));
+    const done = !!objectives.find((o) => o.id === oid)?.done;
+    await run(() => backend.tickObjective(m.id, oid, done));
   }, [run]);
 
   // location: watch while the app is open; share with partner if enabled; unlock secrets on arrival
@@ -366,10 +375,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!isLocked(m, session.userId, Date.now()) || unlocking.current.has(m.id)) continue;
       if (distanceM(position, { lat: m.lat, lng: m.lng }) <= m.radius_m) {
         unlocking.current.add(m.id);
-        sfx.levelUp();
-        toast('Secret mission unlocked!', 'good');
-        void run(() => backend.revealMission(m.id, position));
-        openMission(m.id);
+        void run(async () => { await backend.revealMission(m.id, position); return true; }).then((ok) => {
+          if (!ok) { unlocking.current.delete(m.id); return; }
+          sfx.levelUp();
+          toast('Secret mission unlocked!', 'good');
+          openMission(m.id);
+        });
       }
     }
   }, [position, me, world, session, run, toast]);

@@ -103,7 +103,7 @@ export function ProgressScreen() {
         <Stat label="Missions passed" value={totals.completed} />
         <Stat label="Success rate" value={`${Math.round(totals.successRate * 100)}%`} />
         <Stat label="Streak" value={`${totals.streak}d`} accent="var(--orange)" />
-        <Stat label="Missions sent" value={totals.sent} />
+        <Stat label="Sent &amp; taken on" value={totals.sent} />
         <Stat label="Photo proofs" value={totals.proofs} />
         <Stat label="Cash earned" value={formatCash(totals.earned)} accent="var(--cash)" />
       </div>
