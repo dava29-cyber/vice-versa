@@ -219,22 +219,33 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- Start a new crew and join it.
-create or replace function public.create_crew(crew_name text, started date)
-returns public.crews
-language plpgsql security definer set search_path = public as $$
-declare c public.crews; code text; i int;
+-- A fresh invite code: 8 characters from 32 symbols (40 bits), from the server's secure random source.
+create or replace function public.new_invite_code() returns text
+language plpgsql volatile set search_path = public as $$
+declare code text; b bytea; i int;
 begin
-  if auth.uid() is null then raise exception 'Not signed in'; end if;
   loop
+    b := uuid_send(gen_random_uuid());
     code := '';
-    for i in 1..6 loop
-      code := code || substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + floor(random() * 32)::int, 1);
+    -- bytes 6 and 8 carry the uuid's version and variant bits: skip them
+    foreach i in array array[0, 1, 2, 3, 4, 5, 10, 11] loop
+      code := code || substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 1 + (get_byte(b, i) % 32), 1);
     end loop;
     exit when not exists (select 1 from public.crews where invite_code = code);
   end loop;
+  return code;
+end $$;
+
+-- Start a new crew and join it. A player belongs to one crew.
+create or replace function public.create_crew(crew_name text, started date)
+returns public.crews
+language plpgsql security definer set search_path = public as $$
+declare c public.crews;
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  if public.my_crew() is not null then raise exception 'You''re already in a crew' using errcode = '42501'; end if;
   insert into public.crews (name, invite_code, started_on)
-  values (coalesce(nullif(crew_name, ''), 'Our City'), code, started)
+  values (coalesce(nullif(crew_name, ''), 'Our City'), public.new_invite_code(), started)
   returning * into c;
   update public.profiles set crew_id = c.id where id = auth.uid();
   return c;
@@ -247,12 +258,30 @@ language plpgsql security definer set search_path = public as $$
 declare c public.crews; members int;
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
-  select * into c from public.crews where invite_code = upper(trim(code));
-  if c.id is null then raise exception 'No crew with that code'; end if;
-  select count(*) into members from public.profiles where crew_id = c.id and id <> auth.uid();
-  if members >= 2 then raise exception 'That crew is already full'; end if;
+  if public.my_crew() is not null then raise exception 'You''re already in a crew' using errcode = '42501'; end if;
+  -- the row lock makes two people joining at the same moment take turns
+  select * into c from public.crews where invite_code = upper(trim(code)) for update;
+  if c.id is not null then
+    select count(*) into members from public.profiles where crew_id = c.id;
+  end if;
+  -- one answer for "no such code" and "full", so guessing can't find live codes
+  if c.id is null or members >= 2 then raise exception 'That code doesn''t work. Check it with your partner.'; end if;
   update public.profiles set crew_id = c.id where id = auth.uid();
+  if members + 1 >= 2 then
+    -- full now: retire the code, so it lets nobody in later
+    perform set_config('vv.trusted', 'on', true);
+    update public.crews set invite_code = public.new_invite_code() where id = c.id returning * into c;
+    perform set_config('vv.trusted', '', true);
+  end if;
   return c;
+end $$;
+
+-- crews that were already full before codes were retired
+do $$ begin
+  perform set_config('vv.trusted', 'on', true);
+  update public.crews cr set invite_code = public.new_invite_code()
+    where length(cr.invite_code) < 8 and (select count(*) from public.profiles p where p.crew_id = cr.id) >= 2;
+  perform set_config('vv.trusted', '', true);
 end $$;
 
 grant execute on function public.my_crew() to authenticated;
@@ -545,7 +574,9 @@ begin
       + 15 * (select count(*) from missions where crew_id = c and status = 'completed' and created_by = uid and assignee is not null)
       + coalesce((select sum(d.xp) from daily_completions d where d.user_id = uid and d.crew_id = c), 0);
   while 50 * lvl * (lvl + 1) <= total_xp loop lvl := lvl + 1; end loop;
-  select array(select jsonb_array_elements_text(r->'days')::date union select day from daily_completions where user_id = uid and crew_id = c)
+  -- a daily counts on the day it was really done (its server timestamp), so claiming three at once is one day
+  select array(select jsonb_array_elements_text(r->'days')::date
+               union select (created_at at time zone zone)::date from daily_completions where user_id = uid and crew_id = c)
     into days;
   d := (now() at time zone zone)::date;
   if not d = any(days) then d := d - 1; end if;
@@ -553,9 +584,9 @@ begin
   return r - 'days' - 'mission_xp' || jsonb_build_object(
     'xp', total_xp, 'level', lvl, 'streak', streak,
     'proofs', (select count(*) from missions where crew_id = c and status = 'completed' and submitted_by = uid and proof_path is not null),
-    'sent', (select count(*) from missions where crew_id = c and created_by = uid),
+    'sent', (select count(*) from missions where crew_id = c and created_by = uid and accepted_at is not null),
     'dailies', (select count(*) from daily_completions where crew_id = c and user_id = uid),
-    'money_days', (select count(distinct day) from money_entries where crew_id = c and user_id = uid),
+    'money_days', (select count(distinct (created_at at time zone zone)::date) from money_entries where crew_id = c and user_id = uid),
     'purchases', (select count(*) from purchases where crew_id = c and buyer = uid));
 end $$;
 
@@ -738,6 +769,18 @@ begin
   on conflict (user_id, day, challenge_key) do nothing;
 end $$;
 
+-- Tick one objective on the row as it is now (the mission rules still apply: this runs as the player).
+create or replace function public.tick_objective(mission uuid, objective text, done boolean) returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  update missions m set objectives = (
+    select coalesce(jsonb_agg(case when o->>'id' = tick_objective.objective then jsonb_set(o, '{done}', to_jsonb(tick_objective.done)) else o end
+                              order by n), '[]'::jsonb)
+    from jsonb_array_elements(m.objectives) with ordinality t(o, n))
+  where m.id = tick_objective.mission;
+  if not found then raise exception 'Mission not found'; end if;
+end $$;
+
 -- Crews: the invite code is the server's.
 create or replace function public.crews_guard_update() returns trigger
 language plpgsql as $$
@@ -759,7 +802,7 @@ begin
     'public.reveal_mission(uuid, float8, float8)', 'public.set_gift(uuid, text, text, boolean)', 'public.delete_gift(uuid)',
     'public.unlock_gift(uuid, text)', 'public.redeem_gift(uuid)', 'public.buy_item(uuid)', 'public.redeem_purchase(uuid)',
     'public.complete_daily(date, text)', 'public.player_progress(uuid, text)', 'public.achievement_reached(uuid, text, text)',
-    'public.cash_balance(uuid)'] loop
+    'public.cash_balance(uuid)', 'public.tick_objective(uuid, text, boolean)', 'public.new_invite_code()'] loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
@@ -768,6 +811,7 @@ end $$;
 revoke execute on function public.player_progress(uuid, text) from authenticated;
 revoke execute on function public.achievement_reached(uuid, text, text) from authenticated;
 revoke execute on function public.cash_balance(uuid) from authenticated;
+revoke execute on function public.new_invite_code() from authenticated;
 
 -- ───────────────────────── storage (photos) ─────────────────────────
 -- Files live at photos/<crew id>/<user id>/<file>.jpg and only your crew can see them.
@@ -775,6 +819,9 @@ revoke execute on function public.cash_balance(uuid) from authenticated;
 insert into storage.buckets (id, name, public)
 values ('photos', 'photos', false)
 on conflict (id) do nothing;
+-- photos only: images up to 10 MB (the app sends compressed JPEGs well under that)
+update storage.buckets set file_size_limit = 10485760, allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/heic']
+  where id = 'photos';
 
 drop policy if exists photos_crew_read on storage.objects;
 create policy photos_crew_read on storage.objects for select to authenticated

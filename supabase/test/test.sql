@@ -15,7 +15,7 @@ set role authenticated;
 -- Alex creates a crew
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 create temp table code_holder as select invite_code, id from public.create_crew('Love City', '2024-02-14');
-do $$ begin assert (select length(invite_code) from code_holder) = 6, 'six-char code'; end $$;
+do $$ begin assert (select length(invite_code) from code_holder) = 8, 'eight-character code'; end $$;
 -- Sam joins
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select public.join_crew((select lower(invite_code) from code_holder));
@@ -26,7 +26,7 @@ insert into public.missions (crew_id, created_by, assignee, category, title)
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 do $$ begin
   begin perform public.join_crew((select invite_code from code_holder)); raise exception 'should have failed';
-  exception when others then assert sqlerrm like '%full%', 'full crew refused: ' || sqlerrm; end;
+  exception when others then assert sqlerrm like '%code doesn''t work%', 'full crew refused, without saying the code exists: ' || sqlerrm; end;
 end $$;
 do $$ begin assert (select count(*) from public.missions) = 0, 'intruder sees no missions'; end $$;
 do $$ begin assert (select count(*) from public.profiles) = 1, 'intruder sees only self'; end $$;
@@ -252,6 +252,62 @@ do $$ begin assert (select count(*) from public.daily_completions) = 1 and (sele
 select pg_temp.refused($$select public.complete_daily((now() at time zone 'UTC')::date, 'not-a-challenge')$$, 'made-up challenge');
 select pg_temp.refused($$select public.complete_daily('2026-01-01', 'water')$$, 'a day long gone');
 select pg_temp.refused($$insert into public.daily_completions (crew_id, user_id, day, challenge_key, xp, cash) values ((select id from code_holder), auth.uid(), '2026-12-15', 'zz', 200, 500)$$, 'insert a daily directly');
+
+-- ── crews: one crew per player, and a full crew's code is dead ──
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.refused($$select public.create_crew('Second home', null)$$, 'a player in a crew starts another');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.refused($$select public.join_crew((select invite_code from code_holder))$$, 'a player in a crew joins again');
+reset role;
+do $$ begin
+  assert (select invite_code from public.crews where id = (select id from code_holder)) <> (select invite_code from code_holder),
+    'the code changes once the crew is full, so an old code lets nobody in later';
+  assert (select length(invite_code) from public.crews where id = (select id from code_holder)) = 8, 'eight-character codes';
+end $$;
+set role authenticated;
+
+-- ── achievements can't be bought with rows you write now and delete later ──
+create or replace function pg_temp.key_for(u uuid, d date) returns text language sql as $$
+  select k from unnest(array['voice-note','selfie','water','compliment','walk','note','cook','phone-free','song','memory','chore',
+    'stretch','plan','thanks','hug','new-thing','photo-walk','gif','bed','question','dance']) k
+  where public.daily_challenge_xp(u, d, k) is not null limit 1 $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+insert into public.money_entries (crew_id, user_id, day, kind, amount)
+  select (select id from code_holder), auth.uid(), date '2000-01-01' + g, 'spent', 1 from generate_series(0, 24) g;
+insert into public.missions (crew_id, created_by, assignee, category, title)
+  select (select id from code_holder), auth.uid(), '11111111-1111-1111-1111-111111111111', 'date', 'Spam ' || g from generate_series(1, 12) g;
+select public.complete_daily((now() at time zone 'UTC')::date + o, pg_temp.key_for(auth.uid(), (now() at time zone 'UTC')::date + o))
+  from generate_series(-1, 1) o;
+reset role;
+set request.jwt.claim.sub = '';
+do $$ begin
+  assert not public.achievement_reached('22222222-2222-2222-2222-222222222222', 'money', 'America/New_York'),
+    '25 back-dated money entries typed in today are one day of logging, not 25';
+  assert not public.achievement_reached('22222222-2222-2222-2222-222222222222', 'sent', 'America/New_York'),
+    'missions nobody accepted do not count as sent';
+  assert not public.achievement_reached('22222222-2222-2222-2222-222222222222', 'streak3', 'Pacific/Kiritimati'),
+    'three dailies claimed in one sitting are not a three-day streak, whatever the time zone';
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+delete from public.missions where title like 'Spam %';
+delete from public.money_entries where day < '2001-01-01';
+
+-- ── objectives: two phones ticking at once both count ──
+reset role;
+set request.jwt.claim.sub = '';
+insert into public.missions (crew_id, created_by, assignee, category, title, status, accepted_at, objectives)
+  values ((select id from code_holder), '22222222-2222-2222-2222-222222222222', null, 'heist', 'Two-phone heist', 'active', now(),
+          '[{"id":"o1","text":"One","done":false},{"id":"o2","text":"Two","done":false}]');
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select public.tick_objective((select id from public.missions where title = 'Two-phone heist'), 'o1', true);
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select public.tick_objective((select id from public.missions where title = 'Two-phone heist'), 'o2', true);
+do $$ begin assert (select objectives from public.missions where title = 'Two-phone heist')
+  = '[{"id":"o1","text":"One","done":true},{"id":"o2","text":"Two","done":true}]'::jsonb, 'both ticks kept'; end $$;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select pg_temp.refused($$select public.tick_objective((select id from public.missions where title = 'Two-phone heist'), 'o1', false)$$, 'outsider ticks');
 
 -- ── the outsider: sees nothing, can touch nothing ──
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
