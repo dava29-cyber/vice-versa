@@ -194,6 +194,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return loading.current;
     }
     const job = (async () => {
+      // The phone knows it has no connection: say so now rather than after the client's retries.
+      // (The demo keeps everything on the phone, so it carries on.)
+      if (backend.mode !== 'demo' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setOffline(true);
+        setPhase((p) => (p === 'boot' || p === 'signed-out' ? 'offline' : p));
+        return;
+      }
       try {
         const s = await backend.getSession();
         setSession(s);
