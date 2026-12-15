@@ -24,9 +24,12 @@ It runs on iPhone as a home-screen app (a PWA), so it doesn't need the App Store
 | **Wanted stars** | Heat rises as a deadline gets close. Overdue missions become **MISSION FAILED**. |
 | **Progression** | XP → levels → ranks (Tourist → Local → Hustler → Street Legend → Heartbreaker → City Icon → Living Legend → Immortal), 19 achievements, streaks, career stats, and a head-to-head comparison. |
 | **Daily challenges** | Three per player per day, different for each of you. They reset at midnight. |
+| **My places** | Phone → *My places* → *Add a place*: search an address or drag the map, then name it and pick a kind (home, work, gym, hobby, food, other). Both of your places show on the map in your own colour, and the Mission Planner offers them under *Your places*. |
+| **Gifts for achievements** | In Stats, switch to your partner's achievements and tap *Set a gift* on one they haven't unlocked yet. Turn on *Surprise* and they only see "🎁 Gift waiting". When they unlock it, a **GIFT UNLOCKED** screen appears on their phone and the gift lands in their Phone as a voucher to cash in. |
 | **Reward Shop** | Each of you stocks rewards ("20-min massage — $800"). Your partner buys them with mission cash and cashes in the voucher whenever they like. |
 | **Bank (real money)** | Each of you logs what you **made** and **spent** each day, with a category and note. You see the day's totals for each of you, the month so far, a savings goal, and a chart of what you saved or overspent each day. |
-| **Monthly recap** | The first time you open the app in a new month, a cinematic **MONTH COMPLETE** screen shows how much you saved together, how much each of you made and spent, the biggest spending category, your best day, and the comparison with the month before. Past months stay in *Monthly reports*. |
+| **Savings** | The Bank's Savings card shows the money you already have put away: the latest balance of each account (Joint, David, Aislinn) and the total, the change since the last update, a small growth chart, and a savings goal with a name (for example "Japan trip, $20,000"). Tap **Update balance** whenever you check your bank; only the newest balance of each account counts. |
+| **Monthly recap** | The first time you open the app in a new month, a cinematic **MONTH COMPLETE** screen shows how much you saved together, how much each of you made and spent, the biggest spending category, your best day, your savings at the end of the month and how much they grew, and the comparison with the month before. Past months stay in *Monthly reports*. |
 | **Money reminders** | At about 9pm New York time, a push reminds whichever of you hasn't logged today's money yet. On the 1st, you both get a push that the monthly recap is ready. |
 | **Memories** | Every proof photo is kept in a gallery. |
 | **Cinematics** | Incoming-call screen for new missions, letterboxed MISSION PASSED / FAILED screens, rank-up screen, synthesized sound effects. |
@@ -42,7 +45,7 @@ never stored separately, so the two phones can't disagree.
 ## Try it right now (demo mode)
 
 With no backend configured, the app runs in **demo mode**: a sample crew ("David" and "Aislinn",
-with missions around Manhattan and Brooklyn and about eleven weeks of sample money) stored only in that browser. Open it in **two tabs** and play one player in each (tap
+with missions around Manhattan and Brooklyn and about eleven weeks of sample money, sample places, gifts and savings) stored only in that browser. Open it in **two tabs** and play one player in each (tap
 the yellow *Demo* tag on the map to switch). Send a mission in one tab and the other tab
 "rings".
 
