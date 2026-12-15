@@ -2,7 +2,9 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
 import { backend, type NewMission, type Session } from './backend';
-import type { Mission, PlaceKind, Profile, World } from './game/types';
+import type { Gift, Mission, PlaceKind, Profile, World } from './game/types';
+import { newlyUnlockedGifts } from './game/gifts';
+import { achievementsFor } from './game/achievements';
 import {
   allowedActions, applyAction, approverOf, isCoop, isLocked, participantsOf, recipientsOf, sweepExpired,
   type ActionExtra, type MissionAction,
@@ -20,7 +22,8 @@ export type Overlay =
   | { kind: 'passed'; mission: Mission }
   | { kind: 'failed'; mission: Mission }
   | { kind: 'levelup'; level: number }
-  | { kind: 'month'; month: string };
+  | { kind: 'month'; month: string }
+  | { kind: 'gift'; gift: Gift; achievement: string };
 
 export interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info' }
 
@@ -128,6 +131,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       else if (m.status === 'active' && m.created_by === uid && !isCoop(m) && m.accepted_at) toast(`${name(m.assignee)} accepted “${m.title}”`, 'good');
       else if (m.status === 'declined' && m.created_by === uid) toast(`${name(m.assignee)} declined “${m.title}”`, 'bad');
       else if (m.status === 'completed' && m.created_by === uid) toast(`“${m.title}” complete`, 'good');
+    }
+
+    // Gifts: record the unlock once (so it survives a relocking achievement), then celebrate it.
+    for (const g of newlyUnlockedGifts(w, uid)) {
+      void backend.patchGift(g.id, { unlocked_at: new Date().toISOString() }).catch(() => {});
+      const k = `gift:${g.id}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      if (first) continue;
+      const title = achievementsFor(w, uid).find((a) => a.id === g.achievement_id)?.title ?? 'Achievement';
+      queue.push({ kind: 'gift', gift: g, achievement: title });
+      void backend.notify(g.giver, '🎁 Gift unlocked', `${name(uid)} unlocked “${title}”. Time to deliver: ${g.text}`);
     }
     localStorage.setItem(seenKey(uid), JSON.stringify([...seen].slice(-2000)));
 

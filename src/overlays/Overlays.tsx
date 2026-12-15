@@ -39,6 +39,7 @@ function OverlayView({ o }: { o: Overlay }) {
     case 'failed': return <Failed o={o} />;
     case 'levelup': return <LevelUp level={o.level} />;
     case 'month': return <MonthRecap month={o.month} />;
+    case 'gift': return <GiftUnlocked o={o} />;
   }
 }
 
@@ -122,6 +123,27 @@ function LevelUp({ level }: { level: number }) {
         <div className="display levelup-num sunset-text">{level}</div>
         <div className="display" style={{ fontSize: 34 }}>{rankTitle(level)}</div>
         <div className="hud mute tap-hint">Tap to continue</div>
+      </div>
+    </div>
+  );
+}
+
+function GiftUnlocked({ o }: { o: Extract<Overlay, { kind: 'gift' }> }) {
+  const { world, dismissOverlay, setTab } = useStore();
+  const from = world?.profiles.find((p) => p.id === o.gift.giver) ?? null;
+  useEffect(() => { sfx.levelUp(); }, []);
+  return (
+    <div className="ov ov-cinema ov-gift" onClick={dismissOverlay}>
+      <div className="ov-center" onClick={(e) => e.stopPropagation()}>
+        <div className="gift-burst"><Icon name="gift" size={64} /></div>
+        <div className="hud" style={{ letterSpacing: '0.4em', color: 'var(--gold)' }}>Gift unlocked</div>
+        <div className="hud dim" style={{ marginTop: 6 }}>{o.achievement}</div>
+        <div className="display gift-text">{o.gift.text}</div>
+        <div className="row hud dim" style={{ gap: 8, justifyContent: 'center' }}><Avatar p={from} size={26} /> From {from?.name ?? 'your partner'}</div>
+        <div className="row" style={{ gap: 10, marginTop: 20, justifyContent: 'center' }}>
+          <button className="btn ghost" onClick={() => { dismissOverlay(); setTab('phone'); }}>See vouchers</button>
+          <button className="btn primary" onClick={dismissOverlay}>Continue</button>
+        </div>
       </div>
     </div>
   );

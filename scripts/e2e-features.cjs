@@ -53,6 +53,34 @@ const ok = (k, v) => { results[k] = v; };
     await david.click('.composer .icon-btn[aria-label="Close"]').catch(() => david.keyboard.press('Escape'));
   }
 
+  if (want('gifts')) {
+    // David promises Aislinn a gift for "Big Spender" (buy something in the Reward Shop)
+    await david.bringToFront();
+    await david.click('.tab >> text=Stats');
+    await david.click('.seg-btn >> text=Aislinn');
+    await david.click('.ach:has-text("Big Spender") >> text=Set a gift');
+    await david.fill('.gift-sheet input', 'Movie night, my treat');
+    await david.click('.gift-sheet .btn.primary');
+    await david.waitForTimeout(500);
+    // Aislinn sees the promised gift on her own achievement
+    await aislinn.bringToFront();
+    await aislinn.waitForTimeout(800);
+    await aislinn.click('.tab >> text=Stats');
+    ok('giftLine', (await aislinn.textContent('.ach:has-text("Big Spender")')).includes('Movie night, my treat'));
+    // she unlocks it by buying something in David's shop
+    await aislinn.click('.tab >> text=Phone');
+    await aislinn.click('.shop-item .btn.good >> nth=0');
+    await aislinn.waitForSelector('.ov-gift', { timeout: 8000 }).then(() => ok('giftOverlay', true)).catch(() => ok('giftOverlay', false));
+    await aislinn.waitForTimeout(600);
+    await aislinn.screenshot({ path: SHOTS + '/f-gift-unlocked.png' });
+    if (await aislinn.$('.ov-gift')) await aislinn.click('.ov-gift .btn.primary');
+    await aislinn.waitForTimeout(400);
+    ok('giftVoucher', !!(await aislinn.$('.voucher.gift:has-text("Movie night, my treat")')));
+    await aislinn.click('.voucher.gift:has-text("Movie night, my treat") >> text=Cash in');
+    await aislinn.waitForTimeout(600);
+    ok('giftRedeemed', !(await aislinn.$('.voucher.gift:has-text("Movie night, my treat")')));
+  }
+
   console.log(JSON.stringify({ results, errors }, null, 1));
   await browser.close();
   const pass =

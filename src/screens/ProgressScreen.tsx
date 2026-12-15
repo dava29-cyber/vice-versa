@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { achievementsFor } from '../game/achievements';
@@ -9,6 +9,9 @@ import { Avatar } from '../components/Avatar';
 import { XpBar } from '../components/XpBar';
 import { Icon } from '../components/Icon';
 import { sfx } from '../lib/sound';
+import { giftFor, giftState } from '../game/gifts';
+import { Sheet } from '../components/Sheet';
+import type { Achievement } from '../game/achievements';
 
 export function ProgressScreen() {
   const s = useStore();
@@ -16,7 +19,11 @@ export function ProgressScreen() {
   const uid = session?.userId ?? '';
   const today = dayKey(Date.now());
   const pt = useMemo(() => (world && partner ? playerTotals(world, partner.id) : null), [world, partner]);
-  const achievements = useMemo(() => (world ? achievementsFor(world, uid) : []), [world, uid]);
+  const [whose, setWhose] = useState<'me' | 'partner'>('me');
+  const [giftFor_, setGiftFor] = useState<Achievement | null>(null);
+  const showPartner = whose === 'partner' && !!partner;
+  const achUser = showPartner ? partner!.id : uid;
+  const achievements = useMemo(() => (world ? achievementsFor(world, achUser) : []), [world, achUser]);
   if (!world || !totals || !me) return null;
 
   const challenges = dailyChallenges(uid, today);
@@ -101,17 +108,72 @@ export function ProgressScreen() {
       </div>
 
       <div className="section-title">Achievements <span className="mute">· {unlocked}/{achievements.length}</span></div>
+      {partner && (
+        <div className="seg" style={{ marginBottom: 10 }}>
+          <button className={`seg-btn hud ${!showPartner ? 'on' : ''}`} onClick={() => setWhose('me')}>Mine</button>
+          <button className={`seg-btn hud ${showPartner ? 'on' : ''}`} onClick={() => setWhose('partner')}>{partner.name}</button>
+        </div>
+      )}
+      {showPartner && <div className="dim" style={{ fontSize: 14, marginBottom: 10 }}>Promise {partner!.name} a real gift for an achievement. It lands in their vouchers the moment they unlock it.</div>}
       <div className="ach-grid">
-        {achievements.map((a) => (
-          <div key={a.id} className={`ach ${a.unlocked ? 'on' : ''}`}>
-            <div className="ach-ico"><Icon name={a.icon} size={24} /></div>
-            <div className="hud" style={{ fontSize: 14, lineHeight: 1.1 }}>{a.title}</div>
-            <div className="dim" style={{ fontSize: 12, lineHeight: 1.2 }}>{a.desc}</div>
-            {!a.unlocked && <XpBar progress={a.progress / a.target} height={3} />}
-          </div>
-        ))}
+        {achievements.map((a) => {
+          const g = giftFor(world, achUser, a.id);
+          const state = g ? giftState(g, world) : null;
+          return (
+            <div key={a.id} className={`ach ${a.unlocked ? 'on' : ''} ${g ? 'has-gift' : ''}`}>
+              <div className="ach-ico"><Icon name={a.icon} size={24} /></div>
+              <div className="hud" style={{ fontSize: 14, lineHeight: 1.1 }}>{a.title}</div>
+              <div className="dim" style={{ fontSize: 12, lineHeight: 1.2 }}>{a.desc}</div>
+              {!a.unlocked && <XpBar progress={a.progress / a.target} height={3} />}
+              {g && (
+                <div className="ach-gift">
+                  <Icon name={state === 'redeemed' ? 'check' : 'gift'} size={13} />
+                  <span>{!showPartner && g.surprise && state === 'waiting' ? 'Gift waiting' : g.text}</span>
+                </div>
+              )}
+              {showPartner && !a.unlocked && (
+                <button className="ach-gift-btn hud" onClick={() => setGiftFor(a)}>{g ? 'Edit gift' : 'Set a gift'}</button>
+              )}
+            </div>
+          );
+        })}
       </div>
+      {giftFor_ && partner && <GiftSheet a={giftFor_} recipient={partner.id} recipientName={partner.name} onClose={() => setGiftFor(null)} />}
     </div>
+  );
+}
+
+function GiftSheet({ a, recipient, recipientName, onClose }: { a: Achievement; recipient: string; recipientName: string; onClose: () => void }) {
+  const s = useStore();
+  const existing = giftFor(s.world!, recipient, a.id);
+  const [text, setText] = useState(existing?.text ?? '');
+  const [surprise, setSurprise] = useState(existing?.surprise ?? false);
+  const save = async () => {
+    await s.run(() => backend.setGift({ recipient, achievement_id: a.id, text: text.trim(), surprise }), 'Gift set');
+    void backend.notify(recipient, '🎁 A gift is waiting', surprise
+      ? `${s.me?.name ?? 'Your partner'} hid a surprise behind “${a.title}”`
+      : `Unlock “${a.title}” to get: ${text.trim()}`);
+    onClose();
+  };
+  return (
+    <Sheet onClose={onClose}>
+      <div className="sheet-body gift-sheet">
+        <div className="hud dim">Gift for {recipientName}</div>
+        <div className="display" style={{ fontSize: 28 }}>{a.title}</div>
+        <div className="dim" style={{ fontSize: 14 }}>{a.desc}</div>
+        <div className="col" style={{ marginTop: 12 }}>
+          <div className="field"><label>The gift</label>
+            <input className="input" maxLength={80} placeholder="e.g. Dinner anywhere you like" value={text} onChange={(e) => setText(e.target.value)} /></div>
+          <div className="toggle-row" onClick={() => setSurprise(!surprise)}>
+            <Icon name="eye" />
+            <div className="grow"><div style={{ fontWeight: 600 }}>Keep it a surprise</div><div className="dim" style={{ fontSize: 13 }}>{recipientName} only sees “Gift waiting” until it unlocks</div></div>
+            <span className={`toggle ${surprise ? 'on' : ''}`} />
+          </div>
+          <button className="btn primary block" disabled={!text.trim()} onClick={save}>{existing ? 'Save gift' : 'Promise this gift'}</button>
+          {existing && <button className="btn ghost block" onClick={async () => { await s.run(() => backend.deleteGift(existing.id), 'Gift removed'); onClose(); }}>Remove gift</button>}
+        </div>
+      </div>
+    </Sheet>
   );
 }
 

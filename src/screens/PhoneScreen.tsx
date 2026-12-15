@@ -14,6 +14,7 @@ import { enablePush, pushState, type PushState, isIos, isStandalone } from '../l
 import { isMuted, setMuted, sfx } from '../lib/sound';
 import type { ShopItem } from '../game/types';
 import { placeIcon } from '../game/places';
+import { giftState } from '../game/gifts';
 
 const COLORS = ['#ff7eb6', '#ffa26b', '#ffd47a', '#6ff2b2', '#6fe3e8', '#5ec8ff', '#b99bff', '#ffffff'];
 
@@ -42,6 +43,13 @@ export function PhoneScreen() {
   const myShop = world.shop.filter((i) => i.owner === uid);
   const myVouchers = world.purchases.filter((p) => p.buyer === uid && p.status === 'owned');
   const owed = world.purchases.filter((p) => p.seller === uid && p.status === 'owned');
+  const myGifts = world.gifts.filter((g) => g.recipient === uid && giftState(g, world) === 'unlocked');
+  const owedGifts = world.gifts.filter((g) => g.giver === uid && giftState(g, world) === 'unlocked');
+  const cashInGift = async (id: string, text: string, giver: string) => {
+    if (!confirm(`Cash in “${text}” now?`)) return;
+    await s.run(() => backend.patchGift(id, { redeemed_at: new Date().toISOString() }), 'Gift cashed in');
+    void backend.notify(giver, '🎁 Gift cashed in', `${me.name} is cashing in “${text}”. Time to deliver!`);
+  };
 
   const buy = async (item: ShopItem) => {
     if (!canAfford(world, uid, item.price)) { s.toast(`Not enough cash. You need ${formatCash(item.price)}.`, 'bad'); return; }
@@ -129,8 +137,21 @@ export function PhoneScreen() {
         {shopTab === 'buy' && theirShop.length === 0 && <div className="dim hud" style={{ gridColumn: '1/-1', padding: 12 }}>{partner?.name ?? 'Your partner'} hasn't stocked their shop yet.</div>}
       </div>
 
-      {(myVouchers.length > 0 || owed.length > 0) && <div className="section-title">Vouchers</div>}
+      {(myVouchers.length > 0 || owed.length > 0 || myGifts.length > 0 || owedGifts.length > 0) && <div className="section-title">Vouchers</div>}
       <div className="col">
+        {myGifts.map((g) => (
+          <div key={g.id} className="voucher gift card">
+            <Icon name="gift" size={24} color="var(--gold)" />
+            <div className="grow"><div className="hud" style={{ fontSize: 16 }}>{g.text}</div><div className="dim" style={{ fontSize: 13 }}>Gift from {partner?.name ?? 'your partner'} for an achievement</div></div>
+            <button className="btn sm primary" onClick={() => cashInGift(g.id, g.text, g.giver)}>Cash in</button>
+          </div>
+        ))}
+        {owedGifts.map((g) => (
+          <div key={g.id} className="voucher gift card owed">
+            <Icon name="gift" size={24} color="var(--pink)" />
+            <div className="grow"><div className="hud" style={{ fontSize: 16 }}>{g.text}</div><div className="dim" style={{ fontSize: 13 }}>{partner?.name ?? 'Your partner'} earned this gift. You owe it</div></div>
+          </div>
+        ))}
         {myVouchers.map((p) => (
           <div key={p.id} className="voucher card">
             <Icon name="ticket" size={24} color="var(--gold)" />
