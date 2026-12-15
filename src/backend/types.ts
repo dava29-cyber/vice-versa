@@ -1,3 +1,5 @@
+import type { GameKind, GameMatch } from '../arcade/types';
+import type { SeaMove, Ship } from '../arcade/sea';
 import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot } from '../game/types';
 
 export interface Session {
@@ -77,6 +79,25 @@ export interface Backend {
   /** Correct one of your own balance updates (the account stays the same). */
   updateSavings(id: string, patch: Partial<Omit<NewSavings, 'owner'>>): Promise<void>;
   deleteSavings(id: string): Promise<void>;
+
+  /** Challenge the partner. Returns the new game's id. */
+  inviteGame(kind: GameKind, start?: object): Promise<string>;
+  answerGame(id: string, accept: boolean): Promise<void>;
+  /** Cancel an invite, or give up (the other player wins). */
+  leaveGame(id: string): Promise<void>;
+  /** A pool shot or Skyline block, made on top of move number `atSeq`. */
+  gameMove(id: string, atSeq: number, move: unknown, state: unknown, nextTurn: string, winner?: string | null): Promise<void>;
+  soloScore(kind: GameKind, score: number): Promise<void>;
+  seaPlace(id: string, ships: Ship[]): Promise<void>;
+  /** The server resolves the shot against the hidden fleet. */
+  seaFire(id: string, cell: number): Promise<SeaMove>;
+  /** My own fleet, and both fleets once the game is over. */
+  seaFleets(id: string): Promise<{ player: string; ships: Ship[] }[]>;
+  /** Fresh copy of one game, straight from the server. */
+  getGame(id: string): Promise<GameMatch | null>;
+  /** Calls `cb` with the game each time it changes (fast path while a game is open), and tells the other
+   *  phone this player is looking at it (`here`), so moves don't also send a push to someone watching. */
+  watchGame(id: string, me: string, cb: (m: GameMatch) => void): { stop: () => void; here: (uid: string) => boolean };
 
   savePushSubscription(sub: PushSubscriptionJSON): Promise<void>;
   /** Push notification to another player. Never throws. */

@@ -1,10 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
+import type { GameMatch } from '../arcade/types';
 import type { Crew, Gift, Mission, MoneyEntry, Profile, SavingsSnapshot, World } from '../game/types';
 
 const CREW_TABLES = [
   'missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles', 'places', 'gifts', 'savings_snapshots',
-  'room_items',
+  'room_items', 'game_matches',
 ] as const;
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
@@ -79,7 +80,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const cid = me.crew_id;
       // one round trip for everything, including the sealed content the server lets only its author read
       // (my own secret missions and surprise gifts)
-      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, missionSecrets, giftSecrets] = await Promise.all([
+      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, games, missionSecrets, giftSecrets] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
@@ -91,6 +92,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         sb.from('gifts').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('savings_snapshots').select('*').eq('crew_id', cid).order('day'),
         sb.from('room_items').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('game_matches').select('*').eq('crew_id', cid).order('updated_at', { ascending: false }).limit(80),
         sb.from('mission_secrets').select('*').eq('crew_id', cid),
         sb.from('gift_secrets').select('*').eq('crew_id', cid),
       ]);
@@ -119,6 +121,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         gifts: (check(gifts) as Gift[]).map((g) => (gs.has(g.id) && !g.text ? { ...g, text: gs.get(g.id) as string } : g)),
         savings: (check(savings) as SavingsSnapshot[]).map((x) => ({ ...x, balance: Number(x.balance) })),
         room: check(room),
+        games: check(games) as GameMatch[],
       } as World;
     },
     subscribe(cid, cb) {
@@ -254,6 +257,56 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async deleteSavings(id) {
       check(await sb.from('savings_snapshots').delete().eq('id', id));
+    },
+
+    async inviteGame(kind, start) {
+      return String(check(await sb.rpc('game_invite', { kind, start: start ?? {} })));
+    },
+    async answerGame(id, accept) {
+      check(await sb.rpc('game_answer', { match: id, accept }));
+    },
+    async leaveGame(id) {
+      check(await sb.rpc('game_leave', { match: id }));
+    },
+    async gameMove(id, atSeq, move, state, nextTurn, winner) {
+      check(await sb.rpc('game_move', { match: id, at_seq: atSeq, move, new_state: state, next_turn: nextTurn, won: winner ?? null }));
+    },
+    async soloScore(kind, score) {
+      check(await sb.rpc('game_solo', { kind, score }));
+    },
+    async seaPlace(id, ships) {
+      check(await sb.rpc('sea_place', { match: id, ships }));
+    },
+    async seaFire(id, cell) {
+      return check(await sb.rpc('sea_fire', { match: id, cell })) as never;
+    },
+    async seaFleets(id) {
+      return (check(await sb.from('game_secrets').select('player, ships').eq('match_id', id)) ?? []) as never;
+    },
+    async getGame(id) {
+      return check(await sb.from('game_matches').select('*').eq('id', id).maybeSingle()) as GameMatch | null;
+    },
+    watchGame(id, me, cb) {
+      const ch = sb.channel('game-' + id, { config: { presence: { key: me } } });
+      ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'game_matches', filter: `id=eq.${id}` }, (p) => cb(p.new as GameMatch));
+      ch.on('presence', { event: 'sync' }, () => {});
+      const show = () => {
+        if (document.visibilityState === 'visible') void ch.track({ at: Date.now() }).catch(() => {});
+        else void ch.untrack().catch(() => {});
+      };
+      let joined = false;
+      ch.subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        show();
+        // after a dropped connection, fetch what was missed
+        if (joined) void backend.getGame(id).then((m) => m && cb(m)).catch(() => {});
+        joined = true;
+      });
+      document.addEventListener('visibilitychange', show);
+      return {
+        stop: () => { document.removeEventListener('visibilitychange', show); void sb.removeChannel(ch); },
+        here: (uid) => uid in ch.presenceState(),
+      };
     },
 
     async savePushSubscription(sub) {

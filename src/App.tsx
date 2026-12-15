@@ -20,6 +20,8 @@ import { sfx } from './lib/sound';
 
 // the map library is most of the app's weight: sign-in and the intro do not wait for it
 const MapScreen = lazy(() => import('./screens/MapScreen').then((m) => ({ default: m.MapScreen })));
+// the games load when you first open the arcade
+const Arcade = lazy(() => import('./arcade/Arcade'));
 
 export default function App() {
   const s = useStore();
@@ -80,6 +82,7 @@ function Game({ deferMap }: { deferMap: boolean }) {
       {backend.mode === 'demo' && !picking && tab === 'map' && <div className="demo-tag hud" onClick={() => backend.switchPlayer?.()}>Demo · playing as {s.me?.name} ⇄</div>}
 
       {s.safehouse && <Safehouse />}
+      {s.arcade && <Suspense fallback={<div className="arcade-loading" />}><Arcade /></Suspense>}
       {s.composer.open && <Composer key={JSON.stringify(s.composer.preset ?? {}).length} />}
       {s.openMissionId && !picking && <MissionSheet />}
       {s.placeDraft && !picking && <PlaceSheet />}

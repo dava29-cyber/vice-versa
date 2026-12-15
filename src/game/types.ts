@@ -1,3 +1,4 @@
+import type { GameMatch } from '../arcade/types';
 export type Category = 'errand' | 'romance' | 'date' | 'adventure' | 'challenge' | 'heist';
 
 export type MissionStatus =
@@ -189,4 +190,6 @@ export interface World {
   gifts: Gift[];
   savings: SavingsSnapshot[];
   room: RoomItem[];
+  /** Arcade games, newest first. */
+  games: GameMatch[];
 }

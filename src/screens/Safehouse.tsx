@@ -104,6 +104,9 @@ export function Safehouse() {
       return;
     }
     sfx.tap();
+    // the arcade machines open the arcade; the pool table racks up a game of 8-Ball
+    if (def.slot === 'arcade') { s.openArcade({ view: 'hub' }); return; }
+    if (def.key === 'pool_table') { s.openArcade({ view: 'start', game: 'pool' }); return; }
     if (def.slot === 'safe') { setCaption({ title: def.name, text: `Saved together: ${formatMoney(savingsTotal(world.savings))}.${credit}`, slot: def.slot }); return; }
     setCaption({ title: def.name, text: `${def.blurb}${credit}`, slot: def.slot });
   };

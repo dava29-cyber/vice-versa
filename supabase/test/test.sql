@@ -372,6 +372,90 @@ set role authenticated;
 set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
 select pg_temp.refused($$select public.buy_room_item('rug_neon')$$, 'buy without a crew');
 
+-- ── arcade: turns, order and hidden fleets are kept by the server ──
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+create temp table sea_ids (id uuid);
+grant all on sea_ids to authenticated;
+insert into sea_ids select public.game_invite('sea');
+select pg_temp.refused($$select public.game_invite('sea')$$, 'a second Sea Battle while one is on');
+select pg_temp.refused($$select public.game_invite('chess')$$, 'a game that doesn''t exist');
+select pg_temp.refused($$insert into public.game_matches (crew_id, game, created_by) values (public.my_crew(), 'pool', auth.uid())$$, 'insert a game directly');
+select pg_temp.refused($$update public.game_matches set winner = auth.uid()$$, 'declare yourself the winner');
+select pg_temp.refused($$select public.sea_place((select id from sea_ids), '[{"r":0,"c":0,"len":5,"dir":"h"},{"r":0,"c":2,"len":4,"dir":"v"},{"r":5,"c":0,"len":3,"dir":"h"},{"r":6,"c":0,"len":3,"dir":"h"},{"r":8,"c":0,"len":2,"dir":"h"}]')$$, 'overlapping ships');
+select pg_temp.refused($$select public.sea_place((select id from sea_ids), '[{"r":0,"c":6,"len":5,"dir":"h"},{"r":2,"c":0,"len":4,"dir":"v"},{"r":5,"c":5,"len":3,"dir":"h"},{"r":6,"c":5,"len":3,"dir":"h"},{"r":8,"c":5,"len":2,"dir":"h"}]')$$, 'a ship off the board');
+select pg_temp.refused($$select public.sea_place((select id from sea_ids), '[{"r":0,"c":0,"len":5,"dir":"h"},{"r":2,"c":0,"len":5,"dir":"v"},{"r":5,"c":5,"len":3,"dir":"h"},{"r":6,"c":5,"len":3,"dir":"h"},{"r":8,"c":5,"len":2,"dir":"h"}]')$$, 'two carriers');
+select pg_temp.refused($$select public.sea_place((select id from sea_ids), '[{"r":0.5,"c":0,"len":5,"dir":"h"},{"r":2,"c":0,"len":4,"dir":"v"},{"r":5,"c":5,"len":3,"dir":"h"},{"r":6,"c":5,"len":3,"dir":"h"},{"r":8,"c":5,"len":2,"dir":"h"}]')$$, 'half a row');
+select pg_temp.refused($$select public.sea_place((select id from sea_ids), '[{"r":0,"c":0,"len":5,"dir":"h"}]')$$, 'one ship');
+-- the challenger may place while waiting for an answer
+select public.sea_place((select id from sea_ids), '[{"r":0,"c":0,"len":5,"dir":"h"},{"r":1,"c":0,"len":4,"dir":"h"},{"r":2,"c":0,"len":3,"dir":"h"},{"r":3,"c":0,"len":3,"dir":"h"},{"r":4,"c":0,"len":2,"dir":"h"}]');
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 50)$$, 'fire before the game starts');
+
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.game_matches) + (select count(*) from public.game_secrets) = 0, 'outsider sees no games'; end $$;
+select pg_temp.refused($$select public.game_answer((select id from sea_ids), true)$$, 'outsider accepts');
+
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.refused($$select public.sea_place((select id from sea_ids), '[{"r":5,"c":0,"len":5,"dir":"h"},{"r":6,"c":0,"len":4,"dir":"h"},{"r":7,"c":0,"len":3,"dir":"h"},{"r":8,"c":0,"len":3,"dir":"h"},{"r":9,"c":0,"len":2,"dir":"h"}]')$$, 'place before accepting');
+select public.game_answer((select id from sea_ids), true);
+do $$ begin assert (select status from public.game_matches where id = (select id from sea_ids)) = 'setup', 'waiting for the fleets'; end $$;
+do $$ begin assert (select count(*) from public.game_secrets) = 0, 'the other fleet is hidden'; end $$;
+select public.sea_place((select id from sea_ids), '[{"r":5,"c":0,"len":5,"dir":"h"},{"r":6,"c":0,"len":4,"dir":"h"},{"r":7,"c":0,"len":3,"dir":"h"},{"r":8,"c":0,"len":3,"dir":"h"},{"r":9,"c":0,"len":2,"dir":"h"}]');
+select pg_temp.refused($$select public.sea_place((select id from sea_ids), '[{"r":5,"c":0,"len":5,"dir":"h"},{"r":6,"c":0,"len":4,"dir":"h"},{"r":7,"c":0,"len":3,"dir":"h"},{"r":8,"c":0,"len":3,"dir":"h"},{"r":9,"c":0,"len":2,"dir":"h"}]')$$, 'move the fleet after placing');
+do $$ begin assert (select status = 'active' and turn = '22222222-2222-2222-2222-222222222222' from public.game_matches where id = (select id from sea_ids)), 'both fleets out: the challenger fires first'; end $$;
+do $$ begin assert (select count(*) from public.game_secrets) = 1 and (select player from public.game_secrets) = auth.uid(), 'only my own fleet'; end $$;
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 0)$$, 'fire out of turn');
+
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (public.sea_fire((select id from sea_ids), 99))->>'hit' = 'false', 'water'; end $$;
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 50)$$, 'fire twice in a row');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (public.sea_fire((select id from sea_ids), 0))->>'hit' = 'true', 'a hit'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 99)$$, 'the same cell again');
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 100)$$, 'off the map');
+-- the challenger sinks everything; the other player keeps missing
+do $$
+declare cells int[] := array[50,51,52,53,54, 60,61,62,63, 70,71,72, 80,81,82, 90,91]; miss int := 10; r jsonb; i int;
+begin
+  for i in 1 .. array_length(cells, 1) loop
+    perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+    r := public.sea_fire((select id from sea_ids), cells[i]);
+    assert r->>'hit' = 'true', 'hit ' || cells[i];
+    if cells[i] = 54 then assert jsonb_array_length(r->'sunk') = 5, 'carrier sunk and revealed'; end if;
+    exit when i = array_length(cells, 1);
+    perform set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+    perform public.sea_fire((select id from sea_ids), 40 + i);
+  end loop;
+end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (select status = 'done' and winner = '22222222-2222-2222-2222-222222222222' from public.game_matches where id = (select id from sea_ids)), 'last ship sunk: game over'; end $$;
+do $$ begin assert (select count(*) from public.game_secrets) = 2, 'after the game both fleets are shown'; end $$;
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 33)$$, 'fire after the end');
+
+-- pool and Skyline: the phone works out the shot, the server keeps turns and order
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+truncate sea_ids;
+insert into sea_ids select public.game_invite('pool', '{"balls": []}');
+select pg_temp.refused($$select public.game_move((select id from sea_ids), 0, '{}', '{}', '11111111-1111-1111-1111-111111111111')$$, 'move before an answer');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select public.game_answer((select id from sea_ids), true);
+select pg_temp.refused($$select public.game_move((select id from sea_ids), 0, '{}', '{}', auth.uid())$$, 'move out of turn');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.refused($$select public.game_move((select id from sea_ids), 3, '{}', '{}', auth.uid())$$, 'move on an old table');
+select pg_temp.refused($$select public.game_move((select id from sea_ids), 0, '{}', '{}', '33333333-3333-3333-3333-333333333333')$$, 'hand the turn to an outsider');
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 1)$$, 'fire in a pool game');
+select public.game_move((select id from sea_ids), 0, '{"shot": 1}', '{"balls": [1]}', '11111111-1111-1111-1111-111111111111');
+do $$ begin assert (select seq = 1 and turn = '11111111-1111-1111-1111-111111111111' and state = '{"balls": [1]}' from public.game_matches where id = (select id from sea_ids)), 'shot taken, turn passes'; end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select public.game_leave((select id from sea_ids));
+do $$ begin assert (select status = 'done' and winner = '22222222-2222-2222-2222-222222222222' from public.game_matches where id = (select id from sea_ids)), 'resigning hands the win over'; end $$;
+select public.game_leave(public.game_invite('skyline'));
+do $$ begin assert (select status from public.game_matches where game = 'skyline' and mode = 'duel') = 'declined', 'a cancelled invite'; end $$;
+select public.game_solo('skyline', 42);
+select pg_temp.refused($$select public.game_solo('skyline', 999999)$$, 'an impossible score');
+select pg_temp.refused($$select public.game_solo('sea', 3)$$, 'solo Sea Battle');
+
 -- ── invite codes: ten wrong guesses an hour, then a wait ──
 set request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
 do $$ begin
@@ -392,7 +476,7 @@ set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 do $$ begin assert (select count(*) from public.missions) + (select count(*) from public.places) + (select count(*) from public.gifts)
   + (select count(*) from public.savings_snapshots) + (select count(*) from public.money_entries) + (select count(*) from public.purchases)
   + (select count(*) from public.shop_items) + (select count(*) from public.daily_completions) + (select count(*) from public.mission_secrets)
-  + (select count(*) from public.gift_secrets) + (select count(*) from storage.objects) + (select count(*) from public.room_items) = 0, 'outsider sees none'; end $$;
+  + (select count(*) from public.gift_secrets) + (select count(*) from storage.objects) + (select count(*) from public.room_items) + (select count(*) from public.game_matches) + (select count(*) from public.game_secrets) = 0, 'outsider sees none'; end $$;
 select pg_temp.refused($$insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'work', 1, 1)$$, 'outsider writes a place');
 select pg_temp.refused($$select public.buy_item((select id from shop_items limit 1))$$, 'outsider buys');
 select pg_temp.refused($$select public.reveal_mission('00000000-0000-0000-0000-000000000000')$$, 'outsider reveals');
@@ -401,7 +485,9 @@ set request.jwt.claim.sub = '';
 set role anon;
 select pg_temp.refused($$select public.join_crew('ABCDEF')$$, 'anonymous calls a function');
 select pg_temp.refused($$select public.buy_room_item('rug_neon')$$, 'anonymous buys for a room');
+select pg_temp.refused($$select public.game_invite('sea')$$, 'anonymous starts a game');
+select pg_temp.refused($$select * from public.game_secrets$$, 'anonymous reads fleets');
 select pg_temp.refused($$select * from public.missions$$, 'anonymous reads');
 reset role;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 11, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 12, 'realtime tables'; end $$;
 select 'ALL SQL TESTS PASSED' as result;
