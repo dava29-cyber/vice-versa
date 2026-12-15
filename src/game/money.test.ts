@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayTotals, formatMoney, loggedMonths, monthSummary, prevMonth, totalsOf } from './money';
+import { dayTotals, formatMoney, formatMoneyCompact, loggedMonths, monthSummary, prevMonth, totalsOf } from './money';
 import { A, B, mkMission, mkMoney, mkWorld } from './fixtures';
 
 describe('money', () => {
@@ -55,5 +55,15 @@ describe('money', () => {
     expect(formatMoney(1654.2)).toBe('$1,654.20');
     expect(formatMoney(-300)).toBe('−$300');
     expect(formatMoney(25, { sign: true })).toBe('+$25');
+  });
+});
+
+describe('formatMoneyCompact', () => {
+  it('keeps everyday amounts exact and shortens only the huge ones', () => {
+    expect(formatMoneyCompact(2426.18)).toBe('$2,426.18');
+    expect(formatMoneyCompact(99999.99)).toBe('$99,999.99');
+    expect(formatMoneyCompact(249339.7)).toBe('$249.3K');
+    expect(formatMoneyCompact(1237047.89)).toBe('$1.24M');
+    expect(formatMoneyCompact(-987654.32)).toBe('−$987.7K');
   });
 });

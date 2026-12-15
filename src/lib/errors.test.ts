@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { friendlyError, isNetworkError } from './errors';
+
+describe('friendlyError', () => {
+  it('turns a dropped connection into a plain instruction, whatever the browser calls it', () => {
+    for (const m of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.', 'TypeError: Failed to fetch']) {
+      expect(friendlyError(new TypeError(m))).toBe('No connection. Check your internet and try again.');
+      expect(isNetworkError(new TypeError(m))).toBe(true);
+    }
+  });
+  it('keeps the messages the server wrote for people', () => {
+    expect(friendlyError(new Error('Not enough mission cash yet'))).toBe('Not enough mission cash yet');
+    expect(friendlyError({ message: 'That move is not available any more', code: 'P0001' })).toBe('That move is not available any more');
+  });
+  it('explains sign-in problems', () => {
+    expect(friendlyError(new Error('Invalid login credentials'))).toBe('Wrong email or password.');
+    expect(friendlyError(new Error('User already registered'))).toBe('That email already has a player. Sign in instead.');
+    expect(friendlyError(new Error('Email not confirmed'))).toBe('Confirm your email first: open the link we sent you.');
+    expect(friendlyError(new Error('email rate limit exceeded'))).toBe('Too many tries. Wait a minute and try again.');
+    expect(friendlyError(new Error('JWT expired'))).toBe('Your session expired. Sign in again.');
+  });
+  it('never shows database internals', () => {
+    expect(friendlyError({ message: 'new row violates row-level security policy for table "missions"', code: '42501' })).toBe("That isn't yours to change.");
+    expect(friendlyError({ message: 'permission denied for function buy_item', code: '42501' })).toBe("That isn't yours to change.");
+    expect(friendlyError({ message: 'duplicate key value violates unique constraint "gifts_pkey"', code: '23505' })).toBe('That is already saved.');
+    expect(friendlyError({ message: 'value too long for type character varying(60)', code: '22001' })).toBe('That is too long. Shorten it and try again.');
+    expect(friendlyError({ message: 'insert or update on table "x" violates foreign key constraint "y"', code: '23503' })).toBe('That was just changed on the other phone. Try again in a moment.');
+    expect(friendlyError({ message: 'syntax error at or near "select"', code: '42601' })).toBe('Something went wrong. Try again.');
+  });
+  it('has something to say about nothing', () => {
+    expect(friendlyError(undefined)).toBe('Something went wrong. Try again.');
+    expect(friendlyError('plain string')).toBe('plain string');
+  });
+});

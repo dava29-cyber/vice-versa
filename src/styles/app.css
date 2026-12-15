@@ -512,3 +512,21 @@
 .boot-heart { margin-bottom: 18px; }
 .onboard-heart { margin: 0 auto 16px; flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .cover-heart .cover-path rect { animation: none; } }
+
+.offline-bar {
+  position: fixed; z-index: 95; top: calc(var(--safe-top) + 6px); left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 999px; font-size: 12px; letter-spacing: 0.06em; white-space: nowrap;
+  color: #ffe9a8; background: rgba(40, 24, 8, 0.88); border: 1px solid rgba(255, 210, 63, 0.45);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: none;
+}
+
+/* big numbers and long names never push the layout sideways */
+.money-trio > div { min-width: 0; }
+.money-big { font-size: clamp(16px, 5.8vw, 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person-row > .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-row > span:not(.grow) { white-space: nowrap; }
+@media (max-width: 360px) {
+  .person-row > span:not(.grow) { font-size: 12px !important; }
+  .person-row { gap: 7px; }
+  .btn { letter-spacing: 0.06em; padding-left: 12px; padding-right: 12px; }
+}

@@ -27,8 +27,10 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     return p.crew_id;
   }
 
-  function check<T>(res: { data: T; error: { message: string } | null }): T {
-    if (res.error) throw new Error(res.error.message);
+  /** Keep the Postgres code with the message, so the UI can tell our own rule messages from plumbing. */
+  const fail = (e: { message: string; code?: string }) => Object.assign(new Error(e.message), { code: e.code });
+  function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
+    if (res.error) throw fail(res.error);
     return res.data;
   }
 
@@ -45,11 +47,11 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async signIn(email, password) {
       const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw new Error(error.message);
+      if (error) throw fail(error);
     },
     async signUp(email, password, name) {
       const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name } } });
-      if (error) throw new Error(error.message);
+      if (error) throw fail(error);
       return { needsConfirm: !data.session };
     },
     async signOut() {
@@ -165,7 +167,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         contentType: blob.type || 'image/jpeg',
         cacheControl: '31536000',
       });
-      if (error) throw new Error(error.message);
+      if (error) throw fail(error);
       return path;
     },
     async photoUrl(path) {

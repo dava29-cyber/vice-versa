@@ -1,6 +1,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
+import { friendlyError, isNetworkError } from './lib/errors';
 import { backend, type NewMission, type Session } from './backend';
 import type { Gift, Mission, PlaceKind, Profile, World } from './game/types';
 import { newlyUnlockedGifts } from './game/gifts';
@@ -22,7 +23,7 @@ function holds(w: World | null, id: string): boolean {
 }
 
 export type Tab = 'map' | 'jobs' | 'bank' | 'progress' | 'phone';
-export type Phase = 'boot' | 'signed-out' | 'no-crew' | 'ready';
+export type Phase = 'boot' | 'signed-out' | 'no-crew' | 'ready' | 'offline';
 
 export type Overlay =
   | { kind: 'incoming'; mission: Mission }
@@ -44,6 +45,8 @@ export interface PickRequest {
 
 interface Store {
   phase: Phase;
+  /** The last refresh could not reach the server: what is on screen may be out of date. */
+  offline: boolean;
   session: Session | null;
   me: Profile | null;
   partner: Profile | null;
@@ -89,6 +92,7 @@ const recapKey = (uid: string) => `vv-recap-${uid}`;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>('boot');
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [session, setSession] = useState<Session | null>(null);
   const [world, setWorld] = useState<World | null>(null);
   const [myProfile, setMyProfile] = useState<Profile | null>(null);
@@ -204,11 +208,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setWorld(w);
         setMyProfile(w.profiles.find((p) => p.id === s.userId) ?? null);
         setPhase('ready');
+        setOffline(false);
         detectEvents(w, s.userId);
       } catch (e) {
         console.error(e);
-        toast((e as Error).message || 'Connection problem', 'bad');
-        setPhase((p) => (p === 'boot' ? 'signed-out' : p));
+        if (isNetworkError(e)) {
+          // keep whatever is on screen; a signed-in player is never sent back to the sign-in form for a bad signal
+          setOffline(true);
+          setPhase((p) => (p === 'boot' ? 'offline' : p));
+        } else {
+          toast(friendlyError(e), 'bad');
+          setPhase((p) => (p === 'boot' || p === 'offline' ? 'signed-out' : p));
+        }
       }
     })();
     loading.current = job;
@@ -228,6 +239,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       void refresh();
     });
   }, [refresh]);
+
+  // the network comes and goes: catch up the moment it is back, and keep trying while the first load is stuck
+  useEffect(() => {
+    const on = () => void refresh();
+    const off = () => setOffline(true);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    const retry = phase === 'offline' ? setInterval(on, 5000) : undefined;
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); clearInterval(retry); };
+  }, [refresh, phase]);
 
   // realtime + resume
   const crewId = world?.crew.id;
@@ -256,7 +277,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await refresh();
       return r;
     } catch (e) {
-      toast((e as Error).message, 'bad');
+      toast(friendlyError(e), 'bad');
+      if (isNetworkError(e)) setOffline(true);
       return undefined;
     }
   }, [refresh, toast]);
@@ -364,7 +386,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [pickLocation, position, tab]);
 
   const value: Store = {
-    phase, session, me, partner, world, totals, position,
+    phase, offline, session, me, partner, world, totals, position,
     tab, setTab: (t) => { sfx.tap(); setTab(t); },
     openMissionId, openMission,
     composer,

@@ -146,3 +146,11 @@ export function formatMoney(n: number, opts: { sign?: boolean } = {}): string {
   if (n < 0) return '−' + s;
   return opts.sign && n > 0 ? '+' + s : s;
 }
+
+/** For tight spots: exact below $100,000, then $249.3K / $1.24M. Pair it with the exact value in a title. */
+export function formatMoneyCompact(n: number): string {
+  const abs = Math.abs(n);
+  if (abs < 100_000) return formatMoney(n);
+  const s = abs >= 1_000_000 ? `$${(abs / 1_000_000).toFixed(2)}M` : `$${(abs / 1000).toFixed(1)}K`;
+  return n < 0 ? '−' + s : s;
+}

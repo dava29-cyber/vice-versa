@@ -11,6 +11,7 @@ import { PlaceSheet } from './components/PlaceSheet';
 import { Auth, Boot, CrewSetup } from './screens/Onboarding';
 import { Overlays } from './overlays/Overlays';
 import { Intro, shouldPlayIntro } from './screens/Intro';
+import { OfflineBoot } from './screens/Onboarding';
 import { Icon } from './components/Icon';
 import { approverOf, participantsOf } from './game/missionFlow';
 import { playerIds } from './game/stats';
@@ -29,6 +30,8 @@ export default function App() {
       {!booting && s.phase === 'signed-out' && <Auth />}
       {!booting && s.phase === 'no-crew' && <CrewSetup />}
       {!booting && s.phase === 'ready' && <Game />}
+      {s.phase === 'offline' && <OfflineBoot onRetry={() => void s.refresh()} />}
+      {s.phase === 'ready' && s.offline && <div className="offline-bar hud" role="status">Offline. Showing what was last loaded.</div>}
       <Toasts />
     </div>
   );

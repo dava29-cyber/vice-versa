@@ -7,13 +7,13 @@ import { Sheet } from '../components/Sheet';
 import { XpBar } from '../components/XpBar';
 import { dayKey } from '../game/stats';
 import {
-  MADE_CATEGORIES, SPENT_CATEGORIES, categoryLabel, dayTotals, formatMoney, loggedMonths, monthKey,
+  MADE_CATEGORIES, SPENT_CATEGORIES, categoryLabel, dayTotals, formatMoney, formatMoneyCompact, loggedMonths, monthKey,
   monthLabel, monthSummary,
 } from '../game/money';
 import { accountChanges, accountLabel, latestByAccount, savingsChange, savingsHistory } from '../game/savings';
+import type { MoneyKind, World } from '../game/types';
 
 const shortDay = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.slice(0, 4) !== String(new Date().getFullYear()) ? { year: 'numeric' } : {}) });
-import type { MoneyKind, World } from '../game/types';
 import { sfx } from '../lib/sound';
 
 export const SAVED_COLOR = '#2fa8d0';
@@ -73,12 +73,12 @@ export function BankScreen() {
         </div>
 
         <div className="money-trio">
-          <div><div className="label">Made</div><div className="money-big">{formatMoney(dt.made)}</div></div>
-          <div><div className="label">Spent</div><div className="money-big">{formatMoney(dt.spent)}</div></div>
+          <div><div className="label">Made</div><div className="money-big" title={formatMoney(dt.made)}>{formatMoneyCompact(dt.made)}</div></div>
+          <div><div className="label">Spent</div><div className="money-big" title={formatMoney(dt.spent)}>{formatMoneyCompact(dt.spent)}</div></div>
           <div>
             <div className="label">{dt.saved >= 0 ? 'Saved' : 'Over'}</div>
             <div className="money-big row" style={{ gap: 6, justifyContent: 'center' }}>
-              <span className="dot" style={{ background: dt.saved >= 0 ? SAVED_COLOR : OVERSPENT_COLOR }} />{formatMoney(Math.abs(dt.saved))}
+              <span className="dot" style={{ background: dt.saved >= 0 ? SAVED_COLOR : OVERSPENT_COLOR }} /><span title={formatMoney(Math.abs(dt.saved))}>{formatMoneyCompact(Math.abs(dt.saved))}</span>
             </div>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon';
 import { sfx } from '../lib/sound';
 import { isIos, isStandalone } from '../lib/push';
 import { CoverHeart } from '../art/PixelHeart';
+import { friendlyError } from '../lib/errors';
 
 export function Logo({ size = 64 }: { size?: number }) {
   return (
@@ -39,6 +40,23 @@ export function Boot() {
   );
 }
 
+/** Signed in, but the first load could not reach the server. Never shown as a sign-in form. */
+export function OfflineBoot({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="boot">
+      <div className="boot-sun" />
+      <div className="boot-city" />
+      <CoverHeart size={92} className="boot-heart" />
+      <Logo size={64} />
+      <div className="boot-bottom">
+        <div className="hud center" style={{ fontSize: 15 }}>No connection</div>
+        <div className="dim center" style={{ fontSize: 14 }}>VICE VERSA syncs with your partner over the internet. It will reconnect by itself.</div>
+        <button className="btn primary block" onClick={onRetry}>Try again</button>
+      </div>
+    </div>
+  );
+}
+
 export function Auth() {
   const [mode, setMode] = useState<'in' | 'up'>('up');
   const [email, setEmail] = useState('');
@@ -60,7 +78,7 @@ export function Auth() {
       }
       await refresh();
     } catch (e) {
-      setMsg((e as Error).message);
+      setMsg(friendlyError(e));
     } finally { setBusy(false); }
   };
 
@@ -109,7 +127,7 @@ export function CrewSetup() {
       else await backend.joinCrew(code.trim());
       sfx.levelUp();
       await refresh();
-    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setMsg(friendlyError(e)); } finally { setBusy(false); }
   };
   return (
     <div className="onboard">

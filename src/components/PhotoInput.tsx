@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { backend } from '../backend';
 import { compressImage } from '../lib/image';
 import { Icon } from './Icon';
+import { friendlyError } from '../lib/errors';
 
 /** Big "take photo" button: opens the iPhone camera or library, compresses, uploads, returns the stored path. */
 export function PhotoInput({ value, onChange, label = 'Add photo proof', maxDim = 1600 }: {
@@ -23,7 +24,7 @@ export function PhotoInput({ value, onChange, label = 'Add photo proof', maxDim 
           setPreview(URL.createObjectURL(blob));
           onChange(await backend.uploadPhoto(blob));
         } catch (x) {
-          setErr((x as Error).message); setPreview(null); onChange(null);
+          setErr(friendlyError(x)); setPreview(null); onChange(null);
         } finally { setBusy(false); }
       }} />
       {preview && value ? (
