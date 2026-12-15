@@ -1,0 +1,317 @@
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
+} from 'react';
+import { backend, type NewMission, type Session } from './backend';
+import type { Mission, Profile, World } from './game/types';
+import {
+  allowedActions, applyAction, approverOf, isCoop, isLocked, participantsOf, recipientsOf, sweepExpired,
+  type ActionExtra, type MissionAction,
+} from './game/missionFlow';
+import { partnerOf, playerIds, playerTotals, type PlayerTotals } from './game/stats';
+import { distanceM, type LatLng } from './lib/geo';
+import { sfx } from './lib/sound';
+
+export type Tab = 'map' | 'jobs' | 'progress' | 'phone';
+export type Phase = 'boot' | 'signed-out' | 'no-crew' | 'ready';
+
+export type Overlay =
+  | { kind: 'incoming'; mission: Mission }
+  | { kind: 'passed'; mission: Mission }
+  | { kind: 'failed'; mission: Mission }
+  | { kind: 'levelup'; level: number };
+
+export interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info' }
+
+export interface PickRequest {
+  initial: LatLng | null;
+  resolve: (p: { lat: number; lng: number; name: string } | null) => void;
+}
+
+interface Store {
+  phase: Phase;
+  session: Session | null;
+  me: Profile | null;
+  partner: Profile | null;
+  world: World | null;
+  totals: PlayerTotals | null;
+  position: LatLng | null;
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  openMissionId: string | null;
+  openMission: (id: string | null) => void;
+  composer: { open: boolean; preset?: Partial<NewMission> };
+  openComposer: (preset?: Partial<NewMission>) => void;
+  closeComposer: () => void;
+  pick: PickRequest | null;
+  pickLocation: (initial: LatLng | null) => Promise<{ lat: number; lng: number; name: string } | null>;
+  overlays: Overlay[];
+  dismissOverlay: () => void;
+  toasts: Toast[];
+  toast: (text: string, tone?: Toast['tone']) => void;
+  refresh: () => Promise<void>;
+  act: (m: Mission, action: MissionAction, extra?: ActionExtra) => Promise<void>;
+  createMission: (m: NewMission) => Promise<void>;
+  toggleObjective: (m: Mission, objectiveId: string) => Promise<void>;
+  startLocation: () => void;
+  run: <T>(fn: () => Promise<T>, okText?: string) => Promise<T | undefined>;
+}
+
+const Ctx = createContext<Store | null>(null);
+export const useStore = () => {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('StoreProvider missing');
+  return s;
+};
+
+const seenKey = (uid: string) => `vv-seen-${uid}`;
+const levelKey = (uid: string) => `vv-level-${uid}`;
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [phase, setPhase] = useState<Phase>('boot');
+  const [session, setSession] = useState<Session | null>(null);
+  const [world, setWorld] = useState<World | null>(null);
+  const [myProfile, setMyProfile] = useState<Profile | null>(null);
+  const [tab, setTab] = useState<Tab>('map');
+  const [openMissionId, openMission] = useState<string | null>(
+    () => new URLSearchParams(location.search).get('mission'),
+  );
+  const [composer, setComposer] = useState<Store['composer']>({ open: false });
+  const [pick, setPick] = useState<PickRequest | null>(null);
+  const [overlays, setOverlays] = useState<Overlay[]>([]);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [position, setPosition] = useState<LatLng | null>(null);
+  const lastSentPos = useRef<{ p: LatLng; t: number } | null>(null);
+  const watchId = useRef<number | null>(null);
+  const unlocking = useRef(new Set<string>());
+  const loading = useRef<Promise<void> | null>(null);
+  const reloadAgain = useRef(false);
+
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, text, tone }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
+  }, []);
+
+  /** Compare the fresh world with what this player has already seen and queue overlays. */
+  const detectEvents = useCallback((w: World, uid: string) => {
+    const ids = playerIds(w);
+    const raw = localStorage.getItem(seenKey(uid));
+    const seen = new Set<string>(raw ? JSON.parse(raw) : []);
+    const first = raw === null;
+    const queue: Overlay[] = [];
+    const name = (id: string | null) => w.profiles.find((p) => p.id === id)?.name ?? 'Your partner';
+    for (const m of w.missions) {
+      const k = `${m.id}:${m.status}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      if (first) continue;
+      const mine = participantsOf(m, ids).includes(uid);
+      if (m.status === 'offered' && mine && m.created_by !== uid) queue.push({ kind: 'incoming', mission: m });
+      else if (m.status === 'completed' && recipientsOf(m, ids).includes(uid)) queue.push({ kind: 'passed', mission: m });
+      else if (m.status === 'failed' && mine) queue.push({ kind: 'failed', mission: m });
+      else if (m.status === 'review' && approverOf(m, ids) === uid) toast(`${name(m.submitted_by)} submitted proof: ${m.title}`, 'info');
+      else if (m.status === 'active' && m.created_by === uid && !isCoop(m) && m.accepted_at) toast(`${name(m.assignee)} accepted “${m.title}”`, 'good');
+      else if (m.status === 'declined' && m.created_by === uid) toast(`${name(m.assignee)} declined “${m.title}”`, 'bad');
+      else if (m.status === 'completed' && m.created_by === uid) toast(`“${m.title}” complete`, 'good');
+    }
+    localStorage.setItem(seenKey(uid), JSON.stringify([...seen].slice(-2000)));
+
+    const lvl = playerTotals(w, uid).level.level;
+    const prev = Number(localStorage.getItem(levelKey(uid)) ?? 0);
+    if (prev && lvl > prev) queue.push({ kind: 'levelup', level: lvl });
+    localStorage.setItem(levelKey(uid), String(lvl));
+
+    if (queue.length) {
+      const first = queue[0];
+      if (first.kind === 'incoming') sfx.incoming();
+      setOverlays((o) => [...o, ...queue]);
+    }
+  }, [toast]);
+
+  const refresh = useCallback(async () => {
+    if (loading.current) {
+      reloadAgain.current = true;
+      return loading.current;
+    }
+    const job = (async () => {
+      try {
+        const s = await backend.getSession();
+        setSession(s);
+        if (!s) { setPhase('signed-out'); setWorld(null); return; }
+        let w = await backend.load();
+        if (!w) {
+          setMyProfile(await backend.myProfile());
+          setPhase('no-crew');
+          setWorld(null);
+          return;
+        }
+        const expired = sweepExpired(w.missions, Date.now());
+        if (expired.length) {
+          await Promise.all(expired.map((e) => backend.patchMission(e.id, e.patch)));
+          w = { ...w, missions: w.missions.map((m) => ({ ...m, ...(expired.find((e) => e.id === m.id)?.patch ?? {}) })) };
+        }
+        setWorld(w);
+        setMyProfile(w.profiles.find((p) => p.id === s.userId) ?? null);
+        setPhase('ready');
+        detectEvents(w, s.userId);
+      } catch (e) {
+        console.error(e);
+        toast((e as Error).message || 'Connection problem', 'bad');
+        setPhase((p) => (p === 'boot' ? 'signed-out' : p));
+      }
+    })();
+    loading.current = job;
+    await job;
+    loading.current = null;
+    if (reloadAgain.current) {
+      reloadAgain.current = false;
+      await refresh();
+    }
+  }, [detectEvents, toast]);
+
+  // boot + auth changes
+  useEffect(() => {
+    void refresh();
+    return backend.onAuthChange(() => {
+      setOverlays([]);
+      void refresh();
+    });
+  }, [refresh]);
+
+  // realtime + resume
+  const crewId = world?.crew.id;
+  useEffect(() => {
+    if (!crewId) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const debounced = () => { clearTimeout(t); t = setTimeout(() => void refresh(), 250); };
+    const off = backend.subscribe(crewId, debounced);
+    const onVis = () => { if (document.visibilityState === 'visible') debounced(); };
+    document.addEventListener('visibilitychange', onVis);
+    const tick = setInterval(debounced, 60_000);
+    return () => { off(); document.removeEventListener('visibilitychange', onVis); clearInterval(tick); clearTimeout(t); };
+  }, [crewId, refresh]);
+
+  const me = myProfile;
+  const partner = world && session ? partnerOf(world, session.userId) : null;
+  const totals = useMemo(() => (world && session ? playerTotals(world, session.userId) : null), [world, session]);
+
+  const run = useCallback(async <T,>(fn: () => Promise<T>, okText?: string) => {
+    try {
+      const r = await fn();
+      if (okText) toast(okText, 'good');
+      await refresh();
+      return r;
+    } catch (e) {
+      toast((e as Error).message, 'bad');
+      return undefined;
+    }
+  }, [refresh, toast]);
+
+  const notifyIds = useCallback((ids: (string | null | undefined)[], title: string, body: string, missionId?: string) => {
+    const uid = session?.userId;
+    const url = missionId ? `/?mission=${missionId}` : '/';
+    [...new Set(ids)].filter((x): x is string => !!x && x !== uid)
+      .forEach((to) => void backend.notify(to, title, body, url));
+  }, [session]);
+
+  const act = useCallback(async (m: Mission, action: MissionAction, extra: ActionExtra = {}) => {
+    if (!session || !world) return;
+    const uid = session.userId;
+    const ids = playerIds(world);
+    if (!allowedActions(m, uid, ids, Date.now()).includes(action)) {
+      toast('That move is not available any more', 'bad');
+      return;
+    }
+    const patch = applyAction(m, action, uid, Date.now(), extra);
+    await run(async () => {
+      await backend.patchMission(m.id, patch);
+      const after = { ...m, ...patch } as Mission;
+      const myName = me?.name ?? 'Your partner';
+      switch (action) {
+        case 'accept': notifyIds([m.created_by], 'Mission accepted', `${myName} accepted “${m.title}”`, m.id); break;
+        case 'decline': notifyIds([m.created_by], 'Mission declined', `${myName} turned down “${m.title}”`, m.id); break;
+        case 'cancel': notifyIds(participantsOf(m, ids), 'Mission called off', `“${m.title}” was cancelled`, m.id); break;
+        case 'complete':
+          if (after.status === 'review') notifyIds([approverOf(after, ids)], 'Proof submitted 📸', `${myName} finished “${m.title}”. Review the proof.`, m.id);
+          else notifyIds([m.created_by, ...recipientsOf(m, ids)], 'Mission passed', `${myName} completed “${m.title}”`, m.id);
+          break;
+        case 'approve': notifyIds(recipientsOf(m, ids), 'MISSION PASSED', `“${m.title}” approved: +${m.xp_reward} XP, +$${m.cash_reward}`, m.id); break;
+        case 'reject': notifyIds([m.submitted_by], 'Proof rejected', `${myName} wants another attempt at “${m.title}”`, m.id); break;
+      }
+    });
+    if (action === 'accept') { sfx.open(); toast('Mission started. Good luck.', 'good'); }
+    if (action === 'decline') sfx.failed();
+  }, [session, world, me, run, notifyIds, toast]);
+
+  const createMission = useCallback(async (m: NewMission) => {
+    const created = await run(() => backend.insertMission(m));
+    if (!created || !world) return;
+    sfx.cash();
+    toast('Mission sent', 'good');
+    const to = created.assignee ? [created.assignee] : playerIds(world);
+    notifyIds(
+      to,
+      created.is_secret ? 'CLASSIFIED MISSION' : 'NEW MISSION',
+      created.is_secret ? `${me?.name ?? 'Your partner'} sent you a secret mission…` : `${me?.name ?? 'Your partner'}: ${created.title}`,
+      created.id,
+    );
+  }, [run, world, me, toast, notifyIds]);
+
+  const toggleObjective = useCallback(async (m: Mission, oid: string) => {
+    const objectives = m.objectives.map((o) => (o.id === oid ? { ...o, done: !o.done } : o));
+    sfx.tap();
+    setWorld((w) => w && { ...w, missions: w.missions.map((x) => (x.id === m.id ? { ...x, objectives } : x)) });
+    await run(() => backend.patchMission(m.id, { objectives }));
+  }, [run]);
+
+  // location: watch while the app is open; share with partner if enabled; unlock secrets on arrival
+  const startLocation = useCallback(() => {
+    if (watchId.current != null || !('geolocation' in navigator)) return;
+    watchId.current = navigator.geolocation.watchPosition(
+      (pos) => setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 },
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!position || !me || !world || !session) return;
+    if (me.share_location) {
+      const last = lastSentPos.current;
+      if (!last || Date.now() - last.t > 60_000 || distanceM(last.p, position) > 75) {
+        lastSentPos.current = { p: position, t: Date.now() };
+        void backend.updateProfile({ lat: position.lat, lng: position.lng, location_at: new Date().toISOString() });
+      }
+    }
+    for (const m of world.missions) {
+      if (m.status !== 'active' || m.lat == null || m.lng == null) continue;
+      if (!isLocked(m, session.userId, Date.now()) || unlocking.current.has(m.id)) continue;
+      if (distanceM(position, { lat: m.lat, lng: m.lng }) <= m.radius_m) {
+        unlocking.current.add(m.id);
+        sfx.levelUp();
+        toast('Secret mission unlocked!', 'good');
+        void run(() => backend.patchMission(m.id, { unlocked_at: new Date().toISOString() }));
+        openMission(m.id);
+      }
+    }
+  }, [position, me, world, session, run, toast]);
+
+  const pickLocation = useCallback((initial: LatLng | null) =>
+    new Promise<{ lat: number; lng: number; name: string } | null>((resolve) => {
+      setTab('map');
+      setPick({ initial, resolve: (p) => { setPick(null); resolve(p); } });
+    }), []);
+
+  const value: Store = {
+    phase, session, me, partner, world, totals, position,
+    tab, setTab: (t) => { sfx.tap(); setTab(t); },
+    openMissionId, openMission,
+    composer,
+    openComposer: (preset) => { sfx.open(); setComposer({ open: true, preset }); },
+    closeComposer: () => setComposer({ open: false }),
+    pick, pickLocation,
+    overlays, dismissOverlay: () => setOverlays((o) => o.slice(1)),
+    toasts, toast, refresh, act, createMission, toggleObjective, startLocation, run,
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

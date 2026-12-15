@@ -1,0 +1,43 @@
+import { useRef, useState } from 'react';
+import { backend } from '../backend';
+import { compressImage } from '../lib/image';
+import { Icon } from './Icon';
+
+/** Big "take photo" button: opens the iPhone camera or library, compresses, uploads, returns the stored path. */
+export function PhotoInput({ value, onChange, label = 'Add photo proof', maxDim = 1600 }: {
+  value: string | null; onChange: (path: string | null) => void; label?: string; maxDim?: number;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [err, setErr] = useState('');
+  return (
+    <div className="photo-input">
+      <input ref={ref} type="file" accept="image/*" hidden onChange={async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (!f) return;
+        setBusy(true); setErr('');
+        try {
+          const blob = await compressImage(f, maxDim);
+          setPreview(URL.createObjectURL(blob));
+          onChange(await backend.uploadPhoto(blob));
+        } catch (x) {
+          setErr((x as Error).message); setPreview(null); onChange(null);
+        } finally { setBusy(false); }
+      }} />
+      {preview && value ? (
+        <div className="photo-preview">
+          <img src={preview} alt="" />
+          <button className="icon-btn" onClick={() => { setPreview(null); onChange(null); }}><Icon name="x" /></button>
+        </div>
+      ) : (
+        <button className="photo-drop" onClick={() => ref.current?.click()} disabled={busy}>
+          <Icon name="cam" size={28} />
+          <span className="hud">{busy ? 'Uploading…' : label}</span>
+        </button>
+      )}
+      {err && <div className="err">{err}</div>}
+    </div>
+  );
+}

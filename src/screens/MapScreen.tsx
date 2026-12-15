@@ -1,0 +1,312 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { useStore } from '../store';
+import { loadNeonStyle, reverseName, searchPlaces, type PlaceResult } from '../lib/mapStyle';
+import { CAT } from '../game/categories';
+import { isLocked, participantsOf } from '../game/missionFlow';
+import { playerIds } from '../game/stats';
+import { rankTitle, formatCash } from '../game/progression';
+import { wantedStars, timeLeftLabel } from '../game/wanted';
+import { Icon } from '../components/Icon';
+import { Avatar } from '../components/Avatar';
+import { Stars } from '../components/Stars';
+import { XpBar } from '../components/XpBar';
+import type { Mission, Profile } from '../game/types';
+import { distanceM, formatDistance } from '../lib/geo';
+
+maplibregl.setWorkerUrl(workerUrl);
+
+const DEFAULT_CENTER: [number, number] = [-80.1918, 25.7617];
+const OPEN = new Set(['offered', 'active', 'review']);
+
+type Blip =
+  | { key: string; kind: 'mission'; m: Mission; lat: number; lng: number; locked: boolean }
+  | { key: string; kind: 'player'; p: Profile; lat: number; lng: number; self: boolean };
+
+export function MapScreen({ visible }: { visible: boolean }) {
+  const s = useStore();
+  const { world, session, me, partner, totals, position, pick } = s;
+  const box = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const els = useRef(new Map<string, { el: HTMLDivElement; marker: maplibregl.Marker | null }>());
+  const [ready, setReady] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const now = Date.now();
+  const uid = session?.userId ?? '';
+
+  useEffect(() => { s.startLocation(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // create map once
+  useEffect(() => {
+    let dead = false;
+    loadNeonStyle().then((style) => {
+      if (dead || !box.current) return;
+      const start = firstCenter();
+      const map = new maplibregl.Map({
+        container: box.current,
+        style,
+        center: start,
+        zoom: 13.2,
+        pitch: 50,
+        bearing: -17,
+        attributionControl: { compact: true },
+        maxPitch: 70,
+      });
+      mapRef.current = map;
+      map.on('load', () => setReady(true));
+      // fallback style has no 'load' sources to wait on in some browsers
+      setTimeout(() => setReady(true), 1500);
+    });
+    return () => { dead = true; mapRef.current?.remove(); mapRef.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function firstCenter(): [number, number] {
+    if (position) return [position.lng, position.lat];
+    const withLoc = world?.missions.find((m) => OPEN.has(m.status) && m.lat != null);
+    if (withLoc) return [withLoc.lng!, withLoc.lat!];
+    if (me?.lat != null) return [me.lng!, me.lat];
+    if (partner?.lat != null) return [partner.lng!, partner.lat];
+    return DEFAULT_CENTER;
+  }
+
+  // the first real GPS fix recentres the map once
+  const centred = useRef(false);
+  useEffect(() => {
+    if (position && mapRef.current && !centred.current) {
+      centred.current = true;
+      mapRef.current.easeTo({ center: [position.lng, position.lat], duration: 1200 });
+    }
+  }, [position, ready]);
+
+  useEffect(() => { if (visible) setTimeout(() => mapRef.current?.resize(), 50); }, [visible]);
+
+  const ids = world ? playerIds(world) : [];
+  const blips: Blip[] = useMemo(() => {
+    if (!world) return [];
+    const out: Blip[] = [];
+    for (const m of world.missions) {
+      if (m.lat == null || m.lng == null) continue;
+      const open = OPEN.has(m.status);
+      if (showHistory ? m.status !== 'completed' : !open) continue;
+      out.push({ key: 'm' + m.id, kind: 'mission', m, lat: m.lat, lng: m.lng, locked: isLocked(m, uid, now) });
+    }
+    for (const p of world.profiles) {
+      const self = p.id === uid;
+      const pos = self && position ? position : p.lat != null && p.lng != null && p.share_location ? { lat: p.lat, lng: p.lng } : null;
+      if (pos) out.push({ key: 'p' + p.id + (self ? 'me' : ''), kind: 'player', p, self, ...pos });
+    }
+    return out;
+  }, [world, uid, position, showHistory, now]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function elFor(key: string) {
+    let rec = els.current.get(key);
+    if (!rec) {
+      const el = document.createElement('div');
+      rec = { el, marker: null };
+      els.current.set(key, rec);
+    }
+    return rec.el;
+  }
+
+  // attach / move / remove markers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const live = new Set(blips.map((b) => b.key));
+    for (const b of blips) {
+      const rec = els.current.get(b.key)!;
+      if (!rec.marker) rec.marker = new maplibregl.Marker({ element: rec.el, anchor: b.kind === 'mission' ? 'bottom' : 'center' }).setLngLat([b.lng, b.lat]).addTo(map);
+      else rec.marker.setLngLat([b.lng, b.lat]);
+    }
+    for (const [k, rec] of els.current) {
+      if (!live.has(k)) { rec.marker?.remove(); els.current.delete(k); }
+    }
+  }, [blips, ready]);
+
+  const myJobs = useMemo(() => {
+    if (!world) return [];
+    return world.missions
+      .filter((m) => OPEN.has(m.status) && (participantsOf(m, ids).includes(uid) || m.created_by === uid))
+      .sort((a, b) => (a.deadline ? Date.parse(a.deadline) : Infinity) - (b.deadline ? Date.parse(b.deadline) : Infinity));
+  }, [world, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const flyTo = (lat: number, lng: number) => mapRef.current?.flyTo({ center: [lng, lat], zoom: 15.5, pitch: 55, speed: 1.4 });
+
+  return (
+    <div className="map-screen" style={{ display: visible ? 'block' : 'none' }}>
+      <div ref={box} className="map-canvas" />
+      <div className="map-vignette" />
+
+      {blips.map((b) =>
+        createPortal(
+          b.kind === 'mission' ? (
+            <MissionBlip m={b.m} locked={b.locked} mine={participantsOf(b.m, ids).includes(uid)} history={showHistory} onClick={() => { flyTo(b.lat, b.lng); s.openMission(b.m.id); }} />
+          ) : (
+            <PlayerBlip p={b.p} self={b.self} />
+          ),
+          elFor(b.key),
+          b.key,
+        ),
+      )}
+
+      {pick ? (
+        <PickOverlay map={mapRef} />
+      ) : (
+        <>
+          <div className="hud-top">
+            <button className="player-card panel" onClick={() => s.setTab('progress')}>
+              <Avatar p={me} size={50} level={totals?.level.level} />
+              <div className="grow">
+                <div className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
+                  <span className="hud ellipsis" style={{ fontSize: 17, color: '#fff' }}>{me?.name}</span>
+                  <span className="cash" style={{ fontSize: 20 }}>{formatCash(totals?.cash ?? 0)}</span>
+                </div>
+                <div className="hud dim" style={{ fontSize: 12, marginBottom: 5 }}>
+                  {rankTitle(totals?.level.level ?? 1)} · {totals?.xp ?? 0} XP{totals?.streak ? ` · 🔥${totals.streak}` : ''}
+                </div>
+                <XpBar progress={totals?.level.progress ?? 0} />
+              </div>
+            </button>
+            <div className="hud-buttons">
+              <button className="icon-btn" aria-label="Center on me" onClick={() => position ? flyTo(position.lat, position.lng) : s.toast('Waiting for GPS… allow location access')}>
+                <Icon name="locate" />
+              </button>
+              <button className={`icon-btn ${showHistory ? 'on' : ''}`} aria-label="Toggle history" onClick={() => setShowHistory((h) => !h)}>
+                <Icon name={showHistory ? 'clock' : 'target'} />
+              </button>
+            </div>
+          </div>
+          {showHistory && <div className="map-mode-tag hud">Memory lane: completed missions</div>}
+
+          <div className="job-strip">
+            {myJobs.length === 0 && (
+              <div className="job-card empty panel">
+                <div className="hud dim">No open missions</div>
+                <button className="btn sm primary" onClick={() => s.openComposer()}>Create one</button>
+              </div>
+            )}
+            {myJobs.map((m) => {
+              const c = CAT[m.category];
+              const locked = isLocked(m, uid, now);
+              const dist = position && m.lat != null ? distanceM(position, { lat: m.lat, lng: m.lng! }) : null;
+              const incoming = m.status === 'offered' && m.created_by !== uid;
+              return (
+                <button key={m.id} className="job-card panel" style={{ ['--c' as string]: c.color }}
+                  onClick={() => { if (m.lat != null) flyTo(m.lat, m.lng!); s.openMission(m.id); }}>
+                  <div className="row" style={{ gap: 6 }}>
+                    <span className="job-ico"><Icon name={locked ? 'lock' : c.icon} size={14} /></span>
+                    <span className="hud" style={{ fontSize: 12, color: c.color }}>{incoming ? 'Incoming' : m.status === 'review' ? 'In review' : m.created_by === uid && m.assignee ? 'Sent' : c.label}</span>
+                    <span className="grow" />
+                    <Stars n={wantedStars(m, now)} size={11} />
+                  </div>
+                  <div className="display ellipsis" style={{ fontSize: 22, marginTop: 6 }}>{locked ? 'Classified' : m.title}</div>
+                  <div className="hud dim row" style={{ fontSize: 12, gap: 8, marginTop: 4 }}>
+                    <span>{timeLeftLabel(m.deadline, now)}</span>
+                    {dist != null && <span>· {formatDistance(dist)}</span>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function MissionBlip({ m, locked, mine, history, onClick }: { m: Mission; locked: boolean; mine: boolean; history: boolean; onClick: () => void }) {
+  const c = CAT[m.category];
+  return (
+    <button className={`blip ${history ? 'history' : ''} ${mine ? 'mine' : ''}`} style={{ ['--c' as string]: locked ? '#ffffff' : c.color }} onClick={onClick}>
+      {!history && <span className="blip-pulse" />}
+      <span className="blip-pin">
+        {locked ? <span className="display" style={{ fontSize: 20 }}>?</span> : <Icon name={c.icon} size={18} />}
+      </span>
+      {!locked && <span className="blip-label hud">{m.title}</span>}
+    </button>
+  );
+}
+
+function PlayerBlip({ p, self }: { p: Profile; self: boolean }) {
+  return (
+    <div className={`player-blip ${self ? 'self' : ''}`} style={{ ['--c' as string]: p.color }}>
+      <span className="blip-pulse" />
+      <Avatar p={p} size={self ? 30 : 36} />
+      {!self && <span className="blip-label hud">{p.name}</span>}
+    </div>
+  );
+}
+
+function PickOverlay({ map }: { map: React.RefObject<maplibregl.Map | null> }) {
+  const { pick, position } = useStore();
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<PlaceResult[]>([]);
+  const [busy, setBusy] = useState(false);
+  const chosenName = useRef('');
+
+  useEffect(() => {
+    const m = map.current;
+    if (m && pick?.initial) m.jumpTo({ center: [pick.initial.lng, pick.initial.lat], zoom: 15.5 });
+    else if (m && position) m.jumpTo({ center: [position.lng, position.lat], zoom: 15 });
+    m?.easeTo({ pitch: 0, bearing: 0, duration: 400 });
+    return () => { map.current?.easeTo({ pitch: 50, bearing: -17, duration: 600 }); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (q.trim().length < 3) { setResults([]); return; }
+    const t = setTimeout(() => {
+      const c = map.current?.getCenter();
+      searchPlaces(q, c ? { lat: c.lat, lng: c.lng } : position).then(setResults).catch(() => setResults([]));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!pick) return null;
+  const confirm = async () => {
+    const c = map.current?.getCenter();
+    if (!c) return pick.resolve(null);
+    setBusy(true);
+    const name = chosenName.current || (await reverseName(c.lat, c.lng));
+    pick.resolve({ lat: c.lat, lng: c.lng, name });
+  };
+  return (
+    <>
+      <div className="pick-top">
+        <div className="panel pick-search">
+          <Icon name="search" size={18} />
+          <input className="grow" placeholder="Search a place…" value={q} onChange={(e) => { setQ(e.target.value); chosenName.current = ''; }} />
+          <button onClick={() => pick.resolve(null)} aria-label="Cancel"><Icon name="x" /></button>
+        </div>
+        {results.length > 0 && (
+          <div className="panel pick-results">
+            {results.map((r, i) => (
+              <button key={i} onClick={() => {
+                chosenName.current = r.name;
+                setResults([]); setQ(r.name);
+                map.current?.flyTo({ center: [r.lng, r.lat], zoom: 16 });
+              }}>
+                <div style={{ fontWeight: 600 }}>{r.name}</div>
+                <div className="dim" style={{ fontSize: 13 }}>{r.detail}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="pick-cross"><Icon name="target" size={44} /></div>
+      <div className="pick-bottom">
+        <div className="hud dim center" style={{ fontSize: 13, marginBottom: 10 }}>Drag the map to place the mission marker</div>
+        <div className="row">
+          {position && (
+            <button className="btn ghost" onClick={() => map.current?.flyTo({ center: [position.lng, position.lat], zoom: 16 })}>
+              <Icon name="locate" />
+            </button>
+          )}
+          <button className="btn primary grow" disabled={busy} onClick={confirm}>{busy ? 'Locating…' : 'Set location here'}</button>
+        </div>
+      </div>
+    </>
+  );
+}

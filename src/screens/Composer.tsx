@@ -1,0 +1,258 @@
+import { useEffect, useState } from 'react';
+import { useStore } from '../store';
+import { CATEGORIES, CAT } from '../game/categories';
+import { missionRewards, formatCash } from '../game/progression';
+import { randomIdea } from '../game/ideas';
+import type { Category, Objective } from '../game/types';
+import type { NewMission } from '../backend';
+import { Icon } from '../components/Icon';
+import { Stars } from '../components/Stars';
+import { sfx } from '../lib/sound';
+
+type SecretMode = 'arrive' | 'time' | 'accept';
+
+const at = (d: Date, h: number, m = 0) => { const x = new Date(d); x.setHours(h, m, 0, 0); return x; };
+function quickDeadlines(): { label: string; date: Date | null }[] {
+  const now = new Date();
+  const tonight = now.getHours() >= 21 ? new Date(now.getTime() + 3 * 3600_000) : at(now, 23, 0);
+  const tomorrow = at(new Date(now.getTime() + 86_400_000), 20);
+  const sunday = new Date(now); sunday.setDate(now.getDate() + ((7 - now.getDay()) % 7 || 7));
+  return [
+    { label: 'Tonight', date: tonight },
+    { label: 'Tomorrow', date: tomorrow },
+    { label: 'Weekend', date: at(sunday, 20) },
+    { label: '1 week', date: at(new Date(now.getTime() + 7 * 86_400_000), 20) },
+    { label: 'No limit', date: null },
+  ];
+}
+const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+export function Composer() {
+  const s = useStore();
+  const { composer, partner, pickLocation, position } = s;
+  const preset = composer.preset ?? {};
+  const [category, setCategory] = useState<Category>(preset.category ?? 'romance');
+  const [title, setTitle] = useState(preset.title ?? '');
+  const [briefing, setBriefing] = useState(preset.briefing ?? '');
+  const [difficulty, setDifficulty] = useState(preset.difficulty ?? 2);
+  const [coop, setCoop] = useState(preset.assignee === null || preset.category === 'heist');
+  const [objectives, setObjectives] = useState<Objective[]>(preset.objectives?.map((o) => ({ ...o, done: false })) ?? []);
+  const [newObj, setNewObj] = useState('');
+  const [deadline, setDeadline] = useState<Date | null>(preset.deadline ? new Date(preset.deadline) : quickDeadlines()[1].date);
+  const [loc, setLoc] = useState<{ lat: number; lng: number; name: string } | null>(
+    preset.lat != null && preset.lng != null ? { lat: preset.lat, lng: preset.lng, name: preset.place_name ?? '' } : null,
+  );
+  const [radius, setRadius] = useState(preset.radius_m ?? 150);
+  const [secret, setSecret] = useState(preset.is_secret ?? false);
+  const [secretMode, setSecretMode] = useState<SecretMode>('arrive');
+  const [unlockAt, setUnlockAt] = useState<Date>(at(new Date(Date.now() + 86_400_000), 18));
+  const [proof, setProof] = useState(preset.requires_proof ?? true);
+  const [reward, setReward] = useState(preset.reward_text ?? '');
+  const [sending, setSending] = useState(false);
+  const [picking, setPicking] = useState(false);
+
+  useEffect(() => { if (category === 'heist') setCoop(true); }, [category]);
+
+  const r = missionRewards(difficulty);
+  const c = CAT[category];
+
+  const surprise = () => {
+    const idea = randomIdea(category);
+    sfx.cash();
+    setTitle(idea.title);
+    setBriefing(idea.briefing);
+    setDifficulty(idea.difficulty);
+    setObjectives(idea.objectives.map((t, i) => ({ id: String(i), text: t, done: false })));
+    if (idea.reward) setReward(idea.reward);
+  };
+
+  const addObjective = () => {
+    if (!newObj.trim()) return;
+    setObjectives((o) => [...o, { id: crypto.randomUUID?.() ?? String(Date.now()), text: newObj.trim(), done: false }]);
+    setNewObj('');
+  };
+
+  const choosePlace = async () => {
+    setPicking(true);
+    const p = await pickLocation(loc ?? position);
+    setPicking(false);
+    if (p) setLoc(p);
+  };
+
+  const problems: string[] = [];
+  if (!partner) problems.push('Your partner has not joined yet. Share your invite code from the Phone tab.');
+  if (!title.trim()) problems.push('Give the mission a title.');
+  if (secret && secretMode === 'arrive' && !loc) problems.push('A secret that unlocks on arrival needs a location.');
+
+  const send = async () => {
+    if (problems.length || !partner) return;
+    setSending(true);
+    const m: NewMission = {
+      assignee: coop ? null : partner.id,
+      category,
+      title: title.trim(),
+      briefing: briefing.trim(),
+      difficulty,
+      xp_reward: r.xp,
+      cash_reward: r.cash,
+      reward_text: reward.trim(),
+      objectives: newObj.trim() ? [...objectives, { id: 'last', text: newObj.trim(), done: false }] : objectives,
+      lat: loc?.lat ?? null,
+      lng: loc?.lng ?? null,
+      place_name: loc?.name ?? '',
+      radius_m: radius,
+      deadline: deadline ? deadline.toISOString() : null,
+      is_secret: secret,
+      unlock_at: secret && secretMode === 'time' ? unlockAt.toISOString() : null,
+      requires_proof: proof,
+    };
+    await s.createMission(m);
+    setSending(false);
+    s.closeComposer();
+  };
+
+  return (
+    <div className="composer" style={{ display: picking ? 'none' : 'flex', ['--c' as string]: c.color }}>
+      <div className="composer-head">
+        <button className="icon-btn" onClick={s.closeComposer} aria-label="Close"><Icon name="x" /></button>
+        <div className="grow center">
+          <div className="hud dim" style={{ fontSize: 12 }}>New mission for {coop ? 'both of you' : partner?.name ?? 'your partner'}</div>
+          <div className="display" style={{ fontSize: 26 }}>Mission Planner</div>
+        </div>
+        <button className="icon-btn" onClick={surprise} aria-label="Surprise me"><Icon name="dice" /></button>
+      </div>
+
+      <div className="composer-body">
+        <div className="cat-grid">
+          {CATEGORIES.map((cat) => (
+            <button key={cat.id} className={`cat-tile ${category === cat.id ? 'on' : ''}`} style={{ ['--c' as string]: cat.color }} onClick={() => { sfx.tap(); setCategory(cat.id); }}>
+              <Icon name={cat.icon} size={22} />
+              <span className="hud">{cat.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <button className="surprise hud" onClick={surprise}><Icon name="dice" size={18} /> Surprise me with a {c.label.toLowerCase()} idea</button>
+
+        <div className="field">
+          <label>Mission title</label>
+          <input className="input display-input" maxLength={60} placeholder="e.g. Operation Breakfast" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <div className="field">
+          <label>Briefing</label>
+          <textarea className="input" maxLength={600} placeholder="Set the scene. What's the job?" value={briefing} onChange={(e) => setBriefing(e.target.value)} />
+        </div>
+
+        <div className="field">
+          <label>Objectives</label>
+          <div className="col" style={{ gap: 6 }}>
+            {objectives.map((o, i) => (
+              <div key={o.id} className="obj-edit">
+                <span className="hud dim">{i + 1}</span>
+                <span className="grow">{o.text}</span>
+                <button onClick={() => setObjectives((x) => x.filter((y) => y.id !== o.id))} aria-label="Remove"><Icon name="x" size={16} /></button>
+              </div>
+            ))}
+            <div className="row">
+              <input className="input grow" placeholder="Add an objective" value={newObj} onChange={(e) => setNewObj(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addObjective()} />
+              <button className="btn" onClick={addObjective} aria-label="Add objective"><Icon name="plus" /></button>
+            </div>
+          </div>
+        </div>
+
+        <div className="field">
+          <label>Difficulty</label>
+          <div className="row diff-row">
+            {[1, 2, 3, 4, 5].map((d) => (
+              <button key={d} onClick={() => { sfx.tap(); setDifficulty(d); }} aria-label={`${d} stars`}>
+                <Stars n={d <= difficulty ? 1 : 0} size={30} color={c.color} />
+              </button>
+            ))}
+          </div>
+          <div className="row hud" style={{ gap: 14, fontSize: 15 }}>
+            <span style={{ color: 'var(--gold)' }}>+{r.xp} XP</span>
+            <span className="cash">+{formatCash(r.cash)}</span>
+            <span className="dim">{coop ? 'each' : `for ${partner?.name ?? 'them'}`}</span>
+          </div>
+        </div>
+
+        <div className="field">
+          <label>Who's on the job</label>
+          <div className="chips">
+            <button className={`chip ${!coop ? 'on' : ''}`} onClick={() => setCoop(false)} disabled={category === 'heist'}>{partner?.name ?? 'Partner'} solo</button>
+            <button className={`chip ${coop ? 'on' : ''}`} onClick={() => setCoop(true)}><Icon name="users" size={15} /> Co-op (both)</button>
+          </div>
+        </div>
+
+        <div className="field">
+          <label>Deadline</label>
+          <div className="chips">
+            {quickDeadlines().map((q) => (
+              <button key={q.label} className={`chip ${(q.date === null ? deadline === null : deadline && Math.abs(deadline.getTime() - q.date.getTime()) < 60_000) ? 'on' : ''}`} onClick={() => setDeadline(q.date)}>{q.label}</button>
+            ))}
+          </div>
+          <input type="datetime-local" className="input" value={deadline ? toLocalInput(deadline) : ''} onChange={(e) => setDeadline(e.target.value ? new Date(e.target.value) : null)} />
+        </div>
+
+        <div className="field">
+          <label>Location</label>
+          {loc ? (
+            <div className="card loc-card">
+              <Icon name="pin" size={22} color={c.color} />
+              <div className="grow"><div style={{ fontWeight: 600 }}>{loc.name || 'Dropped pin'}</div>
+                <input className="input" style={{ minHeight: 38, padding: '6px 10px', marginTop: 6 }} value={loc.name} placeholder="Name this place" onChange={(e) => setLoc({ ...loc, name: e.target.value })} />
+              </div>
+              <button className="icon-btn" onClick={() => setLoc(null)} aria-label="Remove location"><Icon name="x" size={18} /></button>
+            </div>
+          ) : (
+            <div className="row">
+              <button className="btn ghost grow" onClick={choosePlace}><Icon name="pin" size={18} /> Pick on map</button>
+              {position && <button className="btn ghost" onClick={() => setLoc({ ...position, name: 'Here' })}><Icon name="locate" size={18} /> Here</button>}
+            </div>
+          )}
+          {loc && (
+            <div className="row hud dim" style={{ fontSize: 13 }}>
+              Arrival zone
+              {[75, 150, 400].map((x) => <button key={x} className={`chip ${radius === x ? 'on' : ''}`} onClick={() => setRadius(x)}>{x} m</button>)}
+            </div>
+          )}
+        </div>
+
+        <div className="field">
+          <label>Rules</label>
+          <div className="toggle-row" onClick={() => setProof(!proof)}>
+            <div className="grow"><div style={{ fontWeight: 600 }}>Photo proof required</div><div className="dim" style={{ fontSize: 13 }}>You approve the photo before rewards pay out</div></div>
+            <span className={`toggle ${proof ? 'on' : ''}`} />
+          </div>
+          <div className="toggle-row" onClick={() => setSecret(!secret)}>
+            <div className="grow"><div style={{ fontWeight: 600 }}>Secret mission</div><div className="dim" style={{ fontSize: 13 }}>Shows as “?” until it's revealed</div></div>
+            <span className={`toggle ${secret ? 'on' : ''}`} />
+          </div>
+          {secret && (
+            <div className="col" style={{ gap: 8, paddingLeft: 4 }}>
+              <div className="chips">
+                <button className={`chip ${secretMode === 'arrive' ? 'on' : ''}`} onClick={() => setSecretMode('arrive')}>Reveal on arrival</button>
+                <button className={`chip ${secretMode === 'time' ? 'on' : ''}`} onClick={() => setSecretMode('time')}>Reveal at a time</button>
+                <button className={`chip ${secretMode === 'accept' ? 'on' : ''}`} onClick={() => setSecretMode('accept')}>Reveal on accept</button>
+              </div>
+              {secretMode === 'time' && <input type="datetime-local" className="input" value={toLocalInput(unlockAt)} onChange={(e) => e.target.value && setUnlockAt(new Date(e.target.value))} />}
+            </div>
+          )}
+        </div>
+
+        <div className="field">
+          <label>Bonus reward (optional)</label>
+          <input className="input" maxLength={120} placeholder="e.g. Winner picks dinner" value={reward} onChange={(e) => setReward(e.target.value)} />
+        </div>
+
+        {problems.length > 0 && title && <div className="err">{problems[0]}</div>}
+      </div>
+
+      <div className="composer-foot">
+        <button className="btn primary block" disabled={sending || problems.length > 0} onClick={send}>
+          <Icon name="send" size={18} /> {sending ? 'Sending…' : secret ? 'Send classified mission' : 'Send mission'}
+        </button>
+      </div>
+    </div>
+  );
+}
