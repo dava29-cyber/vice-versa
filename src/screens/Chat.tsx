@@ -10,11 +10,18 @@ import { backend } from '../backend';
 import { fill, useT, type Dict } from '../i18n';
 import { capFirst, fmtDate } from '../i18n/format';
 import { friendlyError } from '../lib/errors';
+import { compressImage } from '../lib/image';
+import { markBusy } from '../lib/updateGate';
+import { confirmAsk } from '../components/Confirm';
+import { checkMedia, MAX_PER_SEND } from '../game/chatMedia';
 import { layoutChat, mergeMessages, seenBy } from '../game/chat';
 import type { ChatMessage, ChatReaction, ChatRead, World } from '../game/types';
 import { Bubble } from './chat/Bubble';
 import { Composer } from './chat/Composer';
 import { outToMessage, useOutbox } from './chat/outbox';
+import { MessageMenu } from './chat/MessageMenu';
+import { MediaViewer } from './chat/MediaViewer';
+import { SearchBar } from './chat/Search';
 
 const PAGE = 50;
 const TYPING_MS = 5000;
@@ -63,6 +70,15 @@ export function Chat() {
   const msgsRef = useRef(msgs);
   msgsRef.current = msgs;
   const lastMarked = useRef('');
+  const olderRef = useRef(older);
+  olderRef.current = older;
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [menu, setMenu] = useState<ChatMessage | null>(null);
+  const [viewer, setViewer] = useState<ChatMessage | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [upload, setUpload] = useState<{ i: number; n: number } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const close = useCallback(() => s.openChat(false), [s]);
 
@@ -104,12 +120,21 @@ export function Chat() {
     return () => { clearInterval(i); document.removeEventListener('visibilitychange', ping); };
   }, []);
 
-  // Escape closes, like a sheet
+  // Escape closes what is on top: the photo, the menu, the search, the reply or edit, then the chat
+  const layers = useRef<() => void>(() => {});
+  layers.current = () => {
+    if (viewer) setViewer(null);
+    else if (menu) setMenu(null);
+    else if (searching) setSearching(false);
+    else if (editing) setEditing(null);
+    else if (replyTo) setReplyTo(null);
+    else close();
+  };
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.confirm')) layers.current(); };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [close]);
+  }, []);
 
   // a message that arrived through the list leaves the outbox
   useEffect(() => {
@@ -151,26 +176,116 @@ export function Chat() {
     else if (atBottom.current) el.scrollTop = el.scrollHeight;
   }, [rows.length, loaded]);
 
-  const loadOlder = async () => {
+  /** The 50 before the oldest loaded. False when there are no more (or it failed). */
+  const loadOlder = async (): Promise<boolean> => {
     const oldest = msgsRef.current[0];
-    if (!oldest || older !== 'idle') return;
+    if (!oldest || olderRef.current !== 'idle') return false;
+    olderRef.current = 'loading';
     setOlder('loading');
     try {
       const page = await backend.chatPage(oldest.created_at, PAGE);
       const el = listRef.current;
       if (el) keepFromBottom.current = el.scrollHeight - el.scrollTop;
-      setMsgs((prev) => mergeMessages(page.messages, prev));
+      const next = mergeMessages(page.messages, msgsRef.current);
+      msgsRef.current = next;
+      setMsgs(next);
       setReactions((prev) => [...prev, ...page.reactions.filter((r) => !prev.some((x) => x.id === r.id))]);
-      setOlder(page.messages.length < PAGE ? 'done' : 'idle');
+      const more = page.messages.length >= PAGE;
+      olderRef.current = more ? 'idle' : 'done';
+      setOlder(olderRef.current);
+      return more;
     } catch {
+      olderRef.current = 'idle';
       setOlder('idle');
+      return false;
+    }
+  };
+
+  /** Bring a message into view (loading earlier pages if needed) and light it up for a moment. */
+  const jumpTo = async (id: string) => {
+    setSearching(false);
+    for (let i = 0; i < 40 && !msgsRef.current.some((m) => m.id === id); i++) {
+      if (!(await loadOlder())) break;
+    }
+    window.setTimeout(() => {
+      const el = listRef.current?.querySelector<HTMLElement>(`.bubble[data-id="${id}"], .chat-sys[data-id="${id}"]`);
+      if (!el) { s.toast(t.activity.gone, 'info'); return; }
+      atBottom.current = false;
+      el.scrollIntoView({ block: 'center' });
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+      window.setTimeout(() => el.classList.remove('flash'), 1600);
+    }, 60);
+  };
+
+  const react = async (m: ChatMessage, emoji: string) => {
+    const mine = reactions.find((r) => r.message_id === m.id && r.user_id === me);
+    const next = mine?.emoji === emoji ? null : emoji;
+    setReactions((prev) => {
+      const rest = prev.filter((r) => !(r.message_id === m.id && r.user_id === me));
+      return next ? [...rest, { id: mine?.id ?? 'tmp:' + m.id, message_id: m.id, user_id: me, crew_id: m.crew_id, emoji: next, created_at: new Date().toISOString() }] : rest;
+    });
+    try { await backend.reactChat(m.id, next); } catch (e) { s.toast(friendlyError(e), 'bad'); void reload().catch(() => {}); }
+  };
+
+  const sendText = (body: string) => {
+    if (editing) {
+      const m = editing;
+      setEditing(null);
+      if (body !== m.body) {
+        setMsgs((prev) => prev.map((x) => (x.id === m.id ? { ...x, body, edited_at: new Date().toISOString() } : x)));
+        void backend.editChat(m.id, body).catch((e) => { s.toast(friendlyError(e), 'bad'); void reload().catch(() => {}); });
+      }
+      return;
+    }
+    atBottom.current = true;
+    outbox.send({ body, reply_to: replyTo?.id ?? null });
+    setReplyTo(null);
+  };
+
+  const remove = async (m: ChatMessage) => {
+    const ok = await confirmAsk({ title: t.chat.deleteAsk, body: t.chat.deleteBody, ok: t.chat.deleteMsg, tone: 'bad' });
+    if (!ok) return;
+    try {
+      await backend.deleteChat(m.id);
+      setMsgs((prev) => prev.map((x) => (x.id === m.id ? { ...x, body: '', media: null, media_kind: null, card_type: null, card_id: null, deleted_at: new Date().toISOString() } : x)));
+    } catch (e) { s.toast(friendlyError(e), 'bad'); }
+  };
+
+  /** Photos and GIFs, in the order picked, each as its own message (photos compressed first, GIFs as they are). */
+  const sendFiles = async (picked: File[]) => {
+    if (picked.length > MAX_PER_SEND) s.toast(t.chat.tooMany, 'info');
+    const checked = picked.slice(0, MAX_PER_SEND).map((f) => ({ f, c: checkMedia(f) }));
+    for (const x of checked) if ('error' in x.c) s.toast(t.chat[x.c.error], 'bad');
+    const good = checked.flatMap((x) => ('kind' in x.c ? [{ f: x.f, kind: x.c.kind }] : []));
+    if (!good.length) return;
+    const reply = replyTo?.id ?? null;
+    setReplyTo(null);
+    const done = markBusy();
+    try {
+      for (let i = 0; i < good.length; i++) {
+        setUpload({ i: i + 1, n: good.length });
+        const { f, kind } = good[i];
+        const blob = kind === 'gif' ? f : await compressImage(f, 1600, 0.82);
+        let size: { w?: number; h?: number } = {};
+        try { const bm = await createImageBitmap(blob); size = { w: bm.width, h: bm.height }; bm.close?.(); } catch { /* size unknown: a square box */ }
+        const path = await backend.uploadChatMedia(blob, kind);
+        atBottom.current = true;
+        outbox.send({ media: path, media_kind: kind, media_w: size.w, media_h: size.h, reply_to: i === 0 ? reply : null });
+      }
+    } catch (e) {
+      s.toast(friendlyError(e), 'bad');
+    } finally {
+      setUpload(null);
+      done();
     }
   };
   const onScroll = () => {
     const el = listRef.current;
     if (!el) return;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-    if (el.scrollTop < 120 && loaded && msgsRef.current.length >= PAGE) void loadOlder();
+    if (el.scrollTop < 120 && loaded && msgsRef.current.length >= PAGE && olderRef.current === 'idle') void loadOlder();
     if (atBottom.current) markRead();
   };
 
@@ -205,11 +320,18 @@ export function Chat() {
     <div className="chat" role="dialog" aria-modal="true" aria-label={t.chat.title}>
       <header className="chat-head">
         <button className="icon-btn chat-back" aria-label={t.chat.back} onClick={close}><Icon name="back" /></button>
-        <Avatar p={partner} size={38} />
-        <div className="chat-who">
-          <div className="chat-name">{partner?.name ?? t.common.partner}</div>
-          <div className={`chat-status hud ${status === t.chat.typing ? 'typing' : ''}`} aria-live="polite">{status}</div>
-        </div>
+        {searching ? (
+          <SearchBar onClose={() => setSearching(false)} onPick={(id) => void jumpTo(id)} nameOf={nameOf} />
+        ) : (
+          <>
+            <Avatar p={partner} size={38} />
+            <div className="chat-who">
+              <div className="chat-name">{partner?.name ?? t.common.partner}</div>
+              <div className={`chat-status hud ${status === t.chat.typing ? 'typing' : ''}`} aria-live="polite">{status}</div>
+            </div>
+            <button className="icon-btn chat-search" aria-label={t.chat.search} onClick={() => setSearching(true)}><Icon name="search" /></button>
+          </>
+        )}
       </header>
       <div className="chat-list" ref={listRef} onScroll={onScroll}>
         {older === 'loading' && <div className="chat-older hud dim">{t.chat.loadingOlder}</div>}
@@ -226,6 +348,7 @@ export function Chat() {
           if (m.system) return <div key={m.id} className="chat-sys" data-id={m.id} data-system={m.system}>{systemText(t, m, w, me, nameOf)}</div>;
           const mine = !!m.sender && m.sender === me;
           const out = m.id.startsWith('out:') ? outbox.items.find((o) => 'out:' + o.client_id === m.id) : undefined;
+          const live = !out && !m.deleted_at;
           return (
             <Bubble
               key={m.id} m={m} mine={mine} first={r.first} last={r.last}
@@ -233,12 +356,53 @@ export function Chat() {
               pending={!!out && !out.failed} failed={!!out?.failed}
               onRetry={out ? () => outbox.retry(out.client_id) : undefined}
               reply={replyOf(m)}
+              onQuote={m.reply_to ? () => void jumpTo(m.reply_to as string) : undefined}
               reacts={reactsOf(m.id)}
+              onReact={(e) => void react(m, e)}
+              onMenu={live ? () => setMenu(m) : undefined}
+              onReply={live ? () => { setEditing(null); setReplyTo(m); } : undefined}
+              onHeart={live ? () => void react(m, '❤️') : undefined}
+              onMedia={m.media ? () => setViewer(m) : undefined}
             />
           );
         })}
       </div>
-      <Composer me={me} onSend={(body) => { atBottom.current = true; outbox.send({ body }); }} onTyping={s.chatTyping} />
+      <input ref={fileRef} className="chat-file" type="file" accept="image/*" multiple hidden
+        onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) void sendFiles(files); }} />
+      <Composer
+        me={me} onSend={sendText} onTyping={s.chatTyping} onAttach={() => fileRef.current?.click()}
+        edit={editing ? { id: editing.id, body: editing.body } : null}
+        above={<>
+          {upload && <div className="chat-upload hud">{fill(t.chat.uploading, { i: upload.i, n: upload.n })}</div>}
+          {replyTo && (
+            <div className="reply-bar">
+              <Icon name="reply" size={18} />
+              <div className="grow"><b>{fill(t.chat.replyTo, { name: nameOf(replyTo.sender) })}</b><span>{replyTo.body || (replyTo.media_kind === 'gif' ? t.chat.gif : t.chat.photo)}</span></div>
+              <button className="icon-btn sm" aria-label={t.chat.cancelBar} onClick={() => setReplyTo(null)}><Icon name="x" size={16} /></button>
+            </div>
+          )}
+          {editing && (
+            <div className="edit-bar">
+              <Icon name="edit" size={18} />
+              <div className="grow"><b>{t.chat.editing}</b><span>{editing.body}</span></div>
+              <button className="icon-btn sm" aria-label={t.chat.cancelBar} onClick={() => setEditing(null)}><Icon name="x" size={16} /></button>
+            </div>
+          )}
+        </>}
+      />
+      {menu && (
+        <MessageMenu
+          m={menu} mine={menu.sender === me}
+          myEmoji={reactions.find((r) => r.message_id === menu.id && r.user_id === me)?.emoji ?? null}
+          onClose={() => setMenu(null)}
+          onReact={(e) => void react(menu, e)}
+          onReply={() => { setEditing(null); setReplyTo(menu); }}
+          onCopy={menu.body ? () => { void navigator.clipboard?.writeText(menu.body).then(() => s.toast(t.chat.copied, 'info')).catch(() => {}); } : undefined}
+          onEdit={menu.sender === me && menu.body ? () => { setReplyTo(null); setEditing(menu); } : undefined}
+          onDelete={menu.sender === me ? () => void remove(menu) : undefined}
+        />
+      )}
+      {viewer?.media && <MediaViewer path={viewer.media} gif={viewer.media_kind === 'gif'} onClose={() => setViewer(null)} />}
     </div>
   );
   const root = typeof document !== 'undefined' ? document.querySelector('.app') ?? document.body : null;

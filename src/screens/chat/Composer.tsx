@@ -15,8 +15,10 @@ const saveDraft = (me: string, text: string) => {
   try { localStorage.setItem(DRAFT, JSON.stringify(all)); } catch { /* storage full */ }
 };
 
-export function Composer({ me, onSend, onTyping, onAttach, above }: {
+export function Composer({ me, onSend, onTyping, onAttach, above, edit }: {
   me: string;
+  /** changing one of my messages: its text is in the field until it is saved or dropped (the draft waits) */
+  edit?: { id: string; body: string } | null;
   onSend: (text: string) => void;
   onTyping: () => void;
   onAttach?: () => void;
@@ -28,7 +30,19 @@ export function Composer({ me, onSend, onTyping, onAttach, above }: {
   const ref = useRef<HTMLTextAreaElement>(null);
   const lastTyping = useRef(0);
 
-  useEffect(() => { saveDraft(me, text); }, [me, text]);
+  const stash = useRef<string | null>(null);
+  useEffect(() => {
+    if (edit) {
+      if (stash.current === null) stash.current = text;
+      setText(edit.body);
+      ref.current?.focus();
+    } else if (stash.current !== null) {
+      setText(stash.current);
+      stash.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [edit?.id]);
+  useEffect(() => { if (!edit) saveDraft(me, text); }, [me, text, edit]);
   // grow with the text, up to five lines
   useLayoutEffect(() => {
     const el = ref.current;
@@ -45,7 +59,8 @@ export function Composer({ me, onSend, onTyping, onAttach, above }: {
     const body = text.trim();
     if (!body) return;
     onSend(body);
-    setText('');
+    if (edit) stash.current = stash.current ?? '';
+    else setText('');
     ref.current?.focus();
   };
 
@@ -66,7 +81,7 @@ export function Composer({ me, onSend, onTyping, onAttach, above }: {
           value={text}
           onChange={(e) => {
             setText(e.target.value);
-            if (e.target.value && Date.now() - lastTyping.current > 2000) { lastTyping.current = Date.now(); onTyping(); }
+            if (e.target.value && !edit && Date.now() - lastTyping.current > 2000) { lastTyping.current = Date.now(); onTyping(); }
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }

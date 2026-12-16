@@ -37,6 +37,24 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   const openChat = async (p) => { await p.click('.chat-btn:visible'); await p.waitForSelector('.chat .chat-list', { timeout: 8000 }); await p.waitForTimeout(600); };
   const closeChat = async (p) => { await p.click('.chat-back'); await p.waitForSelector('.chat', { state: 'detached', timeout: 4000 }); };
   const bubble = (p, text) => p.locator(`.bubble:has-text("${text}")`).last();
+  // finger gestures on a bubble, as the phone sends them
+  const touchAt = (loc, type, dx) => loc.evaluate((el, [type, dx]) => {
+    const r = el.getBoundingClientRect();
+    const x = r.left + 24 + dx, y = r.top + r.height / 2;
+    const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+    el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], targetTouches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+  }, [type, dx]);
+  const swipe = async (loc, dx) => {
+    await touchAt(loc, 'touchstart', 0);
+    for (let i = 1; i <= 8; i++) await touchAt(loc, 'touchmove', (dx * i) / 8);
+    await touchAt(loc, 'touchend', dx);
+  };
+  const longPress = async (p, loc) => { await touchAt(loc, 'touchstart', 0); await p.waitForTimeout(650); await touchAt(loc, 'touchend', 0); await p.waitForTimeout(200); };
+  const jpeg = async (p, hue) => Buffer.from(await p.evaluate((h) => {
+    const c = document.createElement('canvas'); c.width = 800; c.height = 600;
+    const x = c.getContext('2d'); x.fillStyle = `hsl(${h},70%,50%)`; x.fillRect(0, 0, 800, 600);
+    return c.toDataURL('image/jpeg', 0.8).split(',')[1];
+  }, hue), 'base64');
 
   const D = await open('D');
   await D.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('vv-intro-seen', '1'); localStorage.setItem('vv-lang', 'en'); });
@@ -128,6 +146,96 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   await D.keyboard.type('line two');
   ok((await D.locator('.chat-input').inputValue()) === 'line one\nline two', 'Shift+Enter makes a new line');
   await D.fill('.chat-input', '');
+
+  // ── a reply by swiping, a reaction by long press, a double tap ──
+  await A.bringToFront();
+  await openChat(A);
+  await swipe(bubble(A, 'Pizza tonight?'), 90);
+  ok(/Pizza tonight\?/.test(await A.locator('.reply-bar').innerText({ timeout: 2000 }).catch(() => '')), 'a swipe to the right starts a reply');
+  await A.fill('.chat-input', 'Yes, pepperoni');
+  await A.keyboard.press('Enter');
+  await D.bringToFront();
+  await D.waitForTimeout(900);
+  ok(/Pizza tonight\?/.test(await bubble(D, 'Yes, pepperoni').locator('.bubble-quote').innerText().catch(() => '')), 'David sees the reply with the quote');
+  await longPress(D, bubble(D, 'Yes, pepperoni'));
+  ok(await D.locator('.msg-menu').isVisible().catch(() => false), 'a long press opens the menu');
+  ok(await D.locator('.msg-menu .msg-react').count() === 6, '…with the six reactions');
+  await shot(D, 'chat-06a-menu');
+  ok(await D.locator('.msg-menu .msg-edit, .msg-menu .msg-delete').count() === 0, '…and no edit or delete on her message');
+  await D.click('.msg-menu .msg-react[data-emoji="🔥"]');
+  await A.bringToFront();
+  await A.waitForTimeout(900);
+  ok(await bubble(A, 'Yes, pepperoni').locator('xpath=..').locator('.react-chip[data-emoji="🔥"]').count() === 1, 'Aislinn sees the 🔥');
+  await D.bringToFront();
+  await bubble(D, 'Leaving work now').dblclick();
+  await D.waitForTimeout(600);
+  ok(await bubble(D, 'Leaving work now').locator('xpath=..').locator('.react-chip[data-emoji="❤️"]').count() === 1, 'a double tap gives a ❤️');
+  await bubble(D, 'Leaving work now').locator('xpath=..').locator('.react-chip[data-emoji="❤️"]').click();
+  await D.waitForTimeout(600);
+  ok(await bubble(D, 'Leaving work now').locator('xpath=..').locator('.react-chip').count() === 0, 'tapping my own reaction takes it back');
+  await shot(D, 'chat-06-reply-react');
+
+  // ── edit and delete ──
+  await longPress(D, bubble(D, 'Also wine'));
+  await D.click('.msg-menu .msg-edit');
+  await D.waitForTimeout(200);
+  ok(await D.locator('.edit-bar').isVisible() && await D.locator('.chat-input').inputValue() === 'Also wine', `editing puts the old text in the field (${await D.locator('.edit-bar').isVisible()} “${await D.locator('.chat-input').inputValue()}”)`);
+  await D.fill('.chat-input', 'Also red wine');
+  await D.keyboard.press('Enter');
+  await A.bringToFront();
+  await A.waitForTimeout(900);
+  ok(await bubble(A, 'Also red wine').locator('.edited').count() === 1, 'Aislinn sees the new text, marked edited');
+  await D.bringToFront();
+  ok(await D.locator('.chat-input').inputValue() === '', 'after the edit the field is empty again');
+  await longPress(D, bubble(D, 'Also red wine'));
+  await D.click('.msg-menu .msg-delete');
+  await D.click('.confirm-actions .btn:not(.ghost)');
+  await D.waitForTimeout(800);
+  const deleted = (await db(D)).chat.messages.find((m) => m.client_id && m.deleted_at);
+  ok(deleted && deleted.body === '', 'deleting clears the message for both');
+  ok(await D.locator('.bubble.deleted').count() >= 1, 'David sees “Message deleted”');
+  await A.bringToFront();
+  await A.waitForTimeout(600);
+  ok(/Message deleted/.test(await A.locator('.bubble.deleted').last().innerText().catch(() => '')), '…and so does Aislinn');
+  await D.bringToFront();
+  await longPress(D, D.locator('.bubble.deleted').last());
+  ok(await D.locator('.msg-edit').count() === 0, 'a deleted message has nothing to edit');
+  if (await D.locator('.msg-menu').isVisible().catch(() => false)) { await D.keyboard.press('Escape'); await D.waitForTimeout(200); }
+
+  // ── photos and a GIF that is too big ──
+  ok(await D.locator('.chat-attach').isVisible(), 'the clip is next to the field');
+  const before = (await db(D)).chat.messages.length;
+  await D.setInputFiles('.chat-file', [
+    { name: 'one.jpg', mimeType: 'image/jpeg', buffer: await jpeg(D, 200) },
+    { name: 'two.jpg', mimeType: 'image/jpeg', buffer: await jpeg(D, 20) },
+  ]);
+  await D.waitForTimeout(2500);
+  const pics = (await db(D)).chat.messages.slice(before).filter((m) => m.media_kind === 'photo');
+  ok(pics.length === 2 && pics.every((m) => m.media_w === 800 && m.media_h === 600), `two photos, two messages, with their size (${pics.length})`);
+  await D.locator('.bubble-media').last().click();
+  ok(await D.locator('.media-viewer').isVisible({ timeout: 2000 }).catch(() => false), 'a tap opens the photo on the whole screen');
+  await shot(D, 'chat-07-viewer');
+  await D.click('.media-close');
+  await D.waitForSelector('.media-viewer', { state: 'detached', timeout: 2000 }).catch(() => {});
+  ok(await D.locator('.media-viewer').count() === 0, '…and ✕ closes it');
+  const n0 = (await db(D)).chat.messages.length;
+  await D.setInputFiles('.chat-file', [{ name: 'huge.gif', mimeType: 'image/gif', buffer: Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(9 * 1024 * 1024)]) }]);
+  await D.waitForTimeout(800);
+  ok(/8 MB/.test(await D.locator('.toast').last().innerText().catch(() => '')), 'a 9 MB GIF says it is too big');
+  ok((await db(D)).chat.messages.length === n0, '…and nothing is sent');
+
+  // ── search ──
+  await D.fill('.chat-input', 'Table at Carbone is booked');
+  await D.keyboard.press('Enter');
+  await D.waitForTimeout(500);
+  await D.click('.chat-search');
+  await D.fill('.chat-search-input', 'carbone');
+  await D.waitForTimeout(800);
+  ok(await D.locator('.search-hit').count() === 1, 'searching “carbone” finds the one message');
+  await D.locator('.search-hit').first().click();
+  await D.waitForTimeout(300);
+  ok(await D.locator('.bubble.flash:has-text("Carbone")').count() === 1, 'a tap on the result shows the message, lit up');
+  await shot(D, 'chat-08-search');
 
   // ── a narrow phone in Russian, and an empty chat ──
   const n = await b.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
