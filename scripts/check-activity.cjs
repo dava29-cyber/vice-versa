@@ -167,7 +167,16 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   await N.addInitScript(() => { sessionStorage.setItem('vv-demo-player', 'demo-aislinn'); localStorage.setItem('vv-intro-seen', '1'); });
   const saved = await db(A);
   for (const pr of saved.profiles) if (pr.id === 'demo-aislinn') pr.locale = 'ru';
-  const clearOv = async (p) => { for (let i = 0; i < 6 && await p.locator('.ov').first().isVisible().catch(() => false); i++) { await p.locator('.ov').first().click({ position: { x: 10, y: 10 } }).catch(() => {}); await p.waitForTimeout(500); } };
+  // the month recap and other full-screen moments can arrive a little late (slow network): close them until none is left
+  const clearOv = async (p) => {
+    await p.waitForTimeout(1200);
+    for (let i = 0; i < 8 && await p.locator('.ov').first().isVisible().catch(() => false); i++) {
+      const btn = p.locator('.ov .btn.primary').first();
+      if (await btn.isVisible().catch(() => false)) await btn.click().catch(() => {});
+      else await p.locator('.ov').first().click({ position: { x: 10, y: 10 } }).catch(() => {});
+      await p.waitForTimeout(700);
+    }
+  };
   await N.goto(BASE + '&lang=ru');
   await N.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [DB, saved]);
   await N.goto(BASE + '&activity&lang=ru'); await skipRecap(N);
