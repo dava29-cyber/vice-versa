@@ -10,7 +10,8 @@
   background: linear-gradient(180deg, #1c1236, rgba(21, 13, 41, 0.92));
   border-bottom: 1px solid rgba(255, 255, 255, 0.06); position: relative; z-index: 3;
 }
-.arcade-title { font-size: 30px; line-height: 1; }
+.arcade-title { font-size: clamp(20px, 6.6vw, 30px); line-height: 1; }
+.arcade-top > .grow { min-width: 0; }
 .arcade-scroll { flex: 1; overflow-y: auto; padding: 16px 16px calc(var(--safe-bottom) + 24px); display: flex; flex-direction: column; gap: 14px; }
 .arcade-empty { padding: 40px 24px; text-align: center; }
 
@@ -44,6 +45,7 @@
 
 .turn-pill {
   font-size: 13px; letter-spacing: 0.08em; padding: 6px 10px; border-radius: 999px; white-space: nowrap;
+  flex: none; max-width: 42vw; overflow: hidden; text-overflow: ellipsis;
   background: rgba(255, 255, 255, 0.08); color: var(--dim);
 }
 .turn-pill.mine { background: var(--sunset); color: #2a0c25; animation: pill-pulse 1.6s ease-in-out infinite; }
@@ -171,6 +173,12 @@
 .sea-actions { display: flex; gap: 8px; width: min(100%, 440px); }
 .sea-actions .btn { min-height: 46px; padding: 0 16px; }
 .sea-foot { font-size: 13px; text-align: center; }
+/* narrow phones: Ready gets its own row so no label is squeezed */
+@media (max-width: 360px) {
+  .sea-actions { flex-wrap: wrap; }
+  .sea-actions .btn { flex: 1; }
+  .sea-actions .btn.grow { flex-basis: 100%; }
+}
 @media (prefers-reduced-motion: reduce) { .sea-fx i, .sea-fx::before, .sea-grid, .sea-fire, .sea-cell.aiming { animation: none !important; } }
 
 /* ───── 8-Ball ───── */

@@ -114,6 +114,7 @@ export const en = {
     },
   },
   nav: {
+    demoTag: 'Demo · playing as {name}',
     map: 'Map',
     jobs: 'Jobs',
     bank: 'Bank',
@@ -539,6 +540,8 @@ export const en = {
     player: 'Player',
   },
   map: {
+    mapAria: 'Map',
+    attribution: 'Map credits',
     safehouse: 'Safehouse',
     centerMe: 'Center on me',
     waitingGps: 'Waiting for GPS… allow location access',
@@ -943,6 +946,7 @@ export const en = {
       shuffle: 'Shuffle',
       turn: 'Turn',
       ready: 'Ready',
+      notAccepted: '{name} hasn’t accepted yet. You can get your fleet ready now.',
       harborHint: 'Drag a ship to move it. Tap it twice to turn it. {name} can’t see any of this.',
       cellState: { hit: 'hit', miss: 'miss', sunk: 'sunk' },
     },

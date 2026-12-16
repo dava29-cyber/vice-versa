@@ -17,7 +17,7 @@ import { approverOf, participantsOf } from './game/missionFlow';
 import { playerIds } from './game/stats';
 import { backend } from './backend';
 import { sfx } from './lib/sound';
-import { useT } from './i18n';
+import { fill, useT } from './i18n';
 
 // the map library is most of the app's weight: sign-in and the intro do not wait for it
 const MapScreen = lazy(() => import('./screens/MapScreen').then((m) => ({ default: m.MapScreen })));
@@ -82,7 +82,7 @@ function Game({ deferMap }: { deferMap: boolean }) {
           {tabs.slice(3).map((t) => <TabBtn key={t.id} t={t} badge={0} />)}
         </nav>
       )}
-      {backend.mode === 'demo' && !picking && tab === 'map' && <div className="demo-tag hud" onClick={() => backend.switchPlayer?.()}>Demo · playing as {s.me?.name} ⇄</div>}
+      {backend.mode === 'demo' && !picking && tab === 'map' && <div className="demo-tag hud" onClick={() => backend.switchPlayer?.()}>{fill(t.nav.demoTag, { name: s.me?.name ?? '' })} ⇄</div>}
 
       {s.safehouse && <Safehouse />}
       {s.arcade && <Suspense fallback={<div className="arcade-loading" />}><Arcade /></Suspense>}

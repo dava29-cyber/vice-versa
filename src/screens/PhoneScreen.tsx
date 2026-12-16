@@ -293,9 +293,9 @@ function CrewSettings() {
   const dirty = name !== crew.name || date !== (crew.started_on ?? '');
   return (
     <div className="card col" style={{ gap: 8 }}>
-      <div className="row" style={{ gap: 8 }}>
-        <div className="field grow"><label>{t.phone.crewName}</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
-        <div className="field grow"><label>{t.phone.togetherSince}</label><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <div className="field grow" style={{ minWidth: 140 }}><label>{t.phone.crewName}</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div className="field grow" style={{ minWidth: 140 }}><label>{t.phone.togetherSince}</label><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
       </div>
       {dirty && <button className="btn sm primary" onClick={() => s.run(() => backend.updateCrew({ name: name.trim() || t.phone.defaultCrew, started_on: date || null }), t.calendar.saved)}>{t.common.save}</button>}
     </div>

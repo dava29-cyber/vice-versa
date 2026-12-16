@@ -60,6 +60,7 @@ export function MapScreen({ visible }: { visible: boolean }) {
         bearing: -17,
         attributionControl: { compact: true },
         maxPitch: 70,
+        locale: { 'Map.Title': tr().map.mapAria, 'AttributionControl.ToggleAttribution': tr().map.attribution },
       });
       mapRef.current = map;
       map.on('load', () => setReady(true));

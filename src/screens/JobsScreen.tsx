@@ -97,7 +97,7 @@ export function JobCard({ m, uid, now, onClick }: { m: Mission; uid: string; now
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div className="job-row-ico"><Icon name={locked ? 'lock' : c.icon} size={22} /></div>
         <div className="grow">
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap', rowGap: 4 }}>
             <span className="hud" style={{ fontSize: 12, color: c.color }}>{m.assignee === null ? t.jobs.coop : c.label}</span>
             <span className={`status-tag hud st-${m.status}`}>{t.jobs.status[m.status as keyof typeof t.jobs.status] ?? m.status}</span>
             {m.is_secret && <span className="status-tag hud">{t.jobs.secret}</span>}

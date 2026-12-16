@@ -280,7 +280,7 @@ function Harbor({ api, onPlaced }: { api: GameApi; onPlaced: (ships: Ship[]) => 
         <button className="btn ghost" disabled={sel === null} onClick={() => sel !== null && rotate(sel)}>{t.arcade.sea.turn}</button>
         <button className="btn primary grow" disabled={busy} onClick={() => void go()}>{busy ? t.composer.sending : t.arcade.sea.ready}</button>
       </div>
-      {match.status === 'invited' && <div className="dim sea-foot">{partner.name} hasn’t accepted yet. You can get your fleet ready now.</div>}
+      {match.status === 'invited' && <div className="dim sea-foot">{fill(t.arcade.sea.notAccepted, { name: partner.name })}</div>}
     </div>
   );
 }
