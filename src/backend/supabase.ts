@@ -276,7 +276,9 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async addEvent(e) {
       const [id, cid] = await Promise.all([uid(), crewId()]);
-      const row = check(await sb.from('events').insert({ ...e, crew_id: cid, created_by: id }).select('id').single()) as { id: string };
+      // the invitation columns only when inviting (a plain plan stays a plain insert)
+      const { invitee, ...plain } = e;
+      const row = check(await sb.from('events').insert({ ...plain, ...(invitee ? { invitee } : {}), crew_id: cid, created_by: id }).select('id').single()) as { id: string };
       return row.id;
     },
     async updateEvent(id, patch) {
