@@ -15,7 +15,8 @@ import { distanceM, type LatLng } from './lib/geo';
 import { sfx } from './lib/sound';
 import { monthKey, prevMonth } from './game/money';
 import { markBusy } from './lib/updateGate';
-import { lang, setLang, takePendingLang } from './i18n';
+import { fill, inLang, lang, pushText, setLang, takePendingLang, tr, type Dict } from './i18n';
+import { fmtMoney } from './i18n/format';
 
 /** Does this world hold a row with this id? (Realtime deletes arrive for every couple, with only an id.) */
 function holds(w: World | null, id: string): boolean {
@@ -91,6 +92,8 @@ interface Store {
   showMonthRecap: (month: string) => void;
   toasts: Toast[];
   toast: (text: string, tone?: Toast['tone']) => void;
+  /** Push to a partner, written in THEIR language: `build` gets their dictionary (formats follow it too). */
+  notify: (to: string | null | undefined, build: (t: Dict) => [string, string], url?: string, tag?: string) => void;
   refresh: () => Promise<void>;
   act: (m: Mission, action: MissionAction, extra?: ActionExtra) => Promise<void>;
   /** Resolves true once the server has the mission. */
@@ -158,7 +161,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const seen = new Set<string>(raw ? JSON.parse(raw) : []);
     const first = raw === null;
     const queue: Overlay[] = [];
-    const name = (id: string | null) => w.profiles.find((p) => p.id === id)?.name ?? 'Your partner';
+    const name = (id: string | null) => w.profiles.find((p) => p.id === id)?.name ?? tr().common.partner;
+    const t = tr().store;
     for (const m of w.missions) {
       const k = `${m.id}:${m.status}`;
       if (seen.has(k)) continue;
@@ -168,10 +172,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (m.status === 'offered' && mine && m.created_by !== uid) queue.push({ kind: 'incoming', mission: m });
       else if (m.status === 'completed' && recipientsOf(m, ids).includes(uid)) queue.push({ kind: 'passed', mission: m });
       else if (m.status === 'failed' && mine) queue.push({ kind: 'failed', mission: m });
-      else if (m.status === 'review' && approverOf(m, ids) === uid) toast(`${name(m.submitted_by)} submitted proof: ${m.title}`, 'info');
-      else if (m.status === 'active' && m.created_by === uid && !isCoop(m) && m.accepted_at) toast(`${name(m.assignee)} accepted “${m.title}”`, 'good');
-      else if (m.status === 'declined' && m.created_by === uid) toast(`${name(m.assignee)} declined “${m.title}”`, 'bad');
-      else if (m.status === 'completed' && m.created_by === uid) toast(`“${m.title}” complete`, 'good');
+      else if (m.status === 'review' && approverOf(m, ids) === uid) toast(fill(t.proofIn, { name: name(m.submitted_by), title: m.title }), 'info');
+      else if (m.status === 'active' && m.created_by === uid && !isCoop(m) && m.accepted_at) toast(fill(t.accepted, { name: name(m.assignee), title: m.title }), 'good');
+      else if (m.status === 'declined' && m.created_by === uid) toast(fill(t.declined, { name: name(m.assignee), title: m.title }), 'bad');
+      else if (m.status === 'completed' && m.created_by === uid) toast(fill(t.complete, { title: m.title }), 'good');
     }
 
     // Gifts: the server opens a gift once it agrees the achievement is reached (it then stays open,
@@ -179,10 +183,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     for (const g of newlyUnlockedGifts(w, uid)) {
       if (unlocking.current.has('gift:' + g.id) || unlocked.current.has(g.id)) continue;
       unlocking.current.add('gift:' + g.id);
-      const title = achievementsFor(w, uid).find((a) => a.id === g.achievement_id)?.title ?? 'Achievement';
+      const titleOf = () => achievementsFor(w, uid).find((a) => a.id === g.achievement_id)?.title ?? tr().store.achievement;
+      const title = titleOf();
       void backend.unlockGift(g.id).then((text) => {
         unlocked.current.add(g.id);
-        void backend.notify(g.giver, '🎁 Gift unlocked', `${name(uid)} unlocked “${title}”. Time to deliver: ${text}`);
+        const to = w.profiles.find((p) => p.id === g.giver);
+        void inLang(to?.locale, (d) => pushText(d.push.giftUnlocked, { name: name(uid), title: titleOf(), text })).then(([a, b]) => backend.notify(g.giver, a, b));
         if (first) return;
         sfx.levelUp();
         setOverlays((o) => [...o, { kind: 'gift', gift: { ...g, text, unlocked_at: new Date().toISOString() }, achievement: title }]);
@@ -341,41 +347,47 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh, toast]);
 
-  const notifyIds = useCallback((ids: (string | null | undefined)[], title: string, body: string, missionId?: string) => {
+  const notify = useCallback((to: string | null | undefined, build: (t: Dict) => [string, string], url?: string, tag?: string) => {
+    if (!to) return;
+    const locale = world?.profiles.find((p) => p.id === to)?.locale;
+    void inLang(locale, build).then(([title, body]) => backend.notify(to, title, body, url, tag)).catch(() => {});
+  }, [world]);
+
+  const notifyIds = useCallback((ids: (string | null | undefined)[], build: (t: Dict) => [string, string], missionId?: string) => {
     const uid = session?.userId;
     const url = missionId ? `/?mission=${missionId}` : '/';
-    [...new Set(ids)].filter((x): x is string => !!x && x !== uid)
-      .forEach((to) => void backend.notify(to, title, body, url));
-  }, [session]);
+    [...new Set(ids)].filter((x): x is string => !!x && x !== uid).forEach((to) => notify(to, build, url));
+  }, [session, notify]);
 
   const act = useCallback(async (m: Mission, action: MissionAction, extra: ActionExtra = {}) => {
     if (!session || !world) return;
     const uid = session.userId;
     const ids = playerIds(world);
     if (!allowedActions(m, uid, ids, Date.now()).includes(action)) {
-      toast('That move is not available any more', 'bad');
+      toast(tr().store.notAvailable, 'bad');
       return;
     }
     const patch = applyAction(m, action, uid, Date.now(), extra);
     const ok = await run(async () => {
       await backend.patchMission(m.id, patch);
       const after = { ...m, ...patch } as Mission;
-      const myName = me?.name ?? 'Your partner';
+      const myName = me?.name ?? tr().common.partner;
+      const v = { name: myName, title: m.title };
       switch (action) {
-        case 'accept': notifyIds([m.created_by], 'Mission accepted', `${myName} accepted “${m.title}”`, m.id); break;
-        case 'decline': notifyIds([m.created_by], 'Mission declined', `${myName} turned down “${m.title}”`, m.id); break;
-        case 'cancel': notifyIds(participantsOf(m, ids), 'Mission called off', `“${m.title}” was cancelled`, m.id); break;
+        case 'accept': notifyIds([m.created_by], (d) => pushText(d.push.missionAccepted, v), m.id); break;
+        case 'decline': notifyIds([m.created_by], (d) => pushText(d.push.missionDeclined, v), m.id); break;
+        case 'cancel': notifyIds(participantsOf(m, ids), (d) => pushText(d.push.missionCancelled, v), m.id); break;
         case 'complete':
-          if (after.status === 'review') notifyIds([approverOf(after, ids)], 'Proof submitted 📸', `${myName} finished “${m.title}”. Review the proof.`, m.id);
-          else notifyIds([m.created_by, ...recipientsOf(m, ids)], 'Mission passed', `${myName} completed “${m.title}”`, m.id);
+          if (after.status === 'review') notifyIds([approverOf(after, ids)], (d) => pushText(d.push.proofSubmitted, v), m.id);
+          else notifyIds([m.created_by, ...recipientsOf(m, ids)], (d) => pushText(d.push.missionCompleted, v), m.id);
           break;
-        case 'approve': notifyIds(recipientsOf(m, ids), 'MISSION PASSED', `“${m.title}” approved: +${m.xp_reward} XP, +$${m.cash_reward}`, m.id); break;
-        case 'reject': notifyIds([m.submitted_by], 'Proof sent back', `${myName} wants another try at “${m.title}”${extra.note ? `: ${extra.note}` : ''}`, m.id); break;
+        case 'approve': notifyIds(recipientsOf(m, ids), (d) => pushText(d.push.missionApproved, { ...v, xp: m.xp_reward, cash: fmtMoney(m.cash_reward) }), m.id); break;
+        case 'reject': notifyIds([m.submitted_by], (d) => pushText(extra.note ? d.push.proofRejectedNote : d.push.proofRejected, { ...v, note: extra.note ?? '' }), m.id); break;
       }
       return true;
     });
     if (!ok) return;
-    if (action === 'accept') { sfx.open(); toast('Mission started. Good luck.', 'good'); }
+    if (action === 'accept') { sfx.open(); toast(tr().store.started, 'good'); }
     if (action === 'decline') sfx.failed();
   }, [session, world, me, run, notifyIds, toast]);
 
@@ -383,14 +395,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const created = await run(() => backend.insertMission(m));
     if (!created || !world) return !!created;
     sfx.cash();
-    toast('Mission sent', 'good');
+    toast(tr().store.sent, 'good');
     const to = created.assignee ? [created.assignee] : playerIds(world);
-    notifyIds(
-      to,
-      created.is_secret ? 'CLASSIFIED MISSION' : 'NEW MISSION',
-      created.is_secret ? `${me?.name ?? 'Your partner'} sent you a secret mission…` : `${me?.name ?? 'Your partner'}: ${created.title}`,
-      created.id,
-    );
+    const v = { name: me?.name ?? tr().common.partner, title: created.title };
+    notifyIds(to, (d) => pushText(created.is_secret ? d.push.missionSecret : d.push.missionNew, v), created.id);
     return true;
   }, [run, world, me, toast, notifyIds]);
 
@@ -431,7 +439,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // a failed try (weak signal at the spot) is retried after 30 s, not on every GPS fix
           if (!ok) { setTimeout(() => unlocking.current.delete(m.id), 30_000); return; }
           sfx.levelUp();
-          toast('Secret mission unlocked!', 'good');
+          toast(tr().store.secretUnlocked, 'good');
           openMission(m.id);
         });
       }
@@ -463,7 +471,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     pick, pickLocation, placeDraft, startAddPlace, editPlace: setPlaceDraft,
     overlays, dismissOverlay: () => setOverlays((o) => o.slice(1)),
     showMonthRecap: (month) => setOverlays((o) => [{ kind: 'month', month }, ...o]),
-    toasts, toast, refresh, act, createMission, toggleObjective, startLocation, run,
+    toasts, toast, notify, refresh, act, createMission, toggleObjective, startLocation, run,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

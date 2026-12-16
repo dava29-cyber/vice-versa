@@ -100,3 +100,16 @@ describe('language list', () => {
     expect(x.common.days.other).toContain('{n}');
   });
 });
+
+describe('inLang', () => {
+  it('writes in another language and leaves the app’s language alone', async () => {
+    const { inLang, lang } = await import('./index');
+    const { fmtClock } = await import('./format');
+    await setLang('en');
+    const out = await inLang('ru', (t) => `${t.common.save} ${fmtClock('20:00')} ${plural(t.common.days, 5)}`);
+    expect(out).toBe('Сохранить 20:00 5 дней');
+    expect(lang()).toBe('en');
+    expect(fmtClock('20:00')).toBe('8:00 PM');
+    expect(await inLang('zz', (t) => t.common.save)).toBe('Save');
+  });
+});

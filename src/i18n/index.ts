@@ -90,3 +90,17 @@ export function markPendingLang(): void { try { localStorage.setItem(PENDING, '1
 export function takePendingLang(): boolean {
   try { const v = localStorage.getItem(PENDING) === '1'; localStorage.removeItem(PENDING); return v; } catch { return false; }
 }
+
+/** A push template ([title, body]) with its placeholders filled. */
+export const pushText = (pair: readonly string[], vars: Record<string, string | number> = {}): [string, string] =>
+  [fill(pair[0], vars), fill(pair[1], vars)];
+
+/** Run `fn` as if the app were in another language (dictionary, plurals and formats), then switch straight back.
+ * Used to write a push in the recipient's language. Synchronous inside, so nothing else ever sees the swap. */
+export async function inLang<T>(code: string | null | undefined, fn: (t: Dict) => T): Promise<T> {
+  const c = isLang(code) ? code : 'en';
+  const dict = await dictFor(c);
+  const prev = active;
+  active = { code: c, dict, intl: intlOf(c) };
+  try { return fn(dict); } finally { active = prev; }
+}
