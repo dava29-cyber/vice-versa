@@ -13,6 +13,7 @@ import { Photo } from '../components/Photo';
 import { formatCash } from '../game/progression';
 import { useT } from '../i18n';
 import { Bell } from '../components/Bell';
+import { ChatButton } from '../components/ChatButton';
 
 type Filter = 'mine' | 'sent' | 'history';
 type JobsView = 'list' | 'plan' | 'calendar';
@@ -55,6 +56,7 @@ export function JobsScreen() {
       <div className="screen-header">
         <h1 className="display">{t.jobs.title}</h1>
         <div className="head-actions">
+          <ChatButton />
           <Bell />
           <button className="btn sm primary" onClick={() => openComposer()}><Icon name="plus" size={16} /> {t.jobs.new}</button>
         </div>

@@ -23,6 +23,7 @@ import { fill, tr, useT } from '../i18n';
 import { levelOf } from '../game/privacy';
 import { currentTheme, useTheme } from '../lib/theme';
 import { Bell } from '../components/Bell';
+import { ChatButton } from '../components/ChatButton';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -216,6 +217,7 @@ export function MapScreen({ visible }: { visible: boolean }) {
               </div>
             </button>
             <div className="hud-buttons">
+              <ChatButton />
               <Bell />
               <button className="icon-btn safehouse-btn" aria-label={t.map.safehouse} onClick={() => s.openSafehouse(true)}>
                 <Icon name="home" />

@@ -28,6 +28,7 @@ import { capFirst, fmtDate } from '../i18n/format';
 export { SAVED_COLOR, OVERSPENT_COLOR } from './bank/common';
 import { SAVED_COLOR, OVERSPENT_COLOR } from './bank/common';
 import { Bell } from '../components/Bell';
+import { ChatButton } from '../components/ChatButton';
 
 type BankTab = 'day' | 'month' | 'bills' | 'goals';
 const BANK_TABS: BankTab[] = ['day', 'month', 'bills', 'goals'];
@@ -86,6 +87,7 @@ export function BankScreen() {
         </div>
         <div className="head-actions">
           <div className="hud dim ellipsis" style={{ fontSize: 13, textAlign: 'right', maxWidth: 110 }}>{world.crew.name}</div>
+          <ChatButton />
           <Bell />
         </div>
       </div>

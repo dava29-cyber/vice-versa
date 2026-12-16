@@ -29,6 +29,7 @@ import { RELATIONSHIP_MODES } from '../game/types';
 import { fill, pushText, setLang, tr, useT } from '../i18n';
 import { fmtNum } from '../i18n/format';
 import { Bell } from '../components/Bell';
+import { ChatButton } from '../components/ChatButton';
 
 const COLORS = ['#ff7eb6', '#ffa26b', '#ffd47a', '#6ff2b2', '#6fe3e8', '#5ec8ff', '#b99bff', '#ffffff'];
 
@@ -93,6 +94,7 @@ export function PhoneScreen() {
       <div className="phone-status hud">
         <span>{world.crew.name}</span>
         {days != null && <span className="sunset-text">{fill(t.phone.dayTogether, { n: fmtNum(days) })}</span>}
+        <ChatButton />
         <Bell />
       </div>
 

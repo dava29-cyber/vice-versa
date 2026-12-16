@@ -17,6 +17,7 @@ import type { Achievement } from '../game/achievements';
 import { fill, pushText, type Dict, useT } from '../i18n';
 import { FutureView } from './FutureView';
 import { Bell } from '../components/Bell';
+import { ChatButton } from '../components/ChatButton';
 
 type StatsView = 'stats' | 'future';
 const STATS_VIEWS: StatsView[] = ['stats', 'future'];
@@ -55,7 +56,7 @@ export function ProgressScreen() {
 
   return (
     <div className="screen">
-      <div className="screen-header"><h1 className="display">{view === 'future' ? t.future.tab : t.nav.stats}</h1><Bell /></div>
+      <div className="screen-header"><h1 className="display">{view === 'future' ? t.future.tab : t.nav.stats}</h1><div className="head-actions"><ChatButton /><Bell /></div></div>
       <div className="seg view-switch" role="tablist">
         {STATS_VIEWS.map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={`seg-btn hud ${view === v ? 'on' : ''}`} onClick={() => pickView(v)}>

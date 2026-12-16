@@ -6,6 +6,7 @@ import {
   Search, Target, Shield, Music, Pizza, Plane, Bath, Ticket, Landmark, PiggyBank, House, Briefcase, Dumbbell, Palette, Pencil, Languages, Download, Sun, Moon,
   Repeat, Tag, Wallet, Receipt, Archive, TriangleAlert, PawPrint, BookOpen, Baby, Shirt, HeartPulse, Wifi, GraduationCap, Gamepad2,
   ShoppingCart, ClipboardList, Circle, CircleCheck, Scale, EyeOff, Settings, MessageCircle,
+  ChevronLeft, Paperclip, CheckCheck, Reply,
   type LucideProps,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -23,6 +24,7 @@ const ICONS: Record<string, ComponentType<LucideProps>> = {
   home: House, briefcase: Briefcase, dumbbell: Dumbbell, palette: Palette, edit: Pencil, lang: Languages, download: Download, sun: Sun, moon: Moon,
   repeat: Repeat, tag: Tag, wallet: Wallet, receipt: Receipt, archive: Archive, alert: TriangleAlert, paw: PawPrint, book: BookOpen,
   baby: Baby, shirt: Shirt, health: HeartPulse, wifi: Wifi, school: GraduationCap, game: Gamepad2,
+  back: ChevronLeft, clip: Paperclip, 'check-check': CheckCheck, reply: Reply,
   cart: ShoppingCart, list: ClipboardList, circle: Circle, 'circle-check': CircleCheck, scale: Scale,
 };
 

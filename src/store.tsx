@@ -3,6 +3,7 @@ import {
 } from 'react';
 import { friendlyError, isNetworkError } from './lib/errors';
 import { backend, type NewMission, type Session } from './backend';
+import type { ChatEvent } from './backend/types';
 import type { Gift, Mission, PlaceKind, Profile, World } from './game/types';
 import { newlyUnlockedGifts } from './game/gifts';
 import { unreadCount } from './game/activity';
@@ -107,6 +108,15 @@ interface Store {
   activityOpen: boolean;
   openActivity: (open: boolean) => void;
   unread: number;
+  /** The chat, on the whole screen (`?chat`), and the partner's messages I have not read (its badge). */
+  chatOpen: boolean;
+  openChat: (open: boolean) => void;
+  chatUnread: number;
+  setChatUnread: (n: number) => void;
+  /** Live chat events while the app runs (one connection for the whole app). Returns the way to stop listening. */
+  onChat: (fn: (e: ChatEvent) => void) => () => void;
+  /** Tell the partner I am typing. */
+  chatTyping: () => void;
   /** Changes when go() lands on a screen, so the screen opens on the right view. */
   navKey: number;
   go: (url: string) => void;
@@ -159,6 +169,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [composer, setComposer] = useState<Store['composer']>({ open: false });
   const [safehouse, setSafehouse] = useState(() => /[?&]safehouse\b/.test(location.search));
   const [activityOpen, setActivityOpen] = useState(() => /[?&]activity\b/.test(location.search));
+  const [chatOpen, setChatOpen] = useState(() => /[?&]chat\b/.test(location.search));
+  const [chatUnread, setChatUnread] = useState(0);
+  const chatOpenRef = useRef(chatOpen);
+  chatOpenRef.current = chatOpen;
+  const chatHandlers = useRef(new Set<(e: ChatEvent) => void>());
+  const chatLink = useRef<{ typing(): void; off(): void } | null>(null);
   const [navKey, setNavKey] = useState(0);
   const [mood, showMood] = useState<Mood | null>(null);
   const [memories, setMemories] = useState<MemoriesRoute | null>(() => (/[?&]memories\b/.test(location.search) ? {} : null));
@@ -349,6 +365,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => { off(); document.removeEventListener('visibilitychange', onVis); clearInterval(tick); clearTimeout(t); };
   }, [crewId, refresh]);
 
+  // the chat: one live connection for the app; while the chat is closed, its changes move the badge
+  useEffect(() => {
+    if (!crewId) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const count = () => { clearTimeout(t); t = setTimeout(() => { backend.chatUnread().then(setChatUnread).catch(() => {}); }, 300); };
+    const link = backend.subscribeChat(crewId, (e) => {
+      chatHandlers.current.forEach((h) => h(e));
+      if (e.type === 'change' && !chatOpenRef.current) count();
+    });
+    chatLink.current = link;
+    count();
+    const onVis = () => { if (document.visibilityState === 'visible' && !chatOpenRef.current) count(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { link.off(); chatLink.current = null; document.removeEventListener('visibilitychange', onVis); clearTimeout(t); };
+  }, [crewId]);
+  // closing the chat: the count is what is still unread (usually nothing)
+  useEffect(() => {
+    if (!chatOpen && crewId) backend.chatUnread().then(setChatUnread).catch(() => {});
+  }, [chatOpen, crewId]);
+
   const me = myProfile;
 
   // Language follows the profile, so all of a person's devices switch together. A choice made on the sign-in
@@ -529,6 +565,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const go = useCallback((url: string) => {
     const q = new URLSearchParams(url.split('?')[1] ?? '');
     setActivityOpen(false);
+    if (q.has('chat')) { setChatOpen(true); return; }
     if (q.get('mission')) { openMission(q.get('mission')); return; }
     if (q.get('game')) { setArcade({ view: 'match', id: q.get('game') as string }); return; }
     if (q.has('safehouse')) { setSafehouse(true); return; }
@@ -554,6 +591,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     arcade, openArcade: (r) => { if (r && !arcade) sfx.open(); setArcade(r); },
     pick, pickLocation, placeDraft, startAddPlace, editPlace: setPlaceDraft,
     activityOpen, openActivity: (open) => { if (open) sfx.open(); setActivityOpen(open); }, unread, navKey, go, mood, showMood,
+    chatOpen, openChat: (open) => { if (open) { sfx.open(); setActivityOpen(false); } setChatOpen(open); },
+    chatUnread, setChatUnread,
+    onChat: (fn) => { chatHandlers.current.add(fn); return () => { chatHandlers.current.delete(fn); }; },
+    chatTyping: () => chatLink.current?.typing(),
     overlays, dismissOverlay: () => setOverlays((o) => o.slice(1)),
     showMonthRecap: (month) => setOverlays((o) => [{ kind: 'month', month }, ...o]),
     toasts, toast, notify, refresh, act, createMission, toggleObjective, startLocation, run,

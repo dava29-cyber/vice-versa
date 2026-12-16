@@ -21,6 +21,7 @@ import { backend } from './backend';
 import { sfx } from './lib/sound';
 import { fill, useT } from './i18n';
 import { ActivitySheet } from './screens/ActivitySheet';
+import { Chat } from './screens/Chat';
 import { Mood } from './components/Mood';
 
 // the map library is most of the app's weight: sign-in and the intro do not wait for it
@@ -94,9 +95,10 @@ function Game({ deferMap }: { deferMap: boolean }) {
       {s.composer.open && <Composer key={JSON.stringify(s.composer.preset ?? {}).length} />}
       {s.openMissionId && !picking && <MissionSheet />}
       {s.placeDraft && !picking && <PlaceSheet />}
+      {s.chatOpen && !picking && <Chat />}
       {s.activityOpen && !picking && <ActivitySheet />}
       {s.mood && <Mood />}
-      {!picking && !deferMap && s.overlays.length === 0 && !s.composer.open && !s.activityOpen && <LocationAsk />}
+      {!picking && !deferMap && s.overlays.length === 0 && !s.composer.open && !s.activityOpen && !s.chatOpen && <LocationAsk />}
       <Overlays />
     </>
   );
