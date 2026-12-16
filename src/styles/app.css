@@ -136,9 +136,18 @@
   padding-bottom: calc(var(--safe-bottom) + 16px); position: relative;
   border-radius: 28px 28px 0 0;
 }
-.sheet.tall { max-height: 94%; }
+.sheet.tall { max-height: min(94%, calc(100% - var(--safe-top) - 36px)); } /* a dim strip stays above it to tap */
+.sheet { overscroll-behavior: contain; }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
-.sheet-handle { width: 44px; height: 5px; border-radius: 3px; background: var(--line-2); margin: 10px auto 0; cursor: pointer; }
+.sheet-top { position: relative; height: 15px; padding-top: 10px; cursor: pointer; touch-action: none; }
+.sheet.tall .sheet-top { height: 40px; }
+.sheet.tall .sheet-top + .mission-hero { margin-top: -50px; padding-top: 50px; } /* its colour runs up under the handle */
+.sheet-handle { width: 44px; height: 5px; border-radius: 3px; background: var(--line-2); margin: 0 auto; }
+.sheet-close {
+  position: absolute; top: 8px; right: 10px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); color: var(--text, #fff); z-index: 2;
+}
+.sheet-close:active { transform: scale(0.92); }
 .sheet-body { padding: 14px 18px 0; }
 .mission-hero { padding: 16px 18px 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 22%, transparent), transparent); border-bottom: 1px solid var(--line); }
 .mission-title { font-size: 46px; margin: 12px 0 10px; text-shadow: 0 0 30px color-mix(in srgb, var(--c) 50%, transparent); }
