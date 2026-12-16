@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useBusy } from '../lib/useBusy';
+import { NextUp } from './CalendarView';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { Avatar } from '../components/Avatar';
@@ -103,6 +104,8 @@ export function PhoneScreen() {
         </div>
         <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Edit profile"><Icon name="edit" size={18} /></button>
       </div>
+
+      <NextUp />
 
       <button className="card safehouse-card rise" onClick={() => s.openSafehouse(true)} aria-label="Open the safehouse">
         <RoomPreview world={world} />

@@ -1,0 +1,225 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useStore } from '../store';
+import { backend } from '../backend';
+import { Sheet } from '../components/Sheet';
+import { Icon } from '../components/Icon';
+import { confirmAsk } from '../components/Confirm';
+import { CAT } from '../game/categories';
+import { itemsByDay, localDay, missionPreset, monthWeeks, nextUp, whenLabel, type CalItem } from '../game/calendar';
+import { playerIds } from '../game/stats';
+import type { CalEvent } from '../game/types';
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const FOCUS = 'vv-cal-focus';
+export const today = () => localDay(new Date().toISOString());
+
+const shiftMonth = (month: string, by: number) => {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + by, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+const monthTitle = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+};
+const clock = (t: string) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+
+/** Open the calendar on a day, from anywhere (the Phone screen's Next up line). */
+export function focusCalendar(day: string) {
+  localStorage.setItem('vv-jobs-view', 'calendar');
+  sessionStorage.setItem(FOCUS, day);
+}
+
+type Editing = { day: string; event?: CalEvent } | null;
+
+export function CalendarView() {
+  const { world, openMission } = useStore();
+  const [selected, setSelected] = useState(() => {
+    const f = sessionStorage.getItem(FOCUS);
+    return f && /^\d{4}-\d\d-\d\d$/.test(f) ? f : today();
+  });
+  useEffect(() => sessionStorage.removeItem(FOCUS), []); // read once, then forget (not in the initializer: it may run twice)
+  const [month, setMonth] = useState(selected.slice(0, 7));
+  const [editing, setEditing] = useState<Editing>(null);
+  const byDay = useMemo(() => (world ? itemsByDay(world, month) : {}), [world, month]);
+  if (!world) return null;
+  const now = today();
+  const items = byDay[selected] ?? itemsByDay(world, selected.slice(0, 7))[selected] ?? [];
+
+  const pick = (day: string) => { setSelected(day); if (day.slice(0, 7) !== month) setMonth(day.slice(0, 7)); };
+  const go = (by: number) => { const m = shiftMonth(month, by); setMonth(m); setSelected(m === now.slice(0, 7) ? now : `${m}-01`); };
+
+  return (
+    <div className="calendar">
+      <div className="cal-head">
+        <button className="icon-btn" aria-label="Previous month" onClick={() => go(-1)}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} /></button>
+        <div className="display cal-month">{monthTitle(month)}</div>
+        <button className="icon-btn" aria-label="Next month" onClick={() => go(1)}><Icon name="chevron" /></button>
+      </div>
+      <div className="cal-grid" role="grid" aria-label={monthTitle(month)}>
+        {WEEKDAYS.map((w) => <div key={w} className="cal-wd hud">{w}</div>)}
+        {monthWeeks(month).flat().map((day) => {
+          const its = byDay[day] ?? [];
+          const ann = its.some((i) => i.kind === 'anniversary');
+          const dots = its.filter((i) => i.kind !== 'anniversary').slice(0, 3);
+          return (
+            <button key={day} data-day={day} aria-label={`${whenLabel(day, null)}${its.length ? `, ${its.length} planned` : ''}`} aria-pressed={day === selected}
+              className={`cal-day ${day.slice(0, 7) !== month ? 'out' : ''} ${day === now ? 'today' : ''} ${day === selected ? 'sel' : ''}`}
+              onClick={() => pick(day)}>
+              <span className="cal-num">{Number(day.slice(8))}</span>
+              <span className="cal-dots">
+                {ann && <Icon name="star" size={10} className="cal-star" />}
+                {dots.map((i, k) => <i key={k} style={{ background: i.kind === 'mission' ? CAT[i.mission.category]?.color : undefined }} className={i.kind === 'event' ? 'ev' : ''} />)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="cal-day-head">
+        <div className="section-title" style={{ margin: 0 }}>{selected === now ? `Today · ${whenLabel(selected, null)}` : whenLabel(selected, null)}</div>
+        <button className="btn sm primary" onClick={() => setEditing({ day: selected })}><Icon name="plus" size={16} /> Add</button>
+      </div>
+      <div className="col cal-list">
+        {items.length === 0 && <div className="card center dim" style={{ padding: 18, fontSize: 14 }}>Nothing planned. Tap Add to put something on this day.</div>}
+        {items.map((it, k) => <Row key={k} it={it} onOpen={() => (it.kind === 'event' ? setEditing({ day: selected, event: it.event }) : it.kind === 'mission' ? openMission(it.mission.id) : undefined)} />)}
+      </div>
+      {editing && <EventSheet day={editing.day} event={editing.event} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
+
+function Row({ it, onOpen }: { it: CalItem; onOpen: () => void }) {
+  const { world } = useStore();
+  if (it.kind === 'anniversary') {
+    return (
+      <div className="card cal-row ann">
+        <span className="cal-time hud"><Icon name="star" size={16} /></span>
+        <div className="grow"><div style={{ fontWeight: 600 }}>{it.years} {it.years === 1 ? 'year' : 'years'} together</div><div className="dim" style={{ fontSize: 13 }}>Your anniversary</div></div>
+      </div>
+    );
+  }
+  if (it.kind === 'mission') {
+    const c = CAT[it.mission.category];
+    return (
+      <button className="card cal-row" style={{ ['--c' as string]: c?.color }} onClick={onOpen}>
+        <span className="cal-time hud">{clock(it.time)}</span>
+        <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{it.mission.title}</div><div className="dim" style={{ fontSize: 13 }}>Mission deadline</div></div>
+        <Icon name="chevron" />
+      </button>
+    );
+  }
+  const e = it.event;
+  const place = e.place_id ? world?.places.find((p) => p.id === e.place_id) : undefined;
+  const sub = [place?.name, e.yearly ? 'Every year' : '', e.note].filter(Boolean).join(' · ');
+  return (
+    <button className="card cal-row ev" onClick={onOpen}>
+      <span className="cal-time hud">{e.at_time ? clock(e.at_time) : 'All day'}</span>
+      <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{e.title}</div>{sub && <div className="dim ellipsis" style={{ fontSize: 13 }}>{sub}</div>}</div>
+      <Icon name="chevron" />
+    </button>
+  );
+}
+
+function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEvent; onClose: () => void }) {
+  const s = useStore();
+  const world = s.world!;
+  const [title, setTitle] = useState(event?.title ?? '');
+  const [day, setDay] = useState(event?.day ?? day0);
+  const [allDay, setAllDay] = useState(event ? !event.at_time : true);
+  const [time, setTime] = useState(event?.at_time ?? '19:00');
+  const [yearly, setYearly] = useState(event?.yearly ?? false);
+  const [placeId, setPlaceId] = useState<string | null>(event?.place_id ?? null);
+  const [note, setNote] = useState(event?.note ?? '');
+  const [busy, setBusy] = useState(false);
+  const fields = { title: title.trim(), day, at_time: allDay ? null : time, yearly, place_id: placeId, note: note.trim() };
+  const valid = fields.title.length > 0 && /^\d{4}-\d\d-\d\d$/.test(day) && (allDay || /^\d\d:\d\d$/.test(time));
+
+  const save = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    const ok = await s.run(async () => {
+      if (event) await backend.updateEvent(event.id, fields);
+      else await backend.addEvent(fields);
+      return true;
+    }, event ? 'Saved' : 'On the calendar');
+    setBusy(false);
+    if (!ok) return;
+    if (!event) {
+      const partner = playerIds(world).find((id) => id !== s.me?.id);
+      if (partner) void backend.notify(partner, `📅 ${s.me?.name ?? 'Your partner'} added ${fields.title}`, whenLabel(day, fields.at_time), '/?calendar');
+    }
+    onClose();
+  };
+  const remove = async () => {
+    if (!event || !(await confirmAsk({ title: `Delete “${event.title}”?`, body: 'It comes off the calendar for both of you.', ok: 'Delete' }))) return;
+    await s.run(() => backend.deleteEvent(event.id), 'Deleted');
+    onClose();
+  };
+  const toMission = () => {
+    if (!event) return;
+    onClose();
+    s.openComposer(missionPreset({ ...event, ...fields }, world.places));
+  };
+
+  return (
+    <Sheet onClose={onClose}>
+      <div className="sheet-body event-sheet">
+        <div className="display" style={{ fontSize: 28 }}>{event ? 'Edit plan' : 'New plan'}</div>
+        <div className="col" style={{ marginTop: 12 }}>
+          <div className="field"><label>What</label>
+            <input className="input" maxLength={80} placeholder="e.g. Dinner at Carbone" value={title} onChange={(e) => setTitle(e.target.value)} data-autofocus={event ? undefined : true} /></div>
+          <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
+            <div className="field grow"><label>Day</label><input className="input" type="date" value={day} onChange={(e) => setDay(e.target.value)} /></div>
+            {!allDay && <div className="field" style={{ width: 130 }}><label>Time</label><input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></div>}
+          </div>
+          <div className="toggle-row" onClick={() => setAllDay(!allDay)}>
+            <div className="grow" style={{ fontWeight: 600 }}>All day</div><span className={`toggle ${allDay ? 'on' : ''}`} />
+          </div>
+          <div className="toggle-row" onClick={() => setYearly(!yearly)}>
+            <div className="grow"><div style={{ fontWeight: 600 }}>Every year</div><div className="dim" style={{ fontSize: 13 }}>Birthdays, anniversaries, traditions</div></div><span className={`toggle ${yearly ? 'on' : ''}`} />
+          </div>
+          {world.places.length > 0 && (
+            <div className="field"><label>Where</label>
+              <div className="chips">
+                <button className={`chip ${placeId === null ? 'on' : ''}`} onClick={() => setPlaceId(null)}>Nowhere set</button>
+                {world.places.map((p) => <button key={p.id} className={`chip ${placeId === p.id ? 'on' : ''}`} onClick={() => setPlaceId(p.id)}><Icon name="pin" size={14} /> {p.name}</button>)}
+              </div>
+            </div>
+          )}
+          <div className="field"><label>Note</label>
+            <textarea className="input" rows={2} maxLength={300} placeholder="Optional" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          <button className="btn primary block" disabled={!valid || busy} onClick={() => void save()}>{event ? 'Save' : 'Add to the calendar'}</button>
+          {event && (
+            <div className="row" style={{ gap: 10 }}>
+              <button className="btn ghost grow" onClick={toMission}><Icon name="target" size={16} /> Make it a mission</button>
+              <button className="btn ghost" aria-label="Delete" onClick={() => void remove()}><Icon name="trash" size={18} /></button>
+            </div>
+          )}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** One line on the Phone screen: the next thing on the calendar. Hidden when nothing is within 30 days. */
+export function NextUp() {
+  const s = useStore();
+  if (!s.world) return null;
+  const n = nextUp(s.world, today());
+  if (!n) return null;
+  const label = n.item.kind === 'anniversary' ? `${n.item.years} ${n.item.years === 1 ? 'year' : 'years'} together`
+    : n.item.kind === 'event' ? n.item.event.title : '';
+  const time = n.item.kind === 'event' ? n.item.time : null;
+  const when = n.day === today() ? `Today${time ? `, ${clock(time)}` : ''}` : whenLabel(n.day, time);
+  return (
+    <button className="card next-up rise" onClick={() => { focusCalendar(n.day); s.setTab('jobs'); }} aria-label="Open the calendar">
+      <span className="next-up-ico"><Icon name="calendar" size={18} /></span>
+      <div className="grow" style={{ minWidth: 0 }}>
+        <div className="hud dim ellipsis" style={{ fontSize: 12 }}>Next up · {when}</div>
+        <div className="ellipsis" style={{ fontWeight: 600 }}>{label}</div>
+      </div>
+      <Icon name="chevron" />
+    </button>
+  );
+}

@@ -118,6 +118,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [myProfile, setMyProfile] = useState<Profile | null>(null);
   const [tab, setTab] = useState<Tab>(() => {
     const t = new URLSearchParams(location.search).get('tab');
+    if (/[?&]calendar\b/.test(location.search)) return 'jobs';
     return t === 'jobs' || t === 'bank' || t === 'progress' || t === 'phone' ? t : 'map';
   });
   const [openMissionId, openMission] = useState<string | null>(
