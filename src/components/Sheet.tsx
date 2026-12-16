@@ -8,7 +8,7 @@ import { tr } from '../i18n';
 // slid in, without scrolling anything.
 // They close by tapping outside, the handle or the X (tall sheets), Escape, or a swipe down
 // that starts while the sheet is scrolled to the top, like a native iOS sheet.
-export function Sheet({ onClose, children, accent, tall }: { onClose: () => void; children: ReactNode; accent?: string; tall?: boolean }) {
+export function Sheet({ onClose, children, accent, tall, hidden }: { onClose: () => void; children: ReactNode; accent?: string; tall?: boolean; hidden?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -81,7 +81,7 @@ export function Sheet({ onClose, children, accent, tall }: { onClose: () => void
   }, []);
 
   const sheet = (
-    <div ref={wrap} className="sheet-wrap" onClick={onClose}>
+    <div ref={wrap} className="sheet-wrap" onClick={onClose} style={hidden ? { display: 'none' } : undefined}>
       <div ref={ref} className={`sheet ${tall ? 'tall' : ''}`} role="dialog" aria-modal="true" style={{ ['--accent' as string]: accent ?? 'var(--pink)' }} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-top" onClick={onClose}>
           <div className="sheet-handle" />

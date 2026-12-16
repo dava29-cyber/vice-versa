@@ -1,4 +1,4 @@
-import { achievementTitle, achievementsFor } from './achievements';
+import { achievementTitle, achievementsFor, togetherFor, type TogetherId } from './achievements';
 import { playerTotals, playerIds } from './stats';
 import { savingsTotal } from './savings';
 import { formatCash } from './progression';
@@ -14,8 +14,9 @@ export const SLOTS = [
 ] as const;
 export type Slot = (typeof SLOTS)[number];
 
-/** What opens an item: a level either of you reached, an achievement either of you has, or your savings total. */
-export type Need = { level: number } | { achievement: string } | { savings: number };
+/** What opens an item: a level either of you reached, an achievement either of you has, your savings total,
+ *  or a couple achievement (a goal you reached together). */
+export type Need = { level: number } | { achievement: string } | { savings: number } | { together: TogetherId };
 
 export interface RoomItemDef {
   key: string;
@@ -53,6 +54,7 @@ export const ROOM_ITEMS: RoomItemDef[] = [
   I('nightstand_neon', 'nightstand', 900, { level: 3 }),
   I('poster_movie', 'wall', 350),
   I('map_nyc', 'wall', 800, { achievement: 'adventure' }),
+  I('vision_board', 'wall', 1500, { together: 'dream' }),
   I('neon_heart', 'wall', 1800, { achievement: 'romance' }),
   I('blinds', 'curtains', 200),
   I('curtains_velvet', 'curtains', 500),
@@ -87,6 +89,7 @@ export const ROOM_ITEMS: RoomItemDef[] = [
   I('rug_persian', 'rug', 1500, { achievement: 'date' }),
   I('table_crate', 'table', 150),
   I('table_glass', 'table', 650),
+  I('table_chess', 'table', 800, { together: 'agreed' }),
   I('bulb', 'light', 0),
   I('lamp_lava', 'light', 300),
   I('lamp_arc', 'light', 900),
@@ -95,6 +98,7 @@ export const ROOM_ITEMS: RoomItemDef[] = [
   I('plant_palm', 'plant', 650, { level: 3 }),
   I('bookshelf', 'shelf', 700),
   I('shelf_vinyl', 'shelf', 1300, { level: 5 }),
+  I('album_shelf', 'shelf', 1100, { together: 'scrapbook' }),
   // game corner
   I('ping_pong', 'games', 1800),
   I('pool_table', 'games', 4500, { level: 6 }),
@@ -125,6 +129,7 @@ export function needLabel(need: Need): string {
   const t = tr().room;
   if ('level' in need) return fill(t.needLevel, { n: need.level });
   if ('savings' in need) return fill(t.needSavings, { amt: formatCash(need.savings) });
+  if ('together' in need) return fill(t.needUs, { title: achievementTitle(need.together) });
   return fill(t.needAch, { title: achievementTitle(need.achievement) });
 }
 
@@ -135,6 +140,7 @@ export function unlockStatus(item: RoomItemDef, world: World, now = Date.now()):
   let open: boolean;
   if ('level' in need) open = ids.some((id) => playerTotals(world, id, now).level.level >= need.level);
   else if ('savings' in need) open = savingsTotal(world.savings) >= need.savings;
+  else if ('together' in need) open = togetherFor(world).some((a) => a.id === need.together && a.unlocked);
   else open = ids.some((id) => achievementsFor(world, id, now).some((a) => a.id === need.achievement && a.unlocked));
   return open ? { open } : { open, reason: needLabel(need) };
 }

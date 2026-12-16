@@ -854,6 +854,67 @@ reset role;
 do $$ begin assert (select count(*) from public.decision_options where decision_id = (select d from dc)) + (select count(*) from public.decision_answers where decision_id = (select d from dc)) = 0, 'options and answers go with it'; end $$;
 set role authenticated;
 
+-- ── memories: the couple's own timeline entries, photos only from the couple's folder, the Safehouse frame ──
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+create temp table mp as select (select id from code_holder)::text || '/11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-4000-8000-000000000001.jpg' as a,
+  (select id from code_holder)::text || '/22222222-2222-2222-2222-222222222222/bbbbbbbb-0000-4000-8000-000000000002.jpg' as b;
+grant select on mp to authenticated;
+insert into public.memories (crew_id, created_by, title, note, day, end_day, kind, photos, place_name, lat, lng)
+  values ((select id from code_holder), auth.uid(), '  Coney Island  ', 'The Cyclone, twice', '2026-07-04', '2026-07-05', 'fun',
+          array[(select a from mp), (select b from mp), (select a from mp)], ' Luna Park ', 40.5755, -73.9707);
+do $$ begin assert (select title = 'Coney Island' and place_name = 'Luna Park' and cardinality(photos) = 2 and photos[1] = (select a from mp)
+  from public.memories), 'tidied: trimmed text, each photo once, in the order added'; end $$;
+select pg_temp.refused($$insert into public.memories (crew_id, created_by, title, day) values ((select id from code_holder), '22222222-2222-2222-2222-222222222222', 'x', '2026-01-01')$$, 'a memory in the partner''s name');
+select pg_temp.refused($$insert into public.memories (crew_id, created_by, title, day) values ((select id from code_holder), auth.uid(), '   ', '2026-01-01')$$, 'a memory without a title');
+select pg_temp.refused($$insert into public.memories (crew_id, created_by, title, day, end_day) values ((select id from code_holder), auth.uid(), 'x', '2026-01-02', '2026-01-01')$$, 'ending before it starts');
+select pg_temp.refused($$insert into public.memories (crew_id, created_by, title, day, kind) values ((select id from code_holder), auth.uid(), 'x', '2026-01-01', 'secret')$$, 'an unknown kind');
+select pg_temp.refused($$insert into public.memories (crew_id, created_by, title, day, lat) values ((select id from code_holder), auth.uid(), 'x', '2026-01-01', 40.7)$$, 'half a pin');
+select pg_temp.refused($$insert into public.memories (crew_id, created_by, title, day, photos) values ((select id from code_holder), auth.uid(), 'x', '2026-01-01', array['00000000-0000-0000-0000-000000000000/11111111-1111-1111-1111-111111111111/aaaaaaaa-0000-4000-8000-000000000001.jpg'])$$, 'a photo of another couple');
+select pg_temp.refused($$insert into public.memories (crew_id, created_by, title, day, photos) values ((select id from code_holder), auth.uid(), 'x', '2026-01-01', array[(select id from code_holder)::text || '/../x.jpg'])$$, 'a path that walks out of the folder');
+select pg_temp.refused($$insert into public.memories (crew_id, created_by, title, day, photos) values ((select id from code_holder), auth.uid(), 'x', '2026-01-01', array(select (select id from code_holder)::text || '/11111111-1111-1111-1111-111111111111/' || gen_random_uuid() || '.jpg' from generate_series(1, 9)))$$, 'more than 8 photos');
+select pg_temp.refused($$update public.memories set created_by = '22222222-2222-2222-2222-222222222222'$$, 'change who added it');
+select pg_temp.refused($$update public.memories set crew_id = gen_random_uuid()$$, 'move it to another couple');
+-- the partner may add to it and tidy it; it is the couple's memory
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+update public.memories set note = 'The Cyclone, three times', updated_at = '2000-01-01' where title = 'Coney Island';
+do $$ begin assert (select note = 'The Cyclone, three times' and updated_at > now() - interval '1 minute' and created_by = '11111111-1111-1111-1111-111111111111' from public.memories where title = 'Coney Island'), 'the partner edits; who added it stays'; end $$;
+-- the frame: only a photo of the couple's own folder
+update public.crews set frame_photo = (select b from mp) where id = (select id from code_holder);
+do $$ begin assert (select frame_photo = (select b from mp) from public.crews where id = (select id from code_holder)), 'framed'; end $$;
+select pg_temp.refused($$update public.crews set frame_photo = 'elsewhere/x.jpg' where id = (select id from code_holder)$$, 'a frame photo from outside the couple');
+-- an outsider sees and changes nothing
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.memories) = 0, 'an outsider reads no memories'; end $$;
+select pg_temp.untouched($$update public.memories set title = 'mine now'$$, 'an outsider edits a memory');
+select pg_temp.untouched($$delete from public.memories$$, 'an outsider deletes a memory');
+select pg_temp.refused($$insert into public.memories (crew_id, created_by, title, day) values ((select id from code_holder), auth.uid(), 'x', '2026-01-01')$$, 'an outsider adds a memory');
+-- either of the two may delete it
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+delete from public.memories where title = 'Coney Island';
+do $$ begin assert (select count(*) from public.memories) = 0, 'deleted'; end $$;
+update public.crews set frame_photo = null where id = (select id from code_holder);
+
+-- ── together: couple achievements open safehouse items; nobody can ask the server directly ──
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.refused($$select public.crew_achievement_reached((select id from code_holder), 'scrapbook')$$, 'a client calls crew_achievement_reached');
+select pg_temp.refused($$select public.buy_room_item('album_shelf')$$, 'buy the album shelf before 10 memories');
+reset role;
+do $$ begin assert (select count(*) from public.room_catalog() where need like 'us:%') = 3, 'three items open with shared goals'; end $$;
+do $$ begin assert not public.room_item_open((select id from code_holder), 'us:scrapbook'), 'no memories, no album shelf'; end $$;
+insert into public.memories (crew_id, created_by, title, day)
+  select (select id from code_holder), '22222222-2222-2222-2222-222222222222', 'Memory ' || i, '2026-01-01' from generate_series(1, 9) i;
+do $$ begin assert not public.room_item_open((select id from code_holder), 'us:scrapbook'), '9 memories are not 10'; end $$;
+insert into public.memories (crew_id, created_by, title, day) values ((select id from code_holder), '11111111-1111-1111-1111-111111111111', 'Memory 10', '2026-01-01');
+do $$ begin assert public.room_item_open((select id from code_holder), 'us:scrapbook'), '10 memories by either of you open it'; end $$;
+do $$ begin assert not public.crew_achievement_reached((select id from other_crew), 'scrapbook'), 'another couple does not share our memories'; end $$;
+do $$ begin assert not public.crew_achievement_reached((select id from code_holder), 'nonsense'), 'an unknown one is never reached'; end $$;
+do $$ begin assert public.crew_achievement_reached((select id from code_holder), 'agreed') = ((select count(*) from public.decisions where crew_id = (select id from code_holder) and decided_at is not null) >= 3), 'decisions count once made'; end $$;
+do $$ begin assert public.crew_achievement_reached((select id from code_holder), 'dream') = exists (select 1 from public.future_goals where crew_id = (select id from code_holder) and done_at is not null), 'a reached future goal counts'; end $$;
+delete from public.memories where title like 'Memory %';
+set role authenticated;
+
 -- ── privacy: delete my account ──
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
@@ -887,6 +948,6 @@ select public.delete_my_account();
 reset role;
 do $$ begin assert not exists (select 1 from public.crews where id = (select id from code_holder)), 'the last one out closes the couple'; end $$;
 do $$ begin assert exists (select 1 from auth.users where id = '33333333-3333-3333-3333-333333333333'), 'nobody else touched'; end $$;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 24, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 25, 'realtime tables'; end $$;
 do $$ begin assert (select not pubdelete and pubinsert and pubupdate from pg_publication where pubname = 'supabase_realtime'), 'realtime never broadcasts deletes'; end $$;
 select 'ALL SQL TESTS PASSED' as result;

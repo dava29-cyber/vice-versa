@@ -113,16 +113,35 @@ const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
   // Next up on the Phone screen
   await go(D);
   await D.click('.tabbar >> text=Phone');
-  await D.waitForSelector('.next-up', { timeout: 5000 }).catch(() => {});
-  ok(/Dinner at Carbone/.test(await D.textContent('.next-up').catch(() => '')), 'the Phone screen says what is next');
+  await D.waitForSelector('.today-next', { timeout: 5000 }).catch(() => {});
+  ok(/Dinner at Carbone/.test(await D.textContent('.today-next').catch(() => '')), 'the Phone screen says what is next');
   await shot(D, 'cal-04-phone');
-  await D.click('.next-up');
+  await D.click('.today-next');
   await D.waitForSelector('.calendar');
   ok(await D.getAttribute('.cal-day.sel', 'data-day') === seeded.day, 'and opens the calendar on that day');
   // the list is one tap away
   await D.click('.view-switch >> text=Missions');
   ok(await D.isVisible('.seg-btn >> text=My jobs'), 'List brings the jobs back');
   ok(await D.evaluate(() => localStorage.getItem('vv-jobs-view')) === 'list', 'and the choice is remembered');
+
+  // the narrowest phone: the month fits, and today's cell is a cell like the rest
+  {
+    const n = await ctx.newPage();
+    await n.setViewportSize({ width: 320, height: 640 });
+    await n.goto(`${BASE}&tab=jobs&lang=en`);
+    const r = n.locator('.recap .btn.primary'); if (await r.isVisible({ timeout: 2500 }).catch(() => false)) await r.click();
+    await n.click('.view-switch >> text=Calendar').catch(() => {});
+    await n.waitForSelector('.cal-grid');
+    const fit = await n.evaluate(() => {
+      const g = document.querySelector('.cal-grid').getBoundingClientRect();
+      const cells = [...document.querySelectorAll('.cal-day')].map((c) => Math.round(c.getBoundingClientRect().width));
+      const today = document.querySelector('.cal-day.today');
+      return { right: g.right, page: document.documentElement.scrollWidth, cells: new Set(cells).size, todayFlex: today ? getComputedStyle(today).flexDirection + ' ' + getComputedStyle(today).display : '' };
+    });
+    ok(fit.right <= 320 && fit.page <= 321, `the month fits 320 px (grid ends at ${Math.round(fit.right)}, page ${fit.page})`);
+    ok(fit.cells === 1, `every day is the same width (${fit.cells} widths; today: ${fit.todayFlex})`);
+    await n.close();
+  }
 
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

@@ -1,11 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
 import type { GameMatch } from '../arcade/types';
-import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, World } from '../game/types';
+import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, World } from '../game/types';
 
 const CREW_TABLES = [
   'missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles', 'places', 'gifts', 'savings_snapshots',
-  'room_items', 'game_matches', 'events', 'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves', 'tasks', 'task_lists', 'future_goals', 'decisions', 'decision_options',
+  'room_items', 'game_matches', 'events', 'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves', 'tasks', 'task_lists', 'future_goals', 'decisions', 'decision_options', 'memories',
 ] as const;
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
@@ -81,7 +81,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       // one round trip for everything, including the sealed content the server lets only its author read
       // (my own secret missions and surprise gifts)
       const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, games, events, missionSecrets, giftSecrets,
-        categories, budgets, recurring, goals, goalMoves, tasks, lists, futures, decisions, decisionOptions, decisionAnswers] = await Promise.all([
+        categories, budgets, recurring, goals, goalMoves, tasks, lists, futures, decisions, decisionOptions, decisionAnswers, memories] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
@@ -109,6 +109,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         sb.from('decision_options').select('*').eq('crew_id', cid).order('created_at'),
         // the server returns your own answers, and your partner's only once you have both answered
         sb.from('decision_answers').select('*').eq('crew_id', cid),
+        sb.from('memories').select('*').eq('crew_id', cid).order('day', { ascending: false }),
       ]);
       // Finance 2.0 tables load on their own: before their migration they are simply empty
       const soft = <T,>(r: { data: unknown; error: unknown }, num: (x: T) => T = (x) => x): T[] => (r.error ? [] : ((r.data ?? []) as T[]).map(num));
@@ -150,6 +151,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         decisions: soft<Decision>(decisions),
         decisionOptions: soft<DecisionOption>(decisionOptions, (o) => ({ ...o, cost: o.cost == null ? null : Number(o.cost) })),
         decisionAnswers: soft<DecisionAnswer>(decisionAnswers, (a) => ({ ...a, max_cost: a.max_cost == null ? null : Number(a.max_cost) })),
+        memories: soft<Memory>(memories, (m) => ({ ...m, photos: m.photos ?? [] })),
       } as World;
     },
     subscribe(cid, cb) {
@@ -389,6 +391,16 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async deleteFuture(id) {
       check(await sb.from('future_goals').delete().eq('id', id));
+    },
+    async addMemory(m) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      return (check(await sb.from('memories').insert({ ...m, crew_id: cid, created_by: id }).select('id').single()) as { id: string }).id;
+    },
+    async updateMemory(id, patch) {
+      check(await sb.from('memories').update(patch).eq('id', id));
+    },
+    async deleteMemory(id) {
+      check(await sb.from('memories').delete().eq('id', id));
     },
     async addDecision(d) {
       const [id, cid] = await Promise.all([uid(), crewId()]);

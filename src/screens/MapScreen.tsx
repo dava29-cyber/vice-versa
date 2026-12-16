@@ -14,7 +14,9 @@ import { Icon } from '../components/Icon';
 import { Avatar } from '../components/Avatar';
 import { Stars } from '../components/Stars';
 import { XpBar } from '../components/XpBar';
-import type { Mission, Place, Profile } from '../game/types';
+import type { Memory, Mission, Place, Profile } from '../game/types';
+import { usePhotoUrl } from '../components/Photo';
+import { MEMORY_ICON } from './memoryIcons';
 import { placeIcon } from '../game/places';
 import { distanceM, formatDistance } from '../lib/geo';
 import { fill, tr, useT } from '../i18n';
@@ -30,7 +32,8 @@ const OPEN = new Set(['offered', 'active', 'review']);
 type Blip =
   | { key: string; kind: 'mission'; m: Mission; lat: number; lng: number; locked: boolean }
   | { key: string; kind: 'player'; p: Profile; lat: number; lng: number; self: boolean }
-  | { key: string; kind: 'place'; place: Place; owner: Profile | undefined; lat: number; lng: number };
+  | { key: string; kind: 'place'; place: Place; owner: Profile | undefined; lat: number; lng: number }
+  | { key: string; kind: 'memory'; mem: Memory; lat: number; lng: number };
 
 export function MapScreen({ visible }: { visible: boolean }) {
   const t = useT();
@@ -108,6 +111,10 @@ export function MapScreen({ visible }: { visible: boolean }) {
     for (const pl of world.places) {
       out.push({ key: 'pl' + pl.id, kind: 'place', place: pl, owner: world.profiles.find((p) => p.id === pl.user_id), lat: pl.lat, lng: pl.lng });
     }
+    // Memory lane: the memories you pinned somewhere, next to the missions you did
+    if (showHistory) for (const mem of world.memories ?? []) {
+      if (mem.lat != null && mem.lng != null) out.push({ key: 'mem' + mem.id, kind: 'memory', mem, lat: mem.lat, lng: mem.lng });
+    }
     for (const m of world.missions) {
       if (m.lat == null || m.lng == null) continue;
       const open = OPEN.has(m.status);
@@ -159,6 +166,15 @@ export function MapScreen({ visible }: { visible: boolean }) {
 
   const flyTo = (lat: number, lng: number) => mapRef.current?.flyTo({ center: [lng, lat], zoom: 15.5, pitch: 55, speed: 1.4 });
 
+  // "Show on map" from a memory: Memory lane, there
+  const { mapFocus } = s;
+  useEffect(() => {
+    if (!mapFocus || !ready) return;
+    setShowHistory(true);
+    setPlaceId(null);
+    setTimeout(() => { mapRef.current?.resize(); flyTo(mapFocus.lat, mapFocus.lng); }, 80);
+  }, [mapFocus?.at, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="map-screen" style={{ display: visible ? 'block' : 'none' }}>
       <div ref={box} className="map-canvas" />
@@ -168,6 +184,8 @@ export function MapScreen({ visible }: { visible: boolean }) {
         createPortal(
           b.kind === 'mission' ? (
             <MissionBlip m={b.m} locked={b.locked} mine={participantsOf(b.m, ids).includes(uid)} history={showHistory} onClick={() => { flyTo(b.lat, b.lng); s.openMission(b.m.id); }} />
+          ) : b.kind === 'memory' ? (
+            <MemoryBlip mem={b.mem} onClick={() => { flyTo(b.lat, b.lng); s.openMemories({ id: 'memory:' + b.mem.id }); }} />
           ) : b.kind === 'place' ? (
             <PlaceBlip place={b.place} owner={b.owner} onClick={() => { flyTo(b.lat, b.lng); setPlaceId(b.place.id); }} />
           ) : (
@@ -266,6 +284,16 @@ function MissionBlip({ m, locked, mine, history, onClick }: { m: Mission; locked
         {locked ? <span className="display" style={{ fontSize: 20 }}>?</span> : <Icon name={c.icon} size={18} />}
       </span>
       {!locked && <span className="blip-label hud">{m.title}</span>}
+    </button>
+  );
+}
+
+function MemoryBlip({ mem, onClick }: { mem: Memory; onClick: () => void }) {
+  const url = usePhotoUrl(mem.photos[0] ?? null);
+  return (
+    <button className="memory-pin" onClick={onClick} aria-label={mem.title}>
+      {url ? <img src={url} alt="" draggable={false} /> : <Icon name={MEMORY_ICON[mem.kind]} size={16} />}
+      <span className="blip-label hud">{mem.title}</span>
     </button>
   );
 }

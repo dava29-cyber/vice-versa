@@ -23,7 +23,7 @@ import { fmtMoney } from './i18n/format';
 function holds(w: World | null, id: string): boolean {
   if (!w || !id) return false;
   return [w.missions, w.shop, w.purchases, w.dailies, w.money, w.places, w.gifts, w.savings, w.profiles, w.events, w.room, w.games,
-    w.categories, w.budgets, w.recurring, w.goals, w.goalMoves, w.tasks, w.lists, w.futures, w.decisions, w.decisionOptions, w.decisionAnswers]
+    w.categories, w.budgets, w.recurring, w.goals, w.goalMoves, w.tasks, w.lists, w.futures, w.decisions, w.decisionOptions, w.decisionAnswers, w.memories]
     .some((rows) => (rows as { id: string }[] | undefined)?.some((x) => x.id === id));
 }
 
@@ -60,6 +60,8 @@ export interface PickRequest {
   resolve: (p: { lat: number; lng: number; name: string } | null) => void;
 }
 
+export interface MemoriesRoute { id?: string; place?: string }
+
 interface Store {
   phase: Phase;
   /** The last refresh could not reach the server: what is on screen may be out of date. */
@@ -81,6 +83,12 @@ interface Store {
   /** The couple's safehouse, full screen. */
   safehouse: boolean;
   openSafehouse: (open: boolean) => void;
+  /** Memories: the timeline sheet, opened at one memory (`id`, a timeline key) or one place (`place`). */
+  memories: MemoriesRoute | null;
+  openMemories: (r: MemoriesRoute | null) => void;
+  /** The map, in Memory lane, at this spot (from a memory). `at` makes the same spot fly again. */
+  mapFocus: { lat: number; lng: number; at: number } | null;
+  showOnMap: (lat: number, lng: number) => void;
   /** The arcade: the games menu, one game, or solo practice. Opens over everything (the safehouse too). */
   arcade: ArcadeRoute | null;
   openArcade: (r: ArcadeRoute | null) => void;
@@ -135,6 +143,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const [composer, setComposer] = useState<Store['composer']>({ open: false });
   const [safehouse, setSafehouse] = useState(() => /[?&]safehouse\b/.test(location.search));
+  const [memories, setMemories] = useState<MemoriesRoute | null>(() => (/[?&]memories\b/.test(location.search) ? {} : null));
+  const [mapFocus, setMapFocus] = useState<Store['mapFocus']>(null);
   const [arcade, setArcade] = useState<ArcadeRoute | null>(arcadeFromUrl);
   const [pick, setPick] = useState<PickRequest | null>(null);
   const [placeDraft, setPlaceDraft] = useState<PlaceDraft | null>(null);
@@ -484,6 +494,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     openComposer: (preset, fromTask) => { sfx.open(); setComposer({ open: true, preset, fromTask }); },
     closeComposer: () => setComposer({ open: false }),
     safehouse, openSafehouse: (open) => { if (open) sfx.open(); setSafehouse(open); },
+    memories, openMemories: (r) => { if (r && !memories) sfx.open(); setMemories(r); },
+    mapFocus, showOnMap: (lat, lng) => { setMemories(null); setSafehouse(false); setTab('map'); setMapFocus({ lat, lng, at: Date.now() }); },
     arcade, openArcade: (r) => { if (r && !arcade) sfx.open(); setArcade(r); },
     pick, pickLocation, placeDraft, startAddPlace, editPlace: setPlaceDraft,
     overlays, dismissOverlay: () => setOverlays((o) => o.slice(1)),

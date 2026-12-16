@@ -1,21 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useBusy } from '../lib/useBusy';
-import { NextUp } from './CalendarView';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { Avatar } from '../components/Avatar';
 import { Icon, SHOP_ICONS } from '../components/Icon';
-import { Photo } from '../components/Photo';
 import { Sheet } from '../components/Sheet';
 import { RoomPreview } from './Safehouse';
 import { gameThumb } from '../arcade/art';
 import { arcadeNews } from '../arcade/news';
 import { confirmAsk } from '../components/Confirm';
 import { PhotoInput } from '../components/PhotoInput';
-import { canAfford, daysTogether, playerIds } from '../game/stats';
+import { canAfford, daysTogether } from '../game/stats';
 import { formatCash } from '../game/progression';
-import { CAT } from '../game/categories';
-import { recipientsOf } from '../game/missionFlow';
 import { enablePush, pushState, type PushState, isIos, isStandalone } from '../lib/push';
 import { isMuted, setMuted, sfx } from '../lib/sound';
 import type { ShopItem } from '../game/types';
@@ -24,11 +20,13 @@ import { giftState } from '../game/gifts';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { PrivacySheet } from './PrivacySheet';
 import { DecideCard, DecisionCenter } from './DecisionCenter';
+import { MemoriesCard } from './Memories';
+import { Today } from './Today';
 import { setThemePref, THEME_PREFS, useTheme } from '../lib/theme';
 import { levelOf } from '../game/privacy';
 import { RELATIONSHIP_MODES } from '../game/types';
 import { fill, pushText, setLang, tr, useT } from '../i18n';
-import { fmtDate, fmtNum, fmtShortDay } from '../i18n/format';
+import { fmtNum } from '../i18n/format';
 
 const COLORS = ['#ff7eb6', '#ffa26b', '#ffd47a', '#6ff2b2', '#6fe3e8', '#5ec8ff', '#b99bff', '#ffffff'];
 
@@ -44,7 +42,6 @@ export function PhoneScreen() {
   const [editing, setEditing] = useState(false);
   const [push, setPush] = useState<PushState>('off');
   const [muted, setMute] = useState(isMuted());
-  const [lightbox, setLightbox] = useState<string | null>(null);
   const uid = session?.userId ?? '';
   const news = useMemo(() => (world ? arcadeNews(world.games, uid, partner?.name ?? t.common.partner) : null), [world, uid, partner]);
   const arcadeLine = news?.text ?? t.phone.arcadeLine;
@@ -57,11 +54,6 @@ export function PhoneScreen() {
 
   useEffect(() => { void pushState().then(setPush); }, []);
 
-  const memories = useMemo(
-    () => (world?.missions ?? []).filter((m) => m.status === 'completed' && m.proof_path)
-      .sort((a, b) => Date.parse(b.completed_at ?? '') - Date.parse(a.completed_at ?? '')),
-    [world],
-  );
   if (!world || !me) return null;
 
   const days = daysTogether(world.crew.started_on);
@@ -117,7 +109,7 @@ export function PhoneScreen() {
         <button className="icon-btn" onClick={() => setEditing(true)} aria-label={t.phone.editProfile}><Icon name="edit" size={18} /></button>
       </div>
 
-      <NextUp />
+      <Today onDecide={() => setDecide(true)} />
 
       <button className="card safehouse-card rise" onClick={() => s.openSafehouse(true)} aria-label={t.phone.openSafehouse}>
         <RoomPreview world={world} />
@@ -136,6 +128,8 @@ export function PhoneScreen() {
         </div>
         <Icon name="chevron" />
       </button>
+
+      <MemoriesCard />
 
       <DecideCard onOpen={() => setDecide(true)} />
       {decide && <DecisionCenter onClose={() => setDecide(false)} />}
@@ -219,18 +213,6 @@ export function PhoneScreen() {
         ))}
       </div>
 
-      <div className="section-title">{t.phone.memories} <span className="mute">· {memories.length}</span></div>
-      {memories.length === 0 ? <div className="card dim hud center" style={{ padding: 24 }}>{t.phone.memoriesEmpty}</div> : (
-        <div className="memories">
-          {memories.map((m) => (
-            <button key={m.id} className="memory" onClick={() => setLightbox(m.id)} style={{ ['--c' as string]: CAT[m.category].color }}>
-              <Photo path={m.proof_path!} />
-              <span className="memory-cap"><span className="hud">{m.title}</span><span className="mute">{fmtShortDay(m.completed_at ?? m.updated_at)}</span></span>
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className="section-title">{t.settings.title}</div>
       <div className="col settings">
         <div className="toggle-row">
@@ -282,16 +264,6 @@ export function PhoneScreen() {
       {adding && <AddItem onClose={() => setAdding(false)} />}
       {privacy && <PrivacySheet onClose={() => setPrivacy(false)} />}
       {editing && <EditProfile onClose={() => setEditing(false)} />}
-      {lightbox && (() => {
-        const m = world.missions.find((x) => x.id === lightbox)!;
-        const who = recipientsOf(m, playerIds(world)).map((id) => world.profiles.find((p) => p.id === id)?.name).join(' & ');
-        return (
-          <div className="lightbox" onClick={() => setLightbox(null)}>
-            <Photo path={m.proof_path!} />
-            <div className="lightbox-cap"><div className="display" style={{ fontSize: 26 }}>{m.title}</div><div className="hud dim">{who} · {fmtDate(m.completed_at ?? m.updated_at, { year: 'numeric', month: 'numeric', day: 'numeric' })}</div>{m.proof_note && <div>“{m.proof_note}”</div>}</div>
-          </div>
-        );
-      })()}
     </div>
   );
 }

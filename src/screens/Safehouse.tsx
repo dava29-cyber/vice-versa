@@ -9,7 +9,9 @@ import { useBusy } from '../lib/useBusy';
 import { sfx } from '../lib/sound';
 import { ROOM_ITEMS, SLOTS, canBuy, roomLayout, slotName, unlockStatus, type RoomItemDef, type Slot } from '../game/room';
 import { achievementsFor } from '../game/achievements';
-import { daysTogether, playerIds, playerTotals } from '../game/stats';
+import { dayKey, daysTogether, playerIds, playerTotals } from '../game/stats';
+import { framePhoto, memoryTimeline } from '../game/memories';
+import { itemTitle } from './Memories';
 import { savingsTotal } from '../game/savings';
 import { formatCash } from '../game/progression';
 import { formatMoney } from '../game/money';
@@ -53,9 +55,12 @@ export function Safehouse() {
   const layout = world ? roomLayout(world) : null;
   const ids = world ? playerIds(world) : [];
   const trophies = world ? ids.reduce((n, id) => n + achievementsFor(world, id).filter((a) => a.unlocked).length, 0) : 0;
-  const memory = world?.missions.filter((m) => m.status === 'completed' && m.proof_path)
-    .sort((a, b) => Date.parse(b.completed_at ?? '') - Date.parse(a.completed_at ?? ''))[0] ?? null;
-  const photo = useImage(usePhotoUrl(memory?.proof_path ?? null));
+  // the frame: the photo the couple picked in Memories, else the latest memory with a photo
+  const today = dayKey(Date.now());
+  const timeline = useMemo(() => (world ? memoryTimeline(world, today) : []), [world, today]);
+  const framed = world ? framePhoto(world, timeline) : null;
+  const memory = framed ? timeline.find((i) => i.photos.includes(framed)) ?? null : null;
+  const photo = useImage(usePhotoUrl(framed));
 
   const keys = layout ? SLOTS.map((sl) => layout[sl]?.key ?? '').join(',') : '';
   const st: RoomState = { tod, lightsOn, tvOn, musicOn, trophies };
@@ -82,7 +87,10 @@ export function Safehouse() {
     } else if (what === 'trophies') {
       setCaption({ title: t.room.trophyShelf, text: trophies ? plural(t.room.trophies, trophies) : t.room.trophiesEmpty });
     } else if (what === 'photo') {
-      setCaption({ title: t.room.latestMemory, text: memory ? fill(t.room.memoryText, { title: memory.title, date: fmtShortDay(memory.completed_at ?? memory.updated_at) }) : t.room.memoryEmpty });
+      setCaption({
+        title: world.crew.frame_photo ? t.memories.framed : t.room.latestMemory,
+        text: memory ? fill(t.room.memoryText, { title: itemTitle(memory, t), date: fmtShortDay(memory.day) }) : framed ? t.memories.framed : t.room.memoryEmpty,
+      });
     } else {
       const d = daysTogether(world.crew.started_on);
       setCaption({ title: t.jobs.calendar, text: d != null ? fill(t.room.dayTogether, { n: fmtNum(d) }) : t.room.addDay });

@@ -5,7 +5,7 @@ import { Sheet } from '../components/Sheet';
 import { Icon } from '../components/Icon';
 import { confirmAsk } from '../components/Confirm';
 import { CAT } from '../game/categories';
-import { itemsByDay, localDay, missionPreset, monthWeeks, nextUp, whenLabel, type CalItem } from '../game/calendar';
+import { itemsByDay, localDay, missionPreset, monthWeeks, whenLabel, type CalItem } from '../game/calendar';
 import { playerIds } from '../game/stats';
 import type { CalEvent, Task } from '../game/types';
 import { TaskSheet } from './PlanView';
@@ -239,25 +239,3 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
   );
 }
 
-/** One line on the Phone screen: the next thing on the calendar. Hidden when nothing is within 30 days. */
-export function NextUp() {
-  const s = useStore();
-  const t = useT();
-  if (!s.world) return null;
-  const n = nextUp(s.world, today());
-  if (!n) return null;
-  const label = n.item.kind === 'anniversary' ? plural(t.calendar.together, n.item.years)
-    : n.item.kind === 'event' ? n.item.event.title : '';
-  const time = n.item.kind === 'event' ? n.item.time : null;
-  const when = n.day === today() ? `${t.calendar.today}${time ? `, ${fmtClock(time)}` : ''}` : whenLabel(n.day, time);
-  return (
-    <button className="card next-up rise" onClick={() => { focusCalendar(n.day); s.setTab('jobs'); }} aria-label={t.calendar.open}>
-      <span className="next-up-ico"><Icon name="calendar" size={18} /></span>
-      <div className="grow" style={{ minWidth: 0 }}>
-        <div className="hud dim ellipsis" style={{ fontSize: 12 }}>{fill(t.calendar.nextUp, { when })}</div>
-        <div className="ellipsis" style={{ fontWeight: 600 }}>{label}</div>
-      </div>
-      <Icon name="chevron" />
-    </button>
-  );
-}

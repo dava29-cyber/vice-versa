@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useBusy } from '../lib/useBusy';
 import { useStore } from '../store';
 import { backend } from '../backend';
-import { achievementsFor } from '../game/achievements';
+import { achievementsFor, togetherFor } from '../game/achievements';
 import { dailyChallenges } from '../game/daily';
 import { dayKey, playerTotals } from '../game/stats';
 import { rankTitle, formatCash } from '../game/progression';
@@ -38,6 +38,7 @@ export function ProgressScreen() {
   const showPartner = whose === 'partner' && !!partner;
   const achUser = showPartner ? partner!.id : uid;
   const achievements = useMemo(() => (world ? achievementsFor(world, achUser) : []), [world, achUser]);
+  const us = useMemo(() => (world ? togetherFor(world) : []), [world]);
   if (!world || !totals || !me) return null;
 
   const challenges = dailyChallenges(uid, today);
@@ -129,6 +130,20 @@ export function ProgressScreen() {
         <Stat label={t.progress.cashEarned} value={formatCash(totals.earned)} accent="var(--cash)" />
       </div>
 
+      {partner && (<>
+        <div className="section-title">{t.progress.together} <span className="mute">· {us.filter((a) => a.unlocked).length}/{us.length}</span></div>
+        <div className="dim" style={{ fontSize: 14, marginBottom: 10 }}>{t.progress.togetherHint}</div>
+        <div className="ach-grid ach-together">
+          {us.map((a) => (
+            <div key={a.id} className={`ach ${a.unlocked ? 'on' : ''}`}>
+              <div className="ach-ico"><Icon name={a.icon} size={24} /></div>
+              <div className="hud" style={{ fontSize: 14, lineHeight: 1.1 }}>{a.title}</div>
+              <div className="dim" style={{ fontSize: 12, lineHeight: 1.2 }}>{a.desc}</div>
+              {!a.unlocked && <XpBar progress={a.progress / a.target} height={3} />}
+            </div>
+          ))}
+        </div>
+      </>)}
       <div className="section-title">{t.progress.achievements} <span className="mute">· {unlocked}/{achievements.length}</span></div>
       {partner && (
         <div className="seg" style={{ marginBottom: 10 }}>

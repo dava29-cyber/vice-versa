@@ -48,4 +48,21 @@ export function achievementsFor(world: World, userId: string, now = Date.now()):
   });
 }
 
+// Couple achievements: one set for the two of you, for goals you reach together. No XP, no cash, nothing about
+// money or disagreements. Mirrors public.crew_achievement_reached() in supabase/schema.sql.
+type TogetherDef = Omit<Def, 'value'> & { value: (w: World) => number };
+const TOGETHER: TogetherDef[] = [
+  { id: 'dream', icon: 'star', target: 1, value: (w) => (w.futures ?? []).filter((g) => g.done_at).length },
+  { id: 'agreed', icon: 'scale', target: 3, value: (w) => (w.decisions ?? []).filter((d) => d.decided_at).length },
+  { id: 'scrapbook', icon: 'camera', target: 10, value: (w) => (w.memories ?? []).length },
+];
+export type TogetherId = 'dream' | 'agreed' | 'scrapbook';
+
+export function togetherFor(world: World): Achievement[] {
+  return TOGETHER.map(({ value, ...d }) => {
+    const v = value(world);
+    return { ...d, ...tr().ach[d.id], progress: Math.min(v, d.target), unlocked: v >= d.target };
+  });
+}
+
 export const achievementTitle = (id: string) => (tr().ach as Record<string, { title: string }>)[id]?.title ?? id;

@@ -155,6 +155,16 @@ async function audit(p, lang) {
     await p.locator('.decide-back').click().catch(() => {}); await p.locator('.decide .done-goals summary').click().catch(() => {});
     await p.locator('.decision-card.st-decided').first().click().catch(() => {}); await p.waitForTimeout(400); await check('decide-decided');
     await esc(); await scrollTo(0);
+    await p.locator('.memories-card').click(); await p.waitForTimeout(600); await check('memories');
+    await p.locator('.mem-filters .chip').nth(1).click(); await p.waitForTimeout(300); await check('memories-photos');
+    await p.locator('.mem-filters .chip').nth(0).click();
+    await p.locator('.mem-tabs .seg-btn').nth(1).click(); await p.waitForTimeout(300); await check('memories-places');
+    await p.locator('.mem-tabs .seg-btn').nth(0).click();
+    await p.locator('.mem-row.k-trip').first().click(); await p.waitForTimeout(500); await check('memories-item');
+    await p.locator('.mem-actions .btn').nth(1).click().catch(() => {}); await p.waitForTimeout(400); await check('memories-edit');
+    await p.locator('.mem-edit .decide-back').click().catch(() => {}); await p.locator('.mem-item .decide-back').click().catch(() => {});
+    await p.locator('.mem-row.is-milestone').first().click().catch(() => {}); await p.waitForTimeout(400); await check('memories-milestone');
+    await esc(); await scrollTo(0);
     await p.locator('.safehouse-card').first().click(); await p.waitForTimeout(1200); await check('safehouse');
     await esc(); await tab(4);
     await p.locator('.arcade-card-btn').first().click(); await p.waitForTimeout(1200); await check('arcade');

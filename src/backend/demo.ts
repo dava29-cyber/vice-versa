@@ -1,5 +1,6 @@
 import type { Backend } from './types';
-import type { Decision, DecisionAnswer, DecisionOption, FutureGoal, GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World } from '../game/types';
+import type { Decision, DecisionAnswer, DecisionOption, FutureGoal, Memory, GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World } from '../game/types';
+import { MAX_MEMORY_PHOTOS, MEMORY_KINDS } from '../game/types';
 import { nextDueAfter } from '../game/planner';
 import { addDays, nextDue } from '../game/finance';
 import { missionRewards } from '../game/progression';
@@ -211,6 +212,25 @@ function seedFuture(crew_id: string, now: number, goals: SavingsGoal[]): Pick<Wo
 }
 
 /** Two decisions: one Aislinn has answered (David's turn), one they made last month. */
+/** A few memories the demo couple added by hand: a first date, moving in, a weekend away, last winter. */
+function seedMemories(crew_id: string, now: number, startedOn: string): Memory[] {
+  const day = (offsetD: number) => dayKey(now + offsetD * 86_400_000);
+  const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
+  const m = (p: Partial<Memory> & Pick<Memory, 'title' | 'day' | 'kind'>): Memory => ({
+    id: uuid(), crew_id, created_by: DEMO_P2, note: '', end_day: null, photos: [], place_name: '', lat: null, lng: null,
+    created_at: iso(-24 * 3), updated_at: iso(-24 * 3), ...p,
+  });
+  return [
+    m({ title: 'Our first date', day: startedOn, kind: 'date', note: 'You got pepperoni, I got plain cheese. Still the best slice in the city.',
+      photos: ['demo:3:First slice'], place_name: 'Joe’s Pizza, Carmine St', lat: 40.7305, lng: -74.0028 }),
+    m({ title: 'Moved in together', day: day(-300), kind: 'home', created_by: DEMO_P1, note: 'Forty boxes and one couch that didn’t fit up the stairs.',
+      photos: ['demo:1:Moving day'], place_name: 'Our place, Astoria', lat: 40.7644, lng: -73.9235 }),
+    m({ title: 'Ice skating at Bryant Park', day: day(-365), kind: 'date', photos: ['demo:2:Bryant Park'], place_name: 'Bryant Park', lat: 40.7536, lng: -73.9832 }),
+    m({ title: 'Montauk weekend', day: day(-140), end_day: day(-138), kind: 'trip', created_by: DEMO_P1, note: 'Rain on Saturday, sun on Sunday. Worth it.',
+      photos: ['demo:4:Montauk', 'demo:0:Lighthouse', 'demo:2:Lobster roll'], place_name: 'Montauk', lat: 41.0359, lng: -71.9545 }),
+  ];
+}
+
 function seedDecisions(crew_id: string, now: number): Pick<World, 'decisions' | 'decisionOptions' | 'decisionAnswers'> {
   const day = (offsetD: number) => dayKey(now + offsetD * 86_400_000);
   const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
@@ -331,6 +351,7 @@ function seed(): Db {
     tasks: [...planner.tasks, ...future.tasks],
     futures: future.futures,
     ...seedDecisions(crew_id, now),
+    memories: seedMemories(crew_id, now, day(-612)),
     room: [
       { id: uuid(), crew_id, item_key: 'couch_thrift', bought_by: DEMO_P1, price: 600, placed: true, created_at: iso(-24 * 20) },
       { id: uuid(), crew_id, item_key: 'rug_neon', bought_by: DEMO_P2, price: 400, placed: true, created_at: iso(-24 * 12) },
@@ -356,6 +377,17 @@ function checkTask(t: Pick<Task, 'title' | 'note' | 'list_id' | 'due_day' | 'at_
 
 const revealed = (db: Db, decisionId: string) => ((db.decisions ?? []).find((d) => d.id === decisionId)?.answered.length ?? 0) >= 2;
 const refused = (message: string) => Object.assign(new Error(message), { code: '42501' });
+
+/** The checks the server's table makes on a memory; like it, trims the text and lists each photo once. */
+function checkMemory<T extends Pick<Memory, 'title' | 'note' | 'day' | 'end_day' | 'kind' | 'photos' | 'place_name' | 'lat' | 'lng'>>(m: T): T {
+  const photos = [...new Set(m.photos)];
+  if (!m.title.trim() || m.title.trim().length > 80 || m.note.length > 1000 || m.place_name.trim().length > 120 || !/^\d{4}-\d{2}-\d{2}$/.test(m.day)
+      || (m.end_day != null && m.end_day < m.day) || !MEMORY_KINDS.includes(m.kind) || photos.length > MAX_MEMORY_PHOTOS || (m.lat == null) !== (m.lng == null)) {
+    throw new Error('new row violates check constraint');
+  }
+  if (photos.some((p) => !/^(demo|local):/.test(p))) throw refused("That photo isn't one of yours");
+  return { ...m, title: m.title.trim(), place_name: m.place_name.trim(), photos };
+}
 
 /** The checks the server's table makes on a goal together. */
 function checkFuture(f: Pick<FutureGoal, 'title' | 'note' | 'icon'>) {
@@ -390,6 +422,11 @@ export function createDemoBackend(): Backend {
       // and one started before the Decision Center gets two decisions once
       if (!db.decisions) {
         Object.assign(db, seedDecisions(db.crew.id, Date.now()));
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+      }
+      // and one started before Memories gets a few once
+      if (!db.memories) {
+        db.memories = seedMemories(db.crew.id, Date.now(), db.crew.started_on ?? dayKey(Date.now() - 400 * 86_400_000));
         localStorage.setItem(DB_KEY, JSON.stringify(db));
       }
       // and one started before Future Together gets two goals once
@@ -852,6 +889,18 @@ export function createDemoBackend(): Backend {
         d.updated_at = nowIso();
       });
     },
+    async addMemory(m) {
+      const id = uuid();
+      write((db) => { (db.memories ??= []).push({ ...checkMemory(m), id, crew_id: db.crew.id, created_by: me(), created_at: nowIso(), updated_at: nowIso() }); });
+      return id;
+    },
+    async updateMemory(id, patch) {
+      write((db) => {
+        const x = db.memories?.find((m) => m.id === id);
+        if (x) Object.assign(x, checkMemory({ ...x, ...patch }), { updated_at: nowIso() });
+      });
+    },
+    async deleteMemory(id) { write((db) => { db.memories = (db.memories ?? []).filter((m) => m.id !== id); }); },
     async deleteFuture(id) {
       write((db) => {
         db.futures = (db.futures ?? []).filter((g) => g.id !== id);

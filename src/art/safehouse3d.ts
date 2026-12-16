@@ -167,6 +167,9 @@ export const MODELS: Record<string, Model> = {
     { G: '#d9b26a', P: '#ff7d9b', S: '#ffc27a', K: '#2a1a40' }, { side: 'y0' }),
   map_nyc: (s) => s.pixels(['GGGGGGG', 'GBLLWBG', 'GBLRLBG', 'GBWLLBG', 'GBLLRBG', 'GGGGGGG'], (c, r) => [3 + c, 1, 6 + r],
     { G: '#8a6a3a', B: '#8fc3e0', L: '#efe4cc', W: '#7cbf86', R: '#d8344f' }, { side: 'y0' }),
+  // a cork board: photos of the dream you reached, pins, a gold star (Together: Dream come true)
+  vision_board: (s) => s.pixels(['GGGGGGG', 'GCPPCYG', 'GCPPCCG', 'GWWCRCG', 'GWWCPPG', 'GCCYPPG', 'GGGGGGG'], (c, r) => [3 + c, 1, 5 + r],
+    { G: '#6d4632', C: '#c49a63', P: '#ff9fc0', W: '#efe4cc', Y: '#ffd166', R: '#d8344f' }, { side: 'y0' }),
   neon_heart: (s) => {
     s.pixels(['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'], (c, r) => [2 + c, 1, 6 + r], { X: '#ff4f9a' }, { side: 'y0', e: true });
     s.light(5.5, 2.5, 8.5, '#ff4f9a', 11, 1.1, 9, 'neon');
@@ -302,6 +305,12 @@ export const MODELS: Record<string, Model> = {
     for (const [x, y] of [[4, 19], [5, 19], [4, 22], [5, 22]]) s.set(x, y, 1, '#2a2240');
     s.box(4, 19, 2, 2, 4, 1, '#a9dcf2'); s.set(4, 21, 3, '#ff4f9a'); s.set(5, 20, 3, '#ffd166', E);
   },
+  // a low table with a chessboard and two pieces mid-game (Together: Of one mind)
+  table_chess: (s) => {
+    for (const [x, y] of [[4, 19], [5, 19], [4, 22], [5, 22]]) s.set(x, y, 1, '#3b2a55');
+    s.box(4, 19, 2, 2, 4, 1, (x, y) => (x + y) % 2 ? '#efe4cc' : '#2a1e45');
+    s.set(4, 20, 3, '#f4f1ea'); s.set(5, 21, 3, '#ff4f9a');
+  },
   bulb: (s) => { s.set(10, 14, 1, '#a0764a'); s.set(10, 14, 2, '#3a3a4a'); s.set(10, 14, 3, '#fff1c7', E); lampOn(s, 10.5, 14.5, 3.5, '#ffe7b0', 7, 3); },
   lamp_lava: (s) => {
     s.box(10, 14, 1, 1, 1, 2, '#2a2240');
@@ -337,6 +346,15 @@ export const MODELS: Record<string, Model> = {
     const covers = ['#ff4f9a', '#43e8ff', '#ffd166', '#c06bff', '#ff8a3c'];
     for (let y = 26; y <= 29; y++) for (const z of [2, 3, 5, 6]) s.set(2, y, z, covers[(y + z * 2) % covers.length], (y + z) % 5 === 0 ? E : {});
     s.light(3, 28, 4, '#c06bff', 5, 0.5, 3, 'neon');
+  },
+  // photo albums on the bottom shelf, framed photos on the top one (Together: Scrapbook)
+  album_shelf: (s) => {
+    s.box(1, 26, 1, 2, 4, 7, (x, y, z) => z === 1 || z === 4 || z === 7 ? '#8a5a3c' : x === 1 ? '#5a3a2a' : null);
+    const albums = ['#ff9fc0', '#a3d9ff', '#ffe08a', '#c9b3ff'];
+    for (let y = 26; y <= 29; y++) { s.set(2, y, 2, albums[y - 26]); s.set(2, y, 3, albums[y - 26]); }
+    for (const y of [26, 28]) { s.set(2, y, 5, '#d9b26a'); s.set(2, y, 6, y === 26 ? '#ff7d9b' : '#8fc3e0'); s.set(2, y + 1, 5, '#d9b26a'); s.set(2, y + 1, 6, '#d9b26a'); }
+    s.set(2, 27, 8, '#ffd166', E);
+    s.light(3, 27.5, 6, '#ffd8a0', 4, 0.4, 2, 'lamp');
   },
   // game corner
   ping_pong: (s) => {

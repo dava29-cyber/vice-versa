@@ -7,6 +7,7 @@ import { BankScreen } from './screens/BankScreen';
 import { MissionSheet } from './screens/MissionSheet';
 import { Composer } from './screens/Composer';
 import { Safehouse } from './screens/Safehouse';
+import { Memories } from './screens/Memories';
 import { PlaceSheet } from './components/PlaceSheet';
 import { Auth, Boot, CrewSetup, OfflineBoot } from './screens/Onboarding';
 import { Overlays } from './overlays/Overlays';
@@ -85,6 +86,7 @@ function Game({ deferMap }: { deferMap: boolean }) {
       {backend.mode === 'demo' && !picking && tab === 'map' && <div className="demo-tag hud" onClick={() => backend.switchPlayer?.()}>{fill(t.nav.demoTag, { name: s.me?.name ?? '' })} ⇄</div>}
 
       {s.safehouse && <Safehouse />}
+      {s.memories && <Memories />}
       {s.arcade && <Suspense fallback={<div className="arcade-loading" />}><Arcade /></Suspense>}
       {s.composer.open && <Composer key={JSON.stringify(s.composer.preset ?? {}).length} />}
       {s.openMissionId && !picking && <MissionSheet />}

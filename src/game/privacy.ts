@@ -81,6 +81,7 @@ export function exportMine(w: World, me: string, now = new Date()): object {
     decision_options: w.decisionOptions ?? [],
     // my own answers only: my partner's are theirs to download
     decision_answers: (w.decisionAnswers ?? []).filter((a) => a.user_id === me),
+    memories: w.memories ?? [],
   };
 }
 

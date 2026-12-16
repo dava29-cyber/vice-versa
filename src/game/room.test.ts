@@ -85,7 +85,7 @@ describe('the server catalog', () => {
     const body = sql.slice(sql.indexOf('function public.room_catalog()'), sql.indexOf('$$;', sql.indexOf('function public.room_catalog()')));
     const rows = [...body.matchAll(/\('([a-z_]+)', '([a-z]+)', (\d+), (null(?:::text)?|'[a-z0-9:_]+')\)/g)]
       .map((m) => `${m[1]} ${m[2]} ${m[3]} ${m[4].startsWith('null') ? '-' : m[4].slice(1, -1)}`);
-    const need = (n?: import('./room').Need) => !n ? '-' : 'level' in n ? `level:${n.level}` : 'savings' in n ? `savings:${n.savings}` : `ach:${n.achievement}`;
+    const need = (n?: import('./room').Need) => !n ? '-' : 'level' in n ? `level:${n.level}` : 'savings' in n ? `savings:${n.savings}` : 'together' in n ? `us:${n.together}` : `ach:${n.achievement}`;
     expect(rows).toEqual(ROOM_ITEMS.map((i) => `${i.key} ${i.slot} ${i.price} ${need(i.need)}`));
   });
 });

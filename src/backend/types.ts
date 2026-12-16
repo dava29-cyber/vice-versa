@@ -1,6 +1,6 @@
 import type { GameKind, GameMatch } from '../arcade/types';
 import type { SeaMove, Ship } from '../arcade/sea';
-import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer } from '../game/types';
+import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -22,6 +22,7 @@ export type NewGoal = Pick<SavingsGoal, 'owner' | 'title' | 'target' | 'target_d
 export type NewGoalMove = Pick<GoalMove, 'goal_id' | 'day' | 'amount' | 'note'>;
 export type NewTask = Pick<Task, 'list_id' | 'title' | 'note' | 'assignee' | 'due_day' | 'at_time' | 'repeat' | 'remind'> & { goal_id?: string | null };
 export type NewTaskList = Pick<TaskList, 'title' | 'kind'>;
+export type NewMemory = Pick<Memory, 'title' | 'note' | 'day' | 'end_day' | 'kind' | 'photos' | 'place_name' | 'lat' | 'lng'>;
 export type NewFuture = Pick<FutureGoal, 'title' | 'note' | 'icon' | 'target_day' | 'savings_goal_id'>;
 export type NewDecision = Pick<Decision, 'title' | 'note' | 'due_day'>;
 export type NewDecisionOption = Pick<DecisionOption, 'decision_id' | 'title' | 'note' | 'cost'>;
@@ -57,7 +58,7 @@ export interface Backend {
   /** Tick or untick one objective on the mission as it is now (two phones never undo each other). */
   tickObjective(id: string, objective: string, done: boolean): Promise<void>;
   updateProfile(patch: Partial<Profile>): Promise<void>;
-  updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal' | 'savings_goal' | 'savings_goal_label' | 'mode'>>): Promise<void>;
+  updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal' | 'savings_goal' | 'savings_goal_label' | 'mode' | 'frame_photo'>>): Promise<void>;
   /** Remove my photos, then my account and everything I took part in; the couple stays with my partner. Signs out. */
   deleteAccount(): Promise<void>;
 
@@ -136,6 +137,10 @@ export interface Backend {
   deleteDecisionOption(id: string): Promise<void>;
   /** your private answer: kept as a draft, or sent (`sent`); it can change until you have both sent yours */
   saveDecisionAnswer(decisionId: string, a: DecisionAnswerFields, sent: boolean): Promise<void>;
+  /** Memories: either of you may add, change or delete one; its photos stay in the storage */
+  addMemory(m: NewMemory): Promise<string>;
+  updateMemory(id: string, patch: Partial<NewMemory>): Promise<void>;
+  deleteMemory(id: string): Promise<void>;
 
   /** Challenge the partner. Returns the new game's id. */
   inviteGame(kind: GameKind, start?: object): Promise<string>;

@@ -26,6 +26,8 @@ export interface Crew {
   savings_goal_label: string; // what it is for, e.g. "Japan trip"
   /** How the couple lives: apart, together, or both. Null until someone picks. Older data may lack it. */
   mode?: RelationshipMode | null;
+  /** Memories: the photo in the Safehouse frame (a path in the couple's photo folder); null: the latest one */
+  frame_photo?: string | null;
   created_at: string;
 }
 
@@ -328,6 +330,8 @@ export interface World {
   decisionOptions: DecisionOption[];
   /** your own answers, and your partner's once you have both answered */
   decisionAnswers: DecisionAnswer[];
+  /** Memories the couple added by hand (the rest of the timeline is read from other rows) */
+  memories: Memory[];
 }
 
 /** Shared Life Planner: to-dos, chores that come back, and shopping lists. */
@@ -434,3 +438,28 @@ export interface DecisionAnswer {
   updated_at: string;
 }
 export const SCORES = [1, 2, 3, 4, 5] as const;
+
+/** Memories: what a memory is about, for filters and its icon. */
+export type MemoryKind = 'date' | 'trip' | 'milestone' | 'home' | 'fun' | 'other';
+export const MEMORY_KINDS: MemoryKind[] = ['date', 'trip', 'milestone', 'home', 'fun', 'other'];
+export const MAX_MEMORY_PHOTOS = 8;
+
+/** A memory the couple added by hand. */
+export interface Memory {
+  id: string;
+  crew_id: string;
+  created_by: string;
+  title: string;
+  note: string;
+  /** YYYY-MM-DD; end_day for something that lasted (a trip) */
+  day: string;
+  end_day: string | null;
+  kind: MemoryKind;
+  /** paths in the photo storage, in the order they were added */
+  photos: string[];
+  place_name: string;
+  lat: number | null;
+  lng: number | null;
+  created_at: string;
+  updated_at: string;
+}
