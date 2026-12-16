@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { tr } from '../i18n';
 
 // Sheets render into the app root, fixed to the viewport, so a scrolled screen behind them
 // can't push them off-screen. The field marked data-autofocus gets focus once the sheet has
@@ -84,7 +85,7 @@ export function Sheet({ onClose, children, accent, tall }: { onClose: () => void
       <div ref={ref} className={`sheet ${tall ? 'tall' : ''}`} role="dialog" aria-modal="true" style={{ ['--accent' as string]: accent ?? 'var(--pink)' }} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-top" onClick={onClose}>
           <div className="sheet-handle" />
-          {tall && <button className="sheet-close" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose(); }}><Icon name="x" size={18} /></button>}
+          {tall && <button className="sheet-close" aria-label={tr().common.close} onClick={(e) => { e.stopPropagation(); onClose(); }}><Icon name="x" size={18} /></button>}
         </div>
         {children}
       </div>

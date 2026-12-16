@@ -4,11 +4,13 @@ import { compressImage } from '../lib/image';
 import { Icon } from './Icon';
 import { friendlyError } from '../lib/errors';
 import { markBusy } from '../lib/updateGate';
+import { useT } from '../i18n';
 
 /** Big "take photo" button: opens the iPhone camera or library, compresses, uploads, returns the stored path. */
-export function PhotoInput({ value, onChange, label = 'Add photo proof', maxDim = 1600 }: {
+export function PhotoInput({ value, onChange, label, maxDim = 1600 }: {
   value: string | null; onChange: (path: string | null) => void; label?: string; maxDim?: number;
 }) {
+  const t = useT();
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export function PhotoInput({ value, onChange, label = 'Add photo proof', maxDim 
       ) : (
         <button className="photo-drop" onClick={() => ref.current?.click()} disabled={busy}>
           <Icon name="cam" size={28} />
-          <span className="hud">{busy ? 'Uploading…' : label}</span>
+          <span className="hud">{busy ? t.photo.uploading : label ?? t.photo.addProof}</span>
         </button>
       )}
       {err && <div className="err">{err}</div>}

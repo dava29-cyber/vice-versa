@@ -17,6 +17,7 @@ import { approverOf, participantsOf } from './game/missionFlow';
 import { playerIds } from './game/stats';
 import { backend } from './backend';
 import { sfx } from './lib/sound';
+import { useT } from './i18n';
 
 // the map library is most of the app's weight: sign-in and the intro do not wait for it
 const MapScreen = lazy(() => import('./screens/MapScreen').then((m) => ({ default: m.MapScreen })));
@@ -24,6 +25,7 @@ const MapScreen = lazy(() => import('./screens/MapScreen').then((m) => ({ defaul
 const Arcade = lazy(() => import('./arcade/Arcade'));
 
 export default function App() {
+  const t = useT();
   const s = useStore();
   // On a cold launch, play the intro over everything while the app loads underneath.
   const [intro, setIntro] = useState(shouldPlayIntro);
@@ -36,7 +38,7 @@ export default function App() {
       {!booting && s.phase === 'no-crew' && <CrewSetup />}
       {!booting && s.phase === 'ready' && <Game deferMap={!!intro} />}
       {s.phase === 'offline' && <OfflineBoot onRetry={() => void s.refresh()} />}
-      {s.phase === 'ready' && s.offline && <div className="offline-bar hud" role="status">Offline. Showing what was last loaded.</div>}
+      {s.phase === 'ready' && s.offline && <div className="offline-bar hud" role="status">{t.nav.offline}</div>}
       <ConfirmHost />
       <Toasts />
     </div>
@@ -44,6 +46,7 @@ export default function App() {
 }
 
 function Game({ deferMap }: { deferMap: boolean }) {
+  const t = useT();
   const s = useStore();
   const { tab, world, session } = s;
   const badge = useMemo(() => {
@@ -55,11 +58,11 @@ function Game({ deferMap }: { deferMap: boolean }) {
   }, [world, session]);
 
   const tabs: { id: Tab; icon: string; label: string }[] = [
-    { id: 'map', icon: 'map', label: 'Map' },
-    { id: 'jobs', icon: 'jobs', label: 'Jobs' },
-    { id: 'bank', icon: 'bank', label: 'Bank' },
-    { id: 'progress', icon: 'stats', label: 'Stats' },
-    { id: 'phone', icon: 'phone', label: 'Phone' },
+    { id: 'map', icon: 'map', label: t.nav.map },
+    { id: 'jobs', icon: 'jobs', label: t.nav.jobs },
+    { id: 'bank', icon: 'bank', label: t.nav.bank },
+    { id: 'progress', icon: 'stats', label: t.nav.stats },
+    { id: 'phone', icon: 'phone', label: t.nav.phone },
   ];
   const picking = !!s.pick;
 
@@ -75,7 +78,7 @@ function Game({ deferMap }: { deferMap: boolean }) {
       {!picking && (
         <nav className="tabbar">
           {tabs.slice(0, 3).map((t) => <TabBtn key={t.id} t={t} badge={t.id === 'jobs' ? badge : 0} />)}
-          <button className="tab-plus" aria-label="New mission" onClick={() => s.openComposer()}><Icon name="plus" size={30} /></button>
+          <button className="tab-plus" aria-label={t.nav.newMission} onClick={() => s.openComposer()}><Icon name="plus" size={30} /></button>
           {tabs.slice(3).map((t) => <TabBtn key={t.id} t={t} badge={0} />)}
         </nav>
       )}

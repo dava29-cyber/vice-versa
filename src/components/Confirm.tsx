@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { tr } from '../i18n';
 
 /** A question the app asks before something that can't be undone, in the app's own style
  *  (instead of the browser's confirm(), which shows the site's address and looks like a warning). */
@@ -70,7 +71,7 @@ export function ConfirmHost() {
           </form>
         )}
         <div className="confirm-actions">
-          <button className="btn ghost" onClick={() => close(null)}>{p.cancel ?? 'Cancel'}</button>
+          <button className="btn ghost" onClick={() => close(null)}>{p.cancel ?? tr().common.cancel}</button>
           <button ref={okRef} className={`btn ${p.tone === 'primary' ? 'primary' : 'bad solid'}`} onClick={() => close(text.trim())}>{p.ok}</button>
         </div>
       </div>

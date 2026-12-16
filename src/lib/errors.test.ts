@@ -35,3 +35,26 @@ describe('friendlyError', () => {
     expect(friendlyError('plain string')).toBe('plain string');
   });
 });
+
+describe('errors in the person’s language', () => {
+  it('translates the server’s sentences and the plumbing, and keeps unknown sentences as written', async () => {
+    const { setLang } = await import('../i18n');
+    await setLang('ru');
+    expect(friendlyError({ message: 'Not enough mission cash yet', code: 'P0001' })).toBe('Пока не хватает денег за миссии');
+    expect(friendlyError(new TypeError('Failed to fetch'))).toBe('Нет связи. Проверь интернет и попробуй ещё раз.');
+    expect(friendlyError({ message: 'Invalid login credentials' })).toBe('Неверная почта или пароль.');
+    expect(friendlyError({ message: 'A brand new server rule', code: 'P0001' })).toBe('A brand new server rule');
+    await setLang('uk');
+    expect(friendlyError({ message: "It's not your turn", code: '42501' })).toBe('Зараз не твій хід');
+    await setLang('en');
+  });
+
+  it('every sentence the database can raise has a translation (add new ones to errors.server)', async () => {
+    const schema = (await import('../../supabase/schema.sql?raw')).default as string;
+    const { en } = await import('../i18n/en');
+    const raised = [...schema.matchAll(/raise exception '((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'"));
+    expect(new Set(raised).size).toBeGreaterThan(50);
+    const missing = [...new Set(raised)].filter((s) => !(s in en.errors.server));
+    expect(missing).toEqual([]);
+  });
+});
