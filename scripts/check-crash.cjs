@@ -1,5 +1,5 @@
 // If a screen ever fails to draw, the app shows a way back instead of a blank page.
-// The failure is injected from outside: a date-formatting call made while drawing the Bank throws.
+// The failure is injected from outside: formatting a date (Intl, as every screen does) while drawing the Bank throws.
 // Usage: start `npx vite --port 5173`, then `node scripts/check-crash.cjs`
 const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:5173/';
@@ -11,9 +11,9 @@ const BASE = process.env.BASE_URL || 'http://localhost:5173/';
   await p.waitForSelector('.tabbar');
   if (await p.$('.recap')) await p.click('.recap .btn.primary');
   await p.evaluate(() => {
-    const orig = Date.prototype.toLocaleDateString;
-    Date.prototype.toLocaleDateString = function () { throw new Error('injected render failure'); };
-    window.__restore = () => { Date.prototype.toLocaleDateString = orig; };
+    const desc = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'format');
+    Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', { configurable: true, get() { throw new Error('injected render failure'); } });
+    window.__restore = () => { Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', desc); };
   });
   await p.click('.tab >> text=Bank');
   await p.waitForTimeout(800);
