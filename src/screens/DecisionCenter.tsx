@@ -9,7 +9,7 @@ import { Sheet } from '../components/Sheet';
 import { confirmAsk } from '../components/Confirm';
 import { useBusy } from '../lib/useBusy';
 import { sfx } from '../lib/sound';
-import { fill, plural, pushText, useT } from '../i18n';
+import { fill, plural, useT } from '../i18n';
 import { fmtDate } from '../i18n/format';
 import { compareOptions, decisionStage, sortDecisions, waitingOnMe, type DecisionStage, type OptionRow } from '../game/decisions';
 import { amountInput, formatMoney } from '../game/money';
@@ -24,7 +24,6 @@ type View =
 
 const longDay = (d: string) => fmtDate(d, { day: 'numeric', month: 'long' });
 const costLabel = (c: number | null, free: string) => (c == null ? '' : c === 0 ? free : formatMoney(c));
-const URL_DECIDE = '/?tab=phone&decide';
 
 /** The card on the phone screen. */
 export function DecideCard({ onOpen }: { onOpen: () => void }) {
@@ -146,14 +145,12 @@ function DecisionView({ d, world, uid, onBack, onEdit, onAnswer }: {
   });
   const decide = () => guard(async () => {
     if (!pick) return;
-    const option = options.find((o) => o.id === pick);
     const ok = await s.run(async () => {
       await backend.updateDecision(d.id, { final_option_id: pick, final_note: finalNote.trim(), decided_at: new Date().toISOString() });
       return true;
     }, t.decide.decidedToast);
     if (!ok) return;
     sfx.cash();
-    if (partner) s.notify(partner.id, (dd) => pushText(dd.push.decisionMade, { title: d.title, option: option?.title ?? '' }), URL_DECIDE, 'decide-' + d.id);
   });
   const reopen = () => guard(async () => { await s.run(async () => { await backend.updateDecision(d.id, { decided_at: null }); return true; }); });
 
@@ -308,7 +305,6 @@ function AnswerView({ d, world, uid, partnerName, onBack }: { d: Decision; world
   const [compromise, setCompromise] = useState(mine?.compromise ?? '');
   const [maxCost, setMaxCost] = useState(mine?.max_cost != null ? String(mine.max_cost) : '');
   const partner = world.profiles.find((p) => p.id !== uid) ?? null;
-  const me = world.profiles.find((p) => p.id === uid);
   const ids = new Set(options.map((o) => o.id));
 
   const save = (sent: boolean) => guard(async () => {
@@ -320,13 +316,7 @@ function AnswerView({ d, world, uid, partnerName, onBack }: { d: Decision; world
     const wasSent = !!mine?.submitted_at;
     const ok = await s.run(async () => { await backend.saveDecisionAnswer(d.id, fields, sent); return true; }, sent ? t.decide.sent : t.decide.draftSaved);
     if (!ok) return;
-    if (sent && !wasSent && partner) {
-      sfx.tap();
-      const both = d.answered.includes(partner.id);
-      s.notify(partner.id, (dd) => (both
-        ? pushText(dd.push.decisionRevealed, { title: d.title })
-        : pushText(dd.push.decisionAnswered, { name: me?.name ?? dd.common.partner, title: d.title })), URL_DECIDE, 'decide-' + d.id);
-    }
+    if (sent && !wasSent && partner) sfx.tap();
     onBack();
   });
 
@@ -392,11 +382,6 @@ function EditView({ d, world, uid, onDone, onBack }: { d: Decision | null; world
       return backend.addDecision(f);
     }, d ? t.decide.saved : t.decide.added);
     if (!id) return;
-    if (!d) {
-      const partner = world.profiles.find((p) => p.id !== uid);
-      const me = world.profiles.find((p) => p.id === uid);
-      if (partner) s.notify(partner.id, (dd) => pushText(dd.push.decisionAdded, { name: me?.name ?? dd.common.partner, title: f.title }), URL_DECIDE, 'decide-' + id);
-    }
     onDone(id);
   });
   const remove = () => guard(async () => {

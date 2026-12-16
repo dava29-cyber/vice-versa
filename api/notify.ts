@@ -1,10 +1,12 @@
 // Vercel serverless function: POST /api/notify
 // Sends a Web Push notification to the other player in your crew.
-// Body: { to: string, title: string, body: string, url?: string, tag?: string }
+// Body: { to: string, title: string, body: string, url?: string, tag?: string, category?: string }
+// The recipient's settings apply: a category switched off, quiet hours, a hidden lock screen.
 // A tag makes the phone replace an earlier notification with the same tag instead of stacking a copy.
 // Header: Authorization: Bearer <the sender's Supabase access token>
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminClient, pushToUser, serverConfigError, safeTag } from './_lib/push.js';
+import { activityPushText, DEFAULT_PREFS, langOf, shouldPush, type Prefs } from './_lib/activityPush.js';
 
 type Req = IncomingMessage & { body?: unknown };
 
@@ -45,11 +47,18 @@ export default async function handler(req: Req, res: ServerResponse) {
   if (authErr || !auth.user) return send(res, 401, { error: 'Invalid token' });
 
   // Sender and recipient must be in the same crew.
-  const { data: people } = await admin.from('profiles').select('id, crew_id').in('id', [auth.user.id, to]);
+  const { data: people } = await admin.from('profiles').select('id, crew_id, locale, time_zone').in('id', [auth.user.id, to]);
   const sender = people?.find((p) => p.id === auth.user.id);
   const recipient = people?.find((p) => p.id === to);
   if (!sender?.crew_id || sender.crew_id !== recipient?.crew_id) return send(res, 403, { error: 'Not your crew' });
 
-  const sent = await pushToUser(admin, to, { title, body: text, url: link, tag: safeTag(body.tag) });
+  const { data: prefRow } = await admin.from('notification_prefs').select('*').eq('user_id', to).maybeSingle();
+  const prefs: Prefs = { ...DEFAULT_PREFS, ...(prefRow ?? {}) };
+  const category = typeof body.category === 'string' ? body.category : 'play';
+  if (!shouldPush(prefs, 'regular', category, new Date(), recipient?.time_zone)) return send(res, 200, { sent: 0, why: 'settings' });
+  const shown = prefs.preview === 'hidden'
+    ? activityPushText(langOf(recipient?.locale), 'hidden', { kind: '', data: {}, actorName: '', count: 1 })
+    : { title, body: text };
+  const sent = await pushToUser(admin, to, { title: shown.title, body: shown.body, url: link, tag: safeTag(body.tag) });
   return send(res, 200, { sent });
 }

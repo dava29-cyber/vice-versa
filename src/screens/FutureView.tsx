@@ -10,7 +10,7 @@ import { XpBar } from '../components/XpBar';
 import { confirmAsk } from '../components/Confirm';
 import { useBusy } from '../lib/useBusy';
 import { sfx } from '../lib/sound';
-import { fill, plural, pushText, useT } from '../i18n';
+import { fill, plural, useT } from '../i18n';
 import { fmtDate } from '../i18n/format';
 import { futureView, sortFutures, unlinkedSavingsGoals, type FutureView as View } from '../game/future';
 import { goalView } from '../game/finance';
@@ -114,15 +114,12 @@ function GoalSheet({ v, world, uid, today, onClose, onEdit, onStep }: {
   const [busy, guard] = useBusy();
   const g = v.goal;
   const when = dateLine(v, t);
-  const partner = world.profiles.find((p) => p.id !== uid);
-  const me = world.profiles.find((p) => p.id === uid);
 
   const setDone = (done: boolean) => guard(async () => {
     const ok = await s.run(async () => { await backend.updateFuture(g.id, { done_at: done ? new Date().toISOString() : null }); return true; }, done ? t.future.doneToast : t.future.saved);
     if (!ok) return;
     if (done) {
       sfx.cash();
-      if (partner) s.notify(partner.id, (d) => pushText(d.push.futureDone, { title: g.title, name: me?.name ?? d.common.partner }), '/?tab=progress&future', 'future');
     }
   });
   const openBank = () => { sessionStorage.setItem('vv-bank-focus', 'goals'); s.setTab('bank'); onClose(); };
@@ -231,12 +228,7 @@ function EditSheet({ goal, world, uid, onClose }: { goal: FutureGoal | null; wor
       return backend.addFuture(f);
     }, goal ? t.future.saved : t.future.added);
     if (!id) return;
-    if (!goal) {
-      sfx.cash();
-      const partner = world.profiles.find((p) => p.id !== uid);
-      const me = world.profiles.find((p) => p.id === uid);
-      if (partner) s.notify(partner.id, (d) => pushText(d.push.futureAdded, { name: me?.name ?? d.common.partner, title: title.trim() }), '/?tab=progress&future', 'future');
-    }
+    if (!goal) sfx.cash();
     onClose(id);
   });
   const remove = () => guard(async () => {

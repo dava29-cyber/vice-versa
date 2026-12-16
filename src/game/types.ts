@@ -318,7 +318,7 @@ export type ActivityKind =
   | 'date.invited' | 'date.yes' | 'date.no'
   | 'savings.updated' | 'goal.added' | 'goal.done' | 'goal.moved' | 'bill.added'
   | 'future.added' | 'future.done' | 'future.edited'
-  | 'decision.added' | 'decision.answered' | 'decision.made'
+  | 'decision.added' | 'decision.answered' | 'decision.revealed' | 'decision.made'
   | 'task.assigned' | 'task.done'
   | 'memory.added' | 'memory.edited'
   | 'safehouse.added' | 'mission.new' | 'game.invited';

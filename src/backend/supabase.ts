@@ -523,7 +523,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${data.session.access_token}`,
           },
-          body: JSON.stringify({ to, title, body, url, tag }),
+          // what is still sent from the app is missions, gifts and games
+          body: JSON.stringify({ to, title, body, url, tag, category: 'play' }),
         });
       } catch {
         /* push is best-effort; realtime still updates the other phone when it is open */

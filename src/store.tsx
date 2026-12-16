@@ -422,7 +422,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     toast(tr().store.sent, 'good');
     const to = created.assignee ? [created.assignee] : playerIds(world);
     const v = { name: me?.name ?? tr().common.partner, title: created.title };
-    notifyIds(to, (d) => pushText(created.is_secret ? d.push.missionSecret : d.push.missionNew, v), created.id);
+    // a mission for one of you is in their feed with a push from the server; a secret or a co-op one is told from here
+    if (created.is_secret || !created.assignee) notifyIds(to, (d) => pushText(created.is_secret ? d.push.missionSecret : d.push.missionNew, v), created.id);
     return true;
   }, [run, world, me, toast, notifyIds]);
 

@@ -332,7 +332,10 @@ begin
   elsif new.decided_at is not null and old.decided_at is null then
     perform activity_add(new.crew_id, them, actor, 'decision.made', 'life', 'regular', 'decisions', new.id, d, null);
   elsif actor = any(new.answered) and not actor = any(old.answered) then
-    perform activity_add(new.crew_id, them, actor, 'decision.answered', 'life', 'regular', 'decisions', new.id, d, null);
+    -- the second answer opens both: "answers are in" instead of "your turn"
+    perform activity_add(new.crew_id, them, actor,
+      case when cardinality(new.answered) >= 2 then 'decision.revealed' else 'decision.answered' end,
+      'life', 'regular', 'decisions', new.id, d, null);
   end if;
   return null;
 end $$;

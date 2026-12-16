@@ -6,11 +6,10 @@ import { Icon } from '../components/Icon';
 import { confirmAsk } from '../components/Confirm';
 import { CAT } from '../game/categories';
 import { itemsByDay, localDay, missionPreset, monthWeeks, whenLabel, type CalItem } from '../game/calendar';
-import { playerIds } from '../game/stats';
 import type { CalEvent, Task } from '../game/types';
 import { TaskSheet } from './PlanView';
 import { formatMoney } from '../game/money';
-import { fill, plural, pushText, useT } from '../i18n';
+import { fill, plural, useT } from '../i18n';
 import { fmtClock, fmtMonthYear, fmtWeekdays } from '../i18n/format';
 
 const FOCUS = 'vv-cal-focus';
@@ -171,21 +170,14 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
   const save = async () => {
     if (!valid || busy) return;
     setBusy(true);
-    let newId = '';
     const ok = await s.run(async () => {
       if (event) await backend.updateEvent(event.id, fields);
-      else newId = await backend.addEvent(fields);
+      else await backend.addEvent(fields);
       return true;
     }, event ? t.calendar.saved : t.calendar.added);
     setBusy(false);
     if (!ok) return;
-    if (!event) {
-      const partner = playerIds(world).find((id) => id !== s.me?.id);
-      if (partner) {
-        const who = s.me?.name;
-        void s.notify(partner, (d) => pushText(d.push.planAdded, { name: who ?? d.common.partner, title: fields.title, when: whenLabel(day, fields.at_time) }), '/?calendar', `cal-${newId}`);
-      }
-    }
+    // the partner hears about it from the server (their feed and a push)
     onClose();
   };
   const remove = async () => {

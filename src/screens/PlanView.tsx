@@ -8,7 +8,7 @@ import { Sheet } from '../components/Sheet';
 import { askText, confirmAsk } from '../components/Confirm';
 import { useBusy } from '../lib/useBusy';
 import { sfx } from '../lib/sound';
-import { fill, plural, pushText, tr, useT } from '../i18n';
+import { fill, plural, tr, useT } from '../i18n';
 import { capFirst, fmtClock, fmtDate } from '../i18n/format';
 import { CAT } from '../game/categories';
 import { addDays, daysBetween } from '../game/finance';
@@ -239,11 +239,6 @@ export function TaskSheet({ task, onClose, day: day0, goalId }: { task: Task | n
       return true;
     }, task ? t.planner.saved : t.planner.added);
     if (!ok) return;
-    // a new to-do for the partner tells them
-    if (!task && fields.assignee && fields.assignee !== uid) {
-      const me = world.profiles.find((p) => p.id === uid);
-      s.notify(fields.assignee, (d) => pushText(d.push.todoAdded, { name: me?.name ?? d.common.partner, title: fields.title }), '/?tab=jobs&plan', 'todo');
-    }
     onClose();
   });
   const remove = () => guard(async () => {

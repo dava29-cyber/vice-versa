@@ -12,7 +12,7 @@ import { useBusy } from '../lib/useBusy';
 import { compressImage } from '../lib/image';
 import { friendlyError } from '../lib/errors';
 import { markBusy } from '../lib/updateGate';
-import { fill, plural, pushText, useT, type Dict } from '../i18n';
+import { fill, plural, useT, type Dict } from '../i18n';
 import { capFirst, fmtDate, fmtMonthYear, fmtNum } from '../i18n/format';
 import {
   filterMemories, memoryPlaces, memoryTimeline, monthsOf, onThisDay, MEMORY_FILTERS, type MemoryFilter, type MemoryItem,
@@ -21,7 +21,6 @@ import { dayKey } from '../game/stats';
 import { MAX_MEMORY_PHOTOS, MEMORY_KINDS, type Memory, type MemoryKind, type World } from '../game/types';
 import { MEMORY_ICON, SOURCE_ICON } from './memoryIcons';
 
-const URL_MEMORIES = '/?tab=phone&memories';
 
 type View =
   | { kind: 'list'; tab: 'timeline' | 'places' }
@@ -361,11 +360,6 @@ function EditView({ m, preset, world, uid, onDone, onBack }: {
       return backend.addMemory(f);
     }, m ? t.memories.saved : t.memories.added);
     if (!id) return;
-    if (!m) {
-      const partner = world.profiles.find((p) => p.id !== uid);
-      const me = world.profiles.find((p) => p.id === uid);
-      if (partner) s.notify(partner.id, (d) => pushText(d.push.memoryAdded, { name: me?.name ?? d.common.partner, title: f.title }), URL_MEMORIES, 'memory-' + id);
-    }
     onDone(id);
   });
   const remove = () => guard(async () => {

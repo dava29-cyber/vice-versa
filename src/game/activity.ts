@@ -20,6 +20,7 @@ export const KIND_META: Record<ActivityKind, { category: ActivityCategory; level
   'future.edited': { category: 'life', level: 'minor' },
   'decision.added': { category: 'life', level: 'regular' },
   'decision.answered': { category: 'life', level: 'regular' },
+  'decision.revealed': { category: 'life', level: 'regular' },
   'decision.made': { category: 'life', level: 'regular' },
   'task.assigned': { category: 'life', level: 'regular' },
   'task.done': { category: 'life', level: 'minor' },
@@ -133,7 +134,7 @@ export function activityFromChange(table: string, before: Row | null, after: Row
       const d = { title: after.title };
       if (!before) add(them, 'decision.added', 'decisions', r.id, d);
       else if (after.decided_at && !before.decided_at) add(them, 'decision.made', 'decisions', r.id, d);
-      else if ((after.answered ?? []).includes(actor) && !(before.answered ?? []).includes(actor)) add(them, 'decision.answered', 'decisions', r.id, d);
+      else if ((after.answered ?? []).includes(actor) && !(before.answered ?? []).includes(actor)) add(them, (after.answered ?? []).length >= 2 ? 'decision.revealed' : 'decision.answered', 'decisions', r.id, d);
       break;
     }
     case 'tasks': {

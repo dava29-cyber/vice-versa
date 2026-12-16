@@ -18,8 +18,8 @@ import { formatMoney } from '../game/money';
 import { SLOT_ANCHOR, buildRoom, itemThumb, renderRoom, timeOfDay, type RoomState, type TimeOfDay } from '../art/safehouse3d';
 import type { Rendered } from '../art/voxel';
 import type { World } from '../game/types';
-import { fill, intl, plural, pushText, tr, useT } from '../i18n';
-import { capFirst, fmtClock, fmtNum, fmtShortDay } from '../i18n/format';
+import { fill, intl, plural, tr, useT } from '../i18n';
+import { fmtClock, fmtNum, fmtShortDay } from '../i18n/format';
 
 const HINT_KEY = 'vv-safehouse-hint';
 const T = 6;
@@ -423,19 +423,13 @@ function RoomShop({ world, uid, slot, onClose }: { world: World; uid: string; sl
   const owned = new Map(world.room.map((r) => [r.item_key, r]));
   const cash = playerTotals(world, uid).cash;
   const slots = filter === 'all' ? SLOTS : [filter];
-  const partnerId = playerIds(world).find((id) => id !== uid);
 
   const buy = (def: RoomItemDef) => guard(async () => {
     if (!(await confirmAsk({ title: fill(t.room.buyTitle, { item: def.name.toLocaleLowerCase(intl()) }), body: fill(t.room.buyBody, { amt: formatCash(def.price) }), ok: t.phone.buy, tone: 'primary' }))) return;
     const ok = await s.run(async () => { await backend.buyRoomItem(def.key); return true; }, fill(t.room.delivered, { item: def.name }));
     if (!ok) return;
     sfx.cash();
-    // in the partner's language: "{name} got the record player" · "Проигрыватель уже в убежище (Дэвид)"
-    const who = s.me?.name;
-    if (partnerId) s.notify(partnerId, (d) => {
-      const [title, body] = pushText(d.push.safehouseNew, { name: who ?? d.common.partner, item: (d.room.items as Record<string, { name: string }>)[def.key]?.name.toLocaleLowerCase() ?? def.key });
-      return [title, capFirst(body)];
-    });
+    // the partner hears about it from the server
   });
   const place = (key: string, placed: boolean) => guard(async () => {
     await s.run(() => backend.placeRoomItem(key, placed), placed ? t.room.inRoom : t.room.putAwayToast);

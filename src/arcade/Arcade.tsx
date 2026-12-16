@@ -89,8 +89,6 @@ function StartGame({ kind }: { kind: GameKind }) {
       if (!ok) { s.openArcade(null); return; }
       try {
         const id = await backend.inviteGame(kind, startState(kind));
-        const who = s.me!.name;
-        s.notify(partner.id, (d) => pushText(d.push.gameChallenge, { name: who, game: d.arcade.games[kind] }), `/?game=${id}`);
         s.openArcade({ view: 'match', id });
         void s.refresh();
       } catch (e) {
@@ -118,7 +116,6 @@ function Hub() {
     try {
       const id = await backend.inviteGame(kind, startState(kind));
       haptic('light');
-      s.notify(partner.id, (d) => pushText(d.push.gameChallenge, { name: me!.name, game: d.arcade.games[kind] }), `/?game=${id}`);
       s.openArcade({ view: 'match', id });
       void s.refresh();
     } catch (e) {
