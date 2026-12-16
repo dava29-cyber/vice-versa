@@ -51,6 +51,9 @@ export const en = {
     },
     /** The server's own sentences (supabase/schema.sql `raise exception`), by their exact English text. */
     server: {
+      'Only your partner can be invited': 'Only your partner can be invited',
+      'Only the invited partner answers, once': 'Only the invited partner answers, once',
+      'Only read marks change here': 'Only read marks change here',
       'This mission needs photo proof.': 'This mission needs photo proof.',
       'A mission can\'t be changed after it is sent': 'A mission can\'t be changed after it is sent',
       'Accept the game first': 'Accept the game first',

@@ -47,6 +47,9 @@ export const uk: Dict = {
     },
     /** The server's own sentences (supabase/schema.sql `raise exception`), by their exact English text. */
     server: {
+      'Only your partner can be invited': 'Запросити можна лише партнера',
+      'Only the invited partner answers, once': 'Відповідає лише запрошений партнер, один раз',
+      'Only read marks change here': 'Тут можна лише позначити прочитане',
       'This mission needs photo proof.': 'Для цієї місії потрібен фотозвіт.',
       'A mission can\'t be changed after it is sent': 'Місію не можна змінити після відправлення',
       'Accept the game first': 'Спершу прийми гру',

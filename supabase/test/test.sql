@@ -934,6 +934,80 @@ do $$ begin assert public.crew_achievement_reached((select id from code_holder),
 delete from public.memories where title like 'Memory %';
 set role authenticated;
 
+-- ── notifications: the activity feed is written by the server, for the partner only, never about private things ──
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.events (crew_id, created_by, title, day) values ((select id from code_holder), auth.uid(), 'Act dinner', current_date + 30);
+do $$ begin assert (select count(*) from public.activity where kind = 'plan.added') = 0, 'my own plan is not in my feed'; end $$;
+update public.events set title = 'Act dinner 2' where title = 'Act dinner';
+update public.events set note = 'bring wine' where title = 'Act dinner 2';
+update public.events set note = 'bring two' where title = 'Act dinner 2';
+-- private money and my own savings account make nothing
+insert into public.money_entries (crew_id, user_id, kind, amount, category, scope, private, day)
+  values ((select id from code_holder), auth.uid(), 'spent', 42, 'other', 'personal', true, current_date);
+insert into public.savings_snapshots (crew_id, user_id, owner, day, balance) values ((select id from code_holder), auth.uid(), auth.uid(), current_date, 999);
+insert into public.savings_goals (crew_id, user_id, owner, title, target) values ((select id from code_holder), auth.uid(), auth.uid(), 'Act my own', 100);
+insert into public.recurring (crew_id, user_id, owner, kind, name, amount, cadence, first_due) values ((select id from code_holder), auth.uid(), auth.uid(), 'spent', 'Act my gym', 30, 'monthly', current_date);
+-- shared savings: 7800, then 8200
+insert into public.savings_snapshots (crew_id, user_id, owner, day, balance) values ((select id from code_holder), auth.uid(), null, current_date - 2, 7800);
+insert into public.savings_snapshots (crew_id, user_id, owner, day, balance) values ((select id from code_holder), auth.uid(), null, current_date - 1, 8200);
+-- a plan for tomorrow, then cancelled
+insert into public.events (crew_id, created_by, title, day) values ((select id from code_holder), auth.uid(), 'Act tomorrow', (now() at time zone 'America/New_York')::date + 1);
+delete from public.events where title = 'Act tomorrow';
+select pg_temp.refused($$select public.activity_add((select id from code_holder), '22222222-2222-2222-2222-222222222222', auth.uid(), 'plan.added', 'plans', 'regular', 'events', null, '{}', null)$$, 'a client writes a feed line');
+-- an invitation; only my partner can be invited
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day, invitee) values ((select id from code_holder), auth.uid(), 'Act me', current_date + 5, auth.uid())$$, 'inviting myself');
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day, invitee) values ((select id from code_holder), auth.uid(), 'Act out', current_date + 5, '33333333-3333-3333-3333-333333333333')$$, 'inviting someone outside the couple');
+insert into public.events (crew_id, created_by, title, day, invitee, invite) values ((select id from code_holder), auth.uid(), 'Act date', current_date + 5, '22222222-2222-2222-2222-222222222222', 'yes');
+do $$ begin assert (select invite from public.events where title = 'Act date') = 'pending', 'a new invitation is always pending'; end $$;
+select pg_temp.refused($$update public.events set invite = 'yes' where title = 'Act date'$$, 'answering my own invitation');
+
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from public.activity where kind = 'plan.added' and data->>'title' = 'Act dinner') = 1, 'Sam sees the new plan'; end $$;
+do $$ begin assert (select count from public.activity where kind = 'plan.edited' and data->>'title' = 'Act dinner 2') = 3, 'three edits are one line'; end $$;
+do $$ begin assert (select level from public.activity where kind = 'plan.edited' and data->>'title' = 'Act dinner 2') = 'minor', 'edits are minor'; end $$;
+do $$ begin assert not exists (select 1 from public.activity where ref_table = 'money_entries' or data->>'title' in ('Act my own', 'Act my gym') or data->>'balance' = '999.00'), 'private money and my own things make no line'; end $$;
+do $$ begin assert (select count(*) from public.activity where kind = 'savings.updated' and data->>'balance' in ('7800.00', '8200.00')) = 1, 'two shared savings updates within minutes are one line'; end $$;
+do $$ begin assert (select (data->>'delta')::numeric from public.activity where kind = 'savings.updated' and data->>'balance' = '8200.00') = 400, 'the change since last time'; end $$;
+do $$ begin assert (select count from public.activity where kind = 'savings.updated' and data->>'balance' = '8200.00') >= 2, 'the new balance'; end $$;
+do $$ begin assert (select level from public.activity where kind = 'plan.cancelled' and data->>'title' = 'Act tomorrow') = 'important', 'tomorrow''s plan cancelled is important'; end $$;
+do $$ begin assert (select level from public.activity where kind = 'date.invited' and data->>'title' = 'Act date') = 'important', 'Sam is invited'; end $$;
+select pg_temp.refused($$insert into public.activity (crew_id, recipient, actor, kind, category, level) values ((select id from code_holder), auth.uid(), auth.uid(), 'plan.added', 'plans', 'regular')$$, 'a client inserts a feed line');
+select pg_temp.refused($$update public.activity set kind = 'date.yes' where kind = 'plan.added'$$, 'a client rewrites a feed line');
+update public.activity set read_at = now() where kind = 'plan.added' and data->>'title' = 'Act dinner';
+do $$ begin assert (select read_at is not null from public.activity where kind = 'plan.added' and data->>'title' = 'Act dinner'), 'Sam marks it read'; end $$;
+select pg_temp.untouched($$delete from public.activity$$, 'a client deletes feed lines');
+-- answer: once, by the invitee
+update public.events set invite = 'no', invite_note = 'work trip' where title = 'Act date';
+do $$ begin assert (select answered_at is not null from public.events where title = 'Act date'), 'the answer is stamped'; end $$;
+select pg_temp.refused($$update public.events set invite = 'yes' where title = 'Act date'$$, 'answering twice');
+-- settings: mine only
+insert into public.notification_prefs (user_id, off, preview) values (auth.uid(), '{money}', 'hidden');
+select pg_temp.refused($$insert into public.notification_prefs (user_id) values ('11111111-1111-1111-1111-111111111111')$$, 'writing the partner''s settings');
+select pg_temp.refused($$update public.notification_prefs set off = '{nonsense}'$$, 'an unknown category');
+
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (select count(*) from public.notification_prefs) = 0, 'Alex cannot read Sam''s settings'; end $$;
+do $$ begin assert (select data->>'note' from public.activity where kind = 'date.no' and data->>'title' = 'Act date') = 'work trip', 'Alex hears the answer and why'; end $$;
+do $$ begin assert (select count(*) from public.activity where recipient <> auth.uid()) = 0, 'Alex sees only his own feed'; end $$;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.activity) = 0, 'another couple sees no feed'; end $$;
+reset role;
+select public.activity_dispatch((select id from public.activity limit 1));  -- no pg_net here: does nothing, fails nothing
+set role service_role;  -- what the cron and the push endpoint do with the admin key
+do $$ begin assert (select count(*) from public.activity) > 0, 'the server reads the feed'; end $$;
+insert into public.reminder_log (user_id, kind, day) values ('11111111-1111-1111-1111-111111111111', 'act-test', current_date);
+delete from public.reminder_log where kind = 'act-test';
+select public.activity_prune();
+reset role;
+delete from public.events where title like 'Act %';
+delete from public.savings_snapshots where balance in (7800, 8200, 999);
+delete from public.savings_goals where title = 'Act my own';
+delete from public.recurring where name = 'Act my gym';
+delete from public.money_entries where amount = 42 and private;
+delete from public.notification_prefs;
+set role authenticated;
+
 -- ── privacy: leaving — your own things go; what you share stays with your partner if you choose so ──
 reset role;
 create temp table lv as select (select id from code_holder) as c,
@@ -1037,6 +1111,6 @@ select public.delete_my_account();
 reset role;
 do $$ begin assert not exists (select 1 from public.crews where id = (select id from code_holder)), 'the last one out closes the couple'; end $$;
 do $$ begin assert exists (select 1 from auth.users where id = '33333333-3333-3333-3333-333333333333'), 'nobody else touched'; end $$;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 25, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 26, 'realtime tables'; end $$;
 do $$ begin assert (select not pubdelete and pubinsert and pubupdate from pg_publication where pubname = 'supabase_realtime'), 'realtime never broadcasts deletes'; end $$;
 select 'ALL SQL TESTS PASSED' as result;
