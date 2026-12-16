@@ -47,7 +47,7 @@
 
 ## Где мы сейчас (16.12.2026)
 - **На проде:** миссии, карта, Bank и Savings, Safehouse, Arcade, Calendar, push, офлайн, **языки EN / UK / RU (с 16.12.2026)**.
-- **Следующая фаза:** Privacy & Security — план реализации в `docs/superpowers/plans/2026-12-16-privacy-security.md`, работа в ветке `privacy`, на прод только после «ок» владельца.
+- **Готово в ветке `privacy`, ждёт «ок» владельца:** Privacy & Security (Фаза 1). План: `docs/superpowers/plans/2026-12-16-privacy-security.md`. Три решения на подтверждение — в дизайне, раздел «Решения, которые ждут владельца».
 
 ## Roadmap
 
