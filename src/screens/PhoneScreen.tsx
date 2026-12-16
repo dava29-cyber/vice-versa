@@ -21,10 +21,13 @@ import { isMuted, setMuted, sfx } from '../lib/sound';
 import type { ShopItem } from '../game/types';
 import { placeIcon } from '../game/places';
 import { giftState } from '../game/gifts';
+import { LanguagePicker } from '../components/LanguagePicker';
+import { setLang, useT } from '../i18n';
 
 const COLORS = ['#ff7eb6', '#ffa26b', '#ffd47a', '#6ff2b2', '#6fe3e8', '#5ec8ff', '#b99bff', '#ffffff'];
 
 export function PhoneScreen() {
+  const t = useT();
   const s = useStore();
   const { world, session, me, partner, totals } = s;
   const [shopTab, setShopTab] = useState<'buy' | 'mine'>('buy');
@@ -233,6 +236,13 @@ export function PhoneScreen() {
           <Icon name={muted ? 'mute' : 'sound'} />
           <div className="grow"><div style={{ fontWeight: 600 }}>Sound effects</div></div>
           <span className={`toggle ${!muted ? 'on' : ''}`} />
+        </div>
+        <div className="lang-row">
+          <div className="toggle-row">
+            <Icon name="lang" />
+            <div className="grow"><div style={{ fontWeight: 600 }}>{t.settings.language}</div><div className="dim" style={{ fontSize: 13 }}>{t.settings.languageHint}</div></div>
+          </div>
+          <LanguagePicker onPick={(code) => { void setLang(code); void s.run(() => backend.updateProfile({ locale: code })); }} />
         </div>
         <CrewSettings />
         {backend.mode === 'demo' && (

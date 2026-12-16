@@ -15,6 +15,7 @@ import { distanceM, type LatLng } from './lib/geo';
 import { sfx } from './lib/sound';
 import { monthKey, prevMonth } from './game/money';
 import { markBusy } from './lib/updateGate';
+import { lang, setLang, takePendingLang } from './i18n';
 
 /** Does this world hold a row with this id? (Realtime deletes arrive for every couple, with only an id.) */
 function holds(w: World | null, id: string): boolean {
@@ -310,6 +311,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [crewId, refresh]);
 
   const me = myProfile;
+
+  // Language follows the profile, so all of a person's devices switch together. A choice made on the sign-in
+  // screen (before there was a profile) is written to the profile once, then the profile leads again.
+  useEffect(() => {
+    if (!me) return;
+    if (takePendingLang()) { if ((me.locale ?? 'en') !== lang()) void backend.updateProfile({ locale: lang() }).catch(() => {}); return; }
+    if ((me.locale ?? 'en') !== lang()) void setLang(me.locale ?? 'en');
+  }, [me?.id, me?.locale]); // eslint-disable-line react-hooks/exhaustive-deps
   const partner = world && session ? partnerOf(world, session.userId) : null;
   const totals = useMemo(() => (world && session ? playerTotals(world, session.userId) : null), [world, session]);
 

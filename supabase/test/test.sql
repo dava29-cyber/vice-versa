@@ -197,6 +197,19 @@ select pg_temp.refused($$update public.money_entries set amount = 0 where user_i
 update public.money_entries set amount = 1250.50, day = '2026-12-01' where user_id = auth.uid();
 do $$ begin assert (select savings_goal_label from public.crews) = 'Japan trip', 'savings goal saved'; end $$;
 
+-- ── languages: each person picks their own, the partner can read it, nobody else can change it ──
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (select locale from public.profiles where id = auth.uid()) = 'en', 'English by default'; end $$;
+update public.profiles set locale = 'ru' where id = auth.uid();
+select pg_temp.refused($$update public.profiles set locale = 'Русский' where id = auth.uid()$$, 'a language that is not a code');
+select pg_temp.refused($$update public.profiles set locale = '' where id = auth.uid()$$, 'an empty language');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select locale from public.profiles where id = '11111111-1111-1111-1111-111111111111') = 'ru', 'the partner reads it (for pushes)'; end $$;
+do $$ begin assert (select locale from public.profiles where id = auth.uid()) = 'en', 'the partner keeps their own'; end $$;
+update public.profiles set locale = 'uk' where id = '11111111-1111-1111-1111-111111111111';
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (select locale from public.profiles where id = auth.uid()) = 'ru', 'the partner cannot change it'; end $$;
+update public.profiles set locale = 'en' where id = auth.uid();
 -- ── calendar: both partners plan, outsiders see nothing ──
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'Carbone', 'food', 40.72, -74.0);

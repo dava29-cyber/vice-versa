@@ -14,6 +14,7 @@ import { StoreProvider } from './store';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { appIsIdle } from './lib/updateGate';
+import { setLang, startLang } from './i18n';
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   // A home-screen app on iPhone is resumed from memory rather than reloaded, so it would keep
@@ -45,12 +46,15 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   });
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <StoreProvider>
-        <App />
-      </StoreProvider>
-    </ErrorBoundary>
-  </StrictMode>,
-);
+// Load the language before the first paint, so nobody sees English flash before their own language.
+void setLang(startLang()).catch(() => {}).finally(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <StoreProvider>
+          <App />
+        </StoreProvider>
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+});

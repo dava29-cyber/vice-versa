@@ -114,6 +114,14 @@ create index if not exists money_crew_day_idx on public.money_entries(crew_id, d
 
 -- Added after the first release: monthly savings goal for the crew.
 alter table public.crews add column if not exists monthly_goal numeric(12,2);
+-- The app language each person picked (en, uk, ru...). Synced to all their devices through realtime; the partner's
+-- phone reads it to write pushes in this person's language. A format check, not a fixed list: a new language needs no migration.
+alter table public.profiles add column if not exists locale text not null default 'en';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'profiles_locale_format') then
+    alter table public.profiles add constraint profiles_locale_format check (locale ~ '^[a-z]{2,3}(-[A-Z]{2})?$');
+  end if;
+end $$;
 
 -- Added later: your own places on the map (work, gym, hobbies...).
 create table if not exists public.places (

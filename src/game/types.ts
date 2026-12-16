@@ -38,6 +38,8 @@ export interface Profile {
   lat: number | null;
   lng: number | null;
   location_at: string | null;
+  /** App language code (en, uk, ru). Older demo data may lack it: treat missing as 'en'. */
+  locale: string;
   created_at: string;
 }
 
