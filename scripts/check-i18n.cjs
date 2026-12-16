@@ -141,10 +141,12 @@ async function audit(p, lang) {
     const scrollTo = (y) => p.evaluate((y) => { const s = document.querySelector('.screen'); if (s) s.scrollTop = y; scrollTo(0, y); }, y);
     for (let i = 1; i <= 4; i++) { await scrollTo(Math.round(740 * 0.85 * i)); await check(`phone-${i}`); }
     await scrollTo(0);
+    await p.locator('.phone-gear').click(); await p.waitForTimeout(400); await check('settings');
     await p.locator('.privacy-row').click(); await p.waitForTimeout(500); await check('privacy');
     const sheetTo = (y) => p.evaluate((y) => { const el = document.querySelector('.privacy')?.closest('.sheet'); if (el) el.scrollTop = y; document.querySelector('.privacy')?.parentElement?.scrollTo?.(0, y); }, y);
     for (let i = 1; i <= 2; i++) { await sheetTo(Math.round(740 * 0.8 * i)); await check(`privacy-${i}`); }
     await esc();
+    await esc(); // and Settings
     // the feed (a date invitation and its answer buttons) and the notification settings
     await scrollTo(0);
     await p.locator('.bell:visible').first().click(); await p.waitForTimeout(600); await check('activity');
@@ -154,7 +156,7 @@ async function audit(p, lang) {
     await esc(); await esc();
     await scrollTo(0);
     // Decision Center: the list, a decision, a private answer, both answers side by side, a decided one
-    await p.locator('.decide-card').click(); await p.waitForTimeout(500); await check('decide-list');
+    await p.locator('.hub-tile[data-hub=decide]').click(); await p.waitForTimeout(500); await check('decide-list');
     await p.locator('.decision-card').first().click(); await p.waitForTimeout(400); await check('decide-detail');
     await p.locator('.decide-private .btn').click().catch(() => {}); await p.waitForTimeout(400); await check('decide-answer');
     for (const seg of await p.locator('.score-seg').all()) await seg.locator('.seg-btn').nth(3).click();
@@ -162,7 +164,7 @@ async function audit(p, lang) {
     await p.locator('.decide-back').click().catch(() => {}); await p.locator('.decide .done-goals summary').click().catch(() => {});
     await p.locator('.decision-card.st-decided').first().click().catch(() => {}); await p.waitForTimeout(400); await check('decide-decided');
     await esc(); await scrollTo(0);
-    await p.locator('.memories-card').click(); await p.waitForTimeout(600); await check('memories');
+    await p.locator('.hub-tile[data-hub=memories]').click(); await p.waitForTimeout(600); await check('memories');
     await p.locator('.mem-filters .chip').nth(1).click(); await p.waitForTimeout(300); await check('memories-photos');
     await p.locator('.mem-filters .chip').nth(0).click();
     await p.locator('.mem-tabs .seg-btn').nth(1).click(); await p.waitForTimeout(300); await check('memories-places');
@@ -172,9 +174,9 @@ async function audit(p, lang) {
     await p.locator('.mem-edit .decide-back').click().catch(() => {}); await p.locator('.mem-item .decide-back').click().catch(() => {});
     await p.locator('.mem-row.is-milestone').first().click().catch(() => {}); await p.waitForTimeout(400); await check('memories-milestone');
     await esc(); await scrollTo(0);
-    await p.locator('.safehouse-card').first().click(); await p.waitForTimeout(1200); await check('safehouse');
+    await p.locator('.hub-tile[data-hub=safehouse]').click(); await p.waitForTimeout(1200); await check('safehouse');
     await esc(); await tab(4);
-    await p.locator('.arcade-card-btn').first().click(); await p.waitForTimeout(1200); await check('arcade');
+    await p.locator('.hub-tile[data-hub=arcade]').click(); await p.waitForTimeout(1200); await check('arcade');
     for (const g of ['sea', 'pool', 'skyline']) {
       await p.locator(`.cabinet-${g} .btn.primary`).first().click(); await p.waitForTimeout(1000); await check(`game-${g}`);
       await p.locator('.arcade-top .icon-btn').first().click(); await p.waitForTimeout(500);

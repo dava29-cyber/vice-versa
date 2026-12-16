@@ -162,9 +162,8 @@ function png(r, g, b) {
   // ── the phone card ──
   await david.click('.sheet-close');
   await david.click('.tabbar .tab:has-text("Phone")');
-  const cardText = await david.locator('.memories-card').innerText();
-  ok(/On this day: Ice skating at Bryant Park/i.test(cardText), 'the phone card: on this day');
-  ok(await david.locator('.memories-card .memories-stack img').count() === 3, '…and the three latest photos');
+  const cardText = await david.locator('.hub-tile[data-hub=memories]').innerText();
+  ok(/On this day: Ice skating at Bryant Park/i.test(cardText), 'the phone tile: on this day');
 
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();

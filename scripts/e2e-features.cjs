@@ -34,8 +34,9 @@ const ok = (k, v) => { results[k] = v; };
   if (want('places')) {
     await david.bringToFront();
     await david.click('.tab >> text=Phone');
+    await david.click('.phone-places'); await david.waitForSelector('.places-sheet .place-row');
     ok('seededPlaces', await david.$$eval('.place-row', (r) => r.length));
-    await david.click('text=Add a place');
+    await david.click('.places-sheet >> text=Add a place');
     await david.waitForSelector('.pick-search input');
     await david.click('text=Set location here');
     await david.waitForSelector('.place-sheet', { timeout: 8000 });
@@ -43,7 +44,9 @@ const ok = (k, v) => { results[k] = v; };
     await david.click('.place-sheet .chip >> text=Gym');
     await david.click('.place-sheet .btn.primary');
     await david.waitForTimeout(600);
+    await david.click('.phone-places'); await david.waitForSelector('.places-sheet .place-row');
     ok('placesAfterAdd', await david.$$eval('.place-row', (r) => r.length));
+    await david.keyboard.press('Escape'); await david.waitForTimeout(300);
     await david.click('.tab >> text=Map');
     await david.waitForTimeout(1500);
     ok('placePins', await david.$$eval('.place-pin', (r) => r.length));
@@ -71,6 +74,7 @@ const ok = (k, v) => { results[k] = v; };
     ok('giftLine', (await aislinn.textContent('.ach:has-text("Big Spender")')).includes('Movie night, my treat'));
     // she unlocks it by buying something in David's shop
     await aislinn.click('.tab >> text=Phone');
+    await aislinn.click('.phone-rewards');
     await aislinn.click('.shop-item .btn.good >> nth=0');
     await yes(aislinn);
     await aislinn.waitForSelector('.ov-gift', { timeout: 8000 }).then(() => ok('giftOverlay', true)).catch(() => ok('giftOverlay', false));
@@ -83,6 +87,7 @@ const ok = (k, v) => { results[k] = v; };
     await yes(aislinn);
     await aislinn.waitForTimeout(600);
     ok('giftRedeemed', !(await aislinn.$('.voucher.gift:has-text("Movie night, my treat")')));
+    await aislinn.keyboard.press('Escape'); await aislinn.waitForTimeout(300); // close Rewards
   }
 
   if (want('savings')) {

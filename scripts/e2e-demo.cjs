@@ -76,6 +76,7 @@ require('node:fs').mkdirSync(__dirname + '/../shots', { recursive: true });
   await sam.waitForTimeout(500);
   await sam.click('.tab >> text=Phone');
   sam.on('dialog', (d) => d.accept());
+  await sam.click('.phone-rewards');
   await sam.click('.shop-item .btn >> nth=0');
   await sam.waitForTimeout(600);
   await sam.screenshot({ path: out('14-voucher'), fullPage: true });

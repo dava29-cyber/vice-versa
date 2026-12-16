@@ -89,7 +89,7 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
 
   await D.keyboard.press('Escape');
   await D.waitForTimeout(400);
-  if (await D.isVisible('.privacy')) await D.goto(BASE + '&tab=phone'), await skipRecap(D);
+  if (await D.isVisible('.privacy')) await D.goto(BASE + '&tab=phone&settings'), await skipRecap(D);
   ok(await D.locator('text=Share my location').count() === 0, 'the old on/off switch is gone');
   ok(await D.isVisible('.privacy-row >> text=Location: Precise'), 'the Settings row shows the level');
   await D.click('[role="radio"] >> text=Together');

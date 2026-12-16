@@ -126,8 +126,8 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await p.waitForTimeout(800);
   if (await p.$('.recap')) await p.click('.recap .btn.primary'); // Aislinn sees her monthly recap first
   await p.click('.tabbar >> text=Phone');
-  ok(await p.locator('.safehouse-card:not(.arcade-card-btn) img.room-preview').count() === 1, 'the Phone screen shows a picture of the flat');
-  await p.click('.safehouse-card:not(.arcade-card-btn)');
+  ok(await p.locator('.hub-tile[data-hub=safehouse] img.hub-art').count() === 1, 'the Phone screen shows the safehouse tile with its picture');
+  await p.click('.hub-tile[data-hub=safehouse]');
   await p.waitForSelector('.safehouse canvas.room-canvas');
   ok(await inRoom('lamp_lava') === 1, 'Aislinn sees the lava lamp David bought');
 

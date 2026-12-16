@@ -11,7 +11,7 @@ import { useBusy } from '../lib/useBusy';
 import { sfx } from '../lib/sound';
 import { fill, plural, useT } from '../i18n';
 import { fmtDate } from '../i18n/format';
-import { compareOptions, decisionStage, sortDecisions, waitingOnMe, type DecisionStage, type OptionRow } from '../game/decisions';
+import { compareOptions, decisionStage, sortDecisions, type DecisionStage, type OptionRow } from '../game/decisions';
 import { amountInput, formatMoney } from '../game/money';
 import { dayKey } from '../game/stats';
 import { SCORES, type Decision, type DecisionAnswer, type DecisionOption, type World } from '../game/types';
@@ -24,28 +24,6 @@ type View =
 
 const longDay = (d: string) => fmtDate(d, { day: 'numeric', month: 'long' });
 const costLabel = (c: number | null, free: string) => (c == null ? '' : c === 0 ? free : formatMoney(c));
-
-/** The card on the phone screen. */
-export function DecideCard({ onOpen }: { onOpen: () => void }) {
-  const t = useT();
-  const { world, session, partner } = useStore();
-  const uid = session?.userId ?? '';
-  const open = (world?.decisions ?? []).filter((d) => !d.decided_at);
-  const waiting = waitingOnMe(open, uid, partner?.id ?? null);
-  return (
-    <button className="card safehouse-card decide-card rise" onClick={onOpen} aria-label={t.decide.card}>
-      <span className="decide-badge">
-        <Icon name="scale" size={34} />
-        {waiting > 0 && <span className="badge">{waiting}</span>}
-      </span>
-      <div className="safehouse-card-text">
-        <div className="display" style={{ fontSize: 24 }}>{t.decide.card}</div>
-        <div className="dim" style={{ fontSize: 14 }}>{waiting > 0 ? plural(t.decide.cardWaiting, waiting) : t.decide.cardLine}</div>
-      </div>
-      <Icon name="chevron" />
-    </button>
-  );
-}
 
 export function DecisionCenter({ onClose, startId }: { onClose: () => void; startId?: string | null }) {
   const { world, session } = useStore();

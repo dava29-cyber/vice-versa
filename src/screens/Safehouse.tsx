@@ -212,19 +212,6 @@ function useImage(url: string | null): HTMLImageElement | null {
   return img;
 }
 
-/** A still of the whole flat, for the card on the Phone screen. */
-export function RoomPreview({ world }: { world: World }) {
-  const layout = roomLayout(world);
-  const keys = SLOTS.map((sl) => layout[sl]?.key ?? '').join(',');
-  const url = useMemo(() => {
-    const l: Partial<Record<Slot, string | null>> = {};
-    keys.split(',').forEach((k, i) => { l[SLOTS[i]] = k || null; });
-    const st: RoomState = { tod: 'night', lightsOn: true, tvOn: false, musicOn: false, trophies: 0 };
-    return renderRoom(buildRoom(l, st), st, 0, 2).canvas.toDataURL();
-  }, [keys]);
-  return <img className="room-preview" src={url} alt="" aria-hidden="true" />;
-}
-
 // ─── the city behind the flat ───
 
 function Skyline({ tod }: { tod: TimeOfDay }) {

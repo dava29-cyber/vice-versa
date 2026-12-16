@@ -31,7 +31,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
 
   await open(david);
   await open(aislinn);
-  ok(await david.locator('.decide-card .badge').innerText() === '1', 'the phone card says one decision is waiting on David');
+  ok(await david.locator('.hub-tile[data-hub=decide] .hub-badge').innerText() === '1', 'the phone card says one decision is waiting on David');
   ok(/Aislinn has answered\. Your turn/i.test(await card(david, 'Where to spend New Year’s').innerText()), 'the seeded decision: Aislinn has answered, David’s turn');
   const nye = (await db(david)).decisions.find((d) => d.title === 'Where to spend New Year’s');
   ok(!(await held(david)).some((a) => a.decision === nye.id && a.user === 'demo-aislinn'), '…and her answer is not on David’s phone');

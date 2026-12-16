@@ -19,7 +19,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
 
   await p.goto(BASE);
   await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('vv-intro-seen', '1'); });
-  await p.goto(BASE + '&tab=phone');
+  await p.goto(BASE + '&tab=phone&settings');
   await skipRecap();
   await p.waitForSelector('[role="radiogroup"][aria-label="Appearance"]', { timeout: 20000 });
   ok(await theme() === 'dark' && await bg() === 'rgb(19, 12, 38)', 'night by default');
@@ -29,6 +29,8 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await p.reload();
   const early = await p.evaluate(() => document.documentElement.dataset.theme);
   ok(early === 'light', 'and survives a reload');
+  await skipRecap();
+  await p.click('.phone-gear'); // a reload lands on the Phone; Settings are behind the gear
 
   await p.click('[aria-label="Appearance"] >> text=Auto');
   ok(await theme() === 'dark', 'Auto follows a dark phone');
@@ -45,6 +47,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   ok(await theme() === 'dark', '…and back');
 
   await p.click('[aria-label="Appearance"] >> text=Day');
+  await p.click('.settings .push-back'); // Settings sit over the tabs: back to the Phone first
   await p.locator('.tabbar .tab').nth(0).click();
   await p.waitForTimeout(2500);
   const mapBg = await p.evaluate(() => {
@@ -53,7 +56,9 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   });
   ok(mapBg === 'rgb(241, 236, 248)', 'the map sits on daylight ground');
   await p.locator('.tabbar .tab').nth(4).click();
+  await p.click('.phone-gear');
   await p.click('[aria-label="Appearance"] >> text=Night');
+  await p.click('.settings .push-back');
   await p.locator('.tabbar .tab').nth(0).click();
   await p.waitForTimeout(1500);
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('.maplibregl-map')).backgroundColor) === 'rgb(26, 19, 54)', 'and back to night');

@@ -35,9 +35,9 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
 
   // ── the way in from the phone ──
   await D.click('.tabbar >> text=Phone').catch(() => {});
-  await D.waitForSelector('.arcade-card-btn', { timeout: 8000 });
+  await D.waitForSelector('.hub-tile[data-hub=arcade]', { timeout: 8000 });
   ok(true, 'the Phone menu has the arcade');
-  await D.click('.arcade-card-btn');
+  await D.click('.hub-tile[data-hub=arcade]');
   await D.waitForSelector('.cabinet', { timeout: 10000 });
   ok(await D.locator('.cabinet').count() === 3, 'the hub has three cabinets');
   for (const k of ['sea', 'pool', 'skyline']) ok(await D.locator(`.cabinet-${k} img.cabinet-art[src^="data:image"]`).count() > 0, `${k} has a picture`);
@@ -207,9 +207,9 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   ok(await D.locator('.arcade-history li').count() >= 3, `finished duels are in the history (${await D.locator('.arcade-history li').count()})`);
   await D.click('.cabinet-sea .btn.primary');
   await go(A); await A.click('.tabbar >> text=Phone').catch(() => {});
-  await A.waitForSelector('.arcade-card-btn');
-  ok(/Sea Battle|invite|challenge/i.test(await A.textContent('.arcade-card-btn')), 'her Phone card mentions the invite');
-  ok(await A.locator('.arcade-badge b, .arcade-badge .count, .arcade-badge [data-count]').count() > 0 || /\d/.test(await A.textContent('.arcade-badge')), 'with a count');
+  await A.waitForSelector('.hub-tile[data-hub=arcade]');
+  ok(/Sea Battle|invite|challenge/i.test(await A.textContent('.hub-tile[data-hub=arcade]')), 'her Phone card mentions the invite');
+  ok(/\d/.test(await A.textContent('.hub-tile[data-hub=arcade] .hub-badge')), 'with a count');
 
   // ── the safehouse as a way in ──
   await db(D, `d.room = (d.room || []).filter(r => r.item_key !== "pool_table" && r.item_key !== "arcade");

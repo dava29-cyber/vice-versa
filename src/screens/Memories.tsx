@@ -46,33 +46,6 @@ const itemIcon = (i: MemoryItem) => (i.source === 'memory' || i.source === 'miss
 const dayRange = (i: Pick<MemoryItem, 'day' | 'end_day'>) =>
   i.end_day && i.end_day !== i.day ? `${shortDay(i.day)} – ${longDay(i.end_day)}` : longDay(i.day);
 
-/** The card on the phone screen: the latest photos and how many memories there are. */
-export function MemoriesCard() {
-  const t = useT();
-  const s = useStore();
-  const { world } = s;
-  const today = dayKey(Date.now());
-  const items = useMemo(() => (world ? memoryTimeline(world, today) : []), [world, today]);
-  if (!world) return null;
-  const photos = items.filter((i) => i.photos.length).slice(0, 3);
-  const otd = onThisDay(items, today)[0];
-  return (
-    <button className="card safehouse-card memories-card rise" onClick={() => s.openMemories({})} aria-label={t.memories.title}>
-      <span className="memories-stack" aria-hidden="true">
-        {photos.length === 0 ? <span className="memories-stack-empty"><Icon name="camera" size={30} /></span>
-          : photos.map((i, n) => <Photo key={i.key} path={i.photos[0]} className={`stack-${n}`} />)}
-      </span>
-      <div className="safehouse-card-text">
-        <div className="display mem-card-title">{t.memories.title}</div>
-        <div className="dim" style={{ fontSize: 14 }}>
-          {otd ? fill(t.memories.onThisDayCard, { title: itemTitle(otd, t) }) : items.length ? plural(t.memories.count, items.length) : t.memories.cardLine}
-        </div>
-      </div>
-      <Icon name="chevron" />
-    </button>
-  );
-}
-
 /** The timeline, full height. Opened from the phone, the map (a pinned memory) or a link. */
 export function Memories() {
   const s = useStore();

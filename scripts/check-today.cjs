@@ -7,7 +7,8 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
 
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ ...devices['iPhone 13'] });
+  // New York time, where the couple lives: the seeded deadline (in 1.5 h) is still today there for most of the day
+  const ctx = await b.newContext({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
   const errs = [];
   const david = await ctx.newPage();
   david.on('pageerror', (e) => errs.push(e.message));
@@ -18,7 +19,9 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await aislinn.addInitScript(() => sessionStorage.setItem('vv-demo-player', 'demo-aislinn'));
   const skipRecap = async (p) => { const r = p.locator('.recap .btn.primary'); if (await r.isVisible({ timeout: 2500 }).catch(() => false)) await r.click(); };
   const phone = async (p) => { await p.goto(`${BASE}&tab=phone&lang=en`); await skipRecap(p); await p.waitForSelector('.today-plan', { timeout: 20000 }); };
-  const needs = async (p) => (await p.locator('.today-needs .today-row').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+  // past three, "Needs you" ends in "N more": open it to see them all
+  const expand = async (p) => { if (await p.locator('.today-more').count()) await p.click('.today-more'); };
+  const needs = async (p) => { await expand(p); return (await p.locator('.today-needs .today-row').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()); };
   const back = async (p) => { await p.click('.tabbar .tab:has-text("Phone")'); await p.waitForSelector('.today-plan'); };
 
   await phone(david);
@@ -39,17 +42,19 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   ok(/Supply Drop/.test(day) && /Deadline/i.test(day), 'today: the mission deadline');
   ok(/Daily challenges: 0 of 3/i.test(day), 'today: daily challenges, none done yet');
   ok(/Dinner at Carbone/.test(await david.locator('.today-next').innerText()), 'next: dinner on Friday');
-  ok(/Two weeks in Japan/.test(await david.locator('.today-goal').innerText()) && /\d+%/.test(await david.locator('.today-goal').innerText()), 'our goal: the nearest one, with progress');
+  ok(/Two weeks in Japan/.test(await david.locator('.hub-tile[data-hub=future]').innerText()) && /\d+%/.test(await david.locator('.hub-tile[data-hub=future]').innerText()), 'our goal: the nearest one, with progress, on the Future tile');
 
   // ── every row opens where it is done ──
   await david.locator('.today-row.need-decide').click();
   await david.waitForSelector('.sheet-body.decide', { timeout: 5000 });
   ok(true, '“decision” opens the Decision Center');
   await david.keyboard.press('Escape'); await david.waitForTimeout(300);
+  await expand(david);
   await david.locator('.today-row.need-tasks').click();
   await david.waitForSelector('.plan', { timeout: 5000 });
   ok(true, '“to-dos” opens the plan');
   await back(david);
+  await expand(david);
   await david.locator('.today-row.need-offered').click();
   await david.waitForTimeout(400);
   ok(await david.evaluate(() => localStorage.getItem('vv-jobs-view')) === 'list' && !(await david.locator('.plan').count()), '“mission offered” opens the missions');
@@ -58,7 +63,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await david.waitForSelector('.card.daily', { timeout: 5000 });
   ok(true, '“daily challenges” opens them');
   await back(david);
-  await david.locator('.today-goal').click();
+  await david.locator('.hub-tile[data-hub=future]').click();
   await david.waitForSelector('.future-card', { timeout: 5000 });
   ok(true, 'the goal opens Future');
   await back(david);
@@ -74,6 +79,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await aislinn.fill('.decide-edit input[data-autofocus]', 'Which movie tonight');
   await aislinn.click('.decide-edit .btn.block.primary');
   await aislinn.waitForSelector('.add-option');
+  await expand(david);
   await david.waitForFunction(() => /2 decisions wait for you/i.test(document.querySelector('.today-needs')?.innerText ?? ''), null, { timeout: 10000 });
   ok(true, 'the partner’s new decision shows up on David’s phone at once');
 
