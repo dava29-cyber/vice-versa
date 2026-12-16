@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { A, B, mkMission, mkWorld } from './fixtures';
 import { todayPlan } from './dashboard';
-import type { Decision, FutureGoal, Recurring, Task } from './types';
+import type { CalEvent, Decision, FutureGoal, Recurring, Task } from './types';
 import type { GameMatch } from '../arcade/types';
 
 let n = 0;
@@ -59,6 +59,20 @@ describe('what needs me', () => {
       { kind: 'bills', n: 2, late: true },
       { kind: 'arcade', n: 2, late: false },
     ]);
+  });
+
+  it('counts date invitations waiting for my answer, not mine to the partner nor past or answered ones', () => {
+    const ev = (p: Partial<CalEvent>): CalEvent => ({ id: 'e' + Math.random(), crew_id: 'c', created_by: B, title: 'Date', day: TODAY, at_time: null, yearly: false, place_id: null, note: '', created_at: '', ...p });
+    const w = mkWorld({
+      events: [
+        ev({ invitee: A, invite: 'pending' }),
+        ev({ invitee: A, invite: 'pending', day: '2026-12-20' }),
+        ev({ invitee: A, invite: 'pending', day: '2026-12-10' }), // in the past
+        ev({ invitee: A, invite: 'yes' }), // answered
+        ev({ created_by: A, invitee: B, invite: 'pending' }), // mine, to the partner
+      ],
+    });
+    expect(todayPlan(w, A, TODAY).needs).toEqual([{ kind: 'invites', n: 2, late: false }]);
   });
 
   it('is empty on a calm day', () => {

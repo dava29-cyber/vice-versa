@@ -12,7 +12,7 @@ import { whenLabel, type CalItem } from '../game/calendar';
 import { dayKey } from '../game/stats';
 import { focusBills, focusCalendar } from './CalendarView';
 
-const NEED_ICON: Record<Need['kind'], string> = { offered: 'send', review: 'camera', decide: 'scale', tasks: 'check', bills: 'receipt', arcade: 'game' };
+const NEED_ICON: Record<Need['kind'], string> = { invites: 'heart', offered: 'send', review: 'camera', decide: 'scale', tasks: 'check', bills: 'receipt', arcade: 'game' };
 
 export function Today({ onDecide }: { onDecide: () => void }) {
   const t = useT();
@@ -25,6 +25,7 @@ export function Today({ onDecide }: { onDecide: () => void }) {
 
   const jobs = (view: 'list' | 'plan') => { localStorage.setItem('vv-jobs-view', view); s.setTab('jobs'); };
   const go: Record<Need['kind'], () => void> = {
+    invites: () => s.openActivity(true),
     offered: () => jobs('list'),
     review: () => jobs('list'),
     decide: onDecide,

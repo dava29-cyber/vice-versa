@@ -20,6 +20,8 @@ import { playerIds } from './game/stats';
 import { backend } from './backend';
 import { sfx } from './lib/sound';
 import { fill, useT } from './i18n';
+import { ActivitySheet } from './screens/ActivitySheet';
+import { Mood } from './components/Mood';
 
 // the map library is most of the app's weight: sign-in and the intro do not wait for it
 const MapScreen = lazy(() => import('./screens/MapScreen').then((m) => ({ default: m.MapScreen })));
@@ -72,10 +74,10 @@ function Game({ deferMap }: { deferMap: boolean }) {
     <>
       {/* the map is the heaviest start-up work: it waits until the intro is over so the intro stays smooth */}
       {deferMap ? <div className="map-loading" /> : <Suspense fallback={<div className="map-loading" />}><MapScreen visible={tab === 'map'} /></Suspense>}
-      {tab === 'jobs' && <JobsScreen />}
-      {tab === 'bank' && <BankScreen />}
-      {tab === 'progress' && <ProgressScreen />}
-      {tab === 'phone' && <PhoneScreen />}
+      {tab === 'jobs' && <JobsScreen key={s.navKey} />}
+      {tab === 'bank' && <BankScreen key={s.navKey} />}
+      {tab === 'progress' && <ProgressScreen key={s.navKey} />}
+      {tab === 'phone' && <PhoneScreen key={s.navKey} />}
 
       {!picking && (
         <nav className="tabbar">
@@ -92,7 +94,9 @@ function Game({ deferMap }: { deferMap: boolean }) {
       {s.composer.open && <Composer key={JSON.stringify(s.composer.preset ?? {}).length} />}
       {s.openMissionId && !picking && <MissionSheet />}
       {s.placeDraft && !picking && <PlaceSheet />}
-      {!picking && !deferMap && s.overlays.length === 0 && !s.composer.open && <LocationAsk />}
+      {s.activityOpen && !picking && <ActivitySheet />}
+      {s.mood && <Mood />}
+      {!picking && !deferMap && s.overlays.length === 0 && !s.composer.open && !s.activityOpen && <LocationAsk />}
       <Overlays />
     </>
   );

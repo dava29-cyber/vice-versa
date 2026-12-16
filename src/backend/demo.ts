@@ -287,6 +287,7 @@ function seed(): Db {
   const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
   const day = (offsetD: number) => dayKey(now + offsetD * 86_400_000);
   const crew_id = 'demo-crew';
+  const carbone = uuid();
   const base = (p: Partial<Mission>): Mission => {
     const d = p.difficulty ?? 2;
     const r = missionRewards(d);
@@ -371,8 +372,13 @@ function seed(): Db {
       { id: uuid(), crew_id, item_key: 'plant_monstera', bought_by: DEMO_P2, price: 250, placed: true, created_at: iso(-24 * 5) },
     ],
     games: [],
+    // the feed starts with Aislinn's date invitation waiting for David, and the rug she bought, already seen
+    activity: [
+      { id: uuid(), crew_id, recipient: DEMO_P1, actor: DEMO_P2, kind: 'date.invited', category: 'plans', level: 'important', ref_table: 'events', ref_id: carbone, data: { title: 'Dinner at Carbone', day: day(2), at_time: '20:00' }, group_key: null, count: 1, created_at: iso(-30), updated_at: iso(-30), read_at: null },
+      { id: uuid(), crew_id, recipient: DEMO_P1, actor: DEMO_P2, kind: 'safehouse.added', category: 'play', level: 'regular', ref_table: 'room_items', ref_id: null, data: { item: 'rug_neon' }, group_key: null, count: 1, created_at: iso(-24 * 12), updated_at: iso(-24 * 12), read_at: iso(-24 * 11) },
+    ],
     events: [
-      { id: uuid(), crew_id, created_by: DEMO_P2, title: 'Dinner at Carbone', day: day(2), at_time: '20:00', yearly: false, place_id: null, note: 'Table for two, ask for the spicy rigatoni.', created_at: iso(-30) },
+      { id: carbone, crew_id, created_by: DEMO_P2, title: 'Dinner at Carbone', day: day(2), at_time: '20:00', yearly: false, place_id: null, note: 'Table for two, ask for the spicy rigatoni.', created_at: iso(-30), invitee: DEMO_P1, invite: 'pending' },
       { id: uuid(), crew_id, created_by: DEMO_P1, title: 'Knicks game', day: day(9), at_time: '19:30', yearly: false, place_id: null, note: '', created_at: iso(-50) },
       { id: uuid(), crew_id, created_by: DEMO_P1, title: 'Aislinn’s birthday', day: day(16 - 365 * 29), yearly: true, at_time: null, place_id: null, note: '', created_at: iso(-200) },
     ],

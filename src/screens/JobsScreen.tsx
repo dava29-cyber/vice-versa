@@ -12,6 +12,7 @@ import { Stars } from '../components/Stars';
 import { Photo } from '../components/Photo';
 import { formatCash } from '../game/progression';
 import { useT } from '../i18n';
+import { Bell } from '../components/Bell';
 
 type Filter = 'mine' | 'sent' | 'history';
 type JobsView = 'list' | 'plan' | 'calendar';
@@ -53,7 +54,10 @@ export function JobsScreen() {
     <div className="screen">
       <div className="screen-header">
         <h1 className="display">{t.jobs.title}</h1>
-        <button className="btn sm primary" onClick={() => openComposer()}><Icon name="plus" size={16} /> {t.jobs.new}</button>
+        <div className="head-actions">
+          <Bell />
+          <button className="btn sm primary" onClick={() => openComposer()}><Icon name="plus" size={16} /> {t.jobs.new}</button>
+        </div>
       </div>
       <div className="seg view-switch" role="tablist">
         {JOBS_VIEWS.map((v) => (

@@ -5,14 +5,14 @@ import {
   LocateFixed, Dice5, Users, Camera as Cam, Bell, Volume2, VolumeX, LogOut, Copy, Trash2, RefreshCw,
   Search, Target, Shield, Music, Pizza, Plane, Bath, Ticket, Landmark, PiggyBank, House, Briefcase, Dumbbell, Palette, Pencil, Languages, Download, Sun, Moon,
   Repeat, Tag, Wallet, Receipt, Archive, TriangleAlert, PawPrint, BookOpen, Baby, Shirt, HeartPulse, Wifi, GraduationCap, Gamepad2,
-  ShoppingCart, ClipboardList, Circle, CircleCheck, Scale, EyeOff,
+  ShoppingCart, ClipboardList, Circle, CircleCheck, Scale, EyeOff, Settings, MessageCircle,
   type LucideProps,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
 const ICONS: Record<string, ComponentType<LucideProps>> = {
   heart: Heart, wine: Wine, compass: Compass, zap: Zap, bag: ShoppingBag, gem: Gem,
-  clapperboard: Clapperboard, badge: BadgeCheck, crown: Crown, eye: Eye, 'eye-off': EyeOff, camera: Camera, send: Send,
+  clapperboard: Clapperboard, badge: BadgeCheck, crown: Crown, eye: Eye, 'eye-off': EyeOff, settings: Settings, chat: MessageCircle, camera: Camera, send: Send,
   calendar: CalendarCheck, flame: Flame, cash: Banknote, star: Star, trophy: Trophy, gift: Gift,
   hand: Hand, coffee: Coffee, film: Film, utensils: Utensils, sparkles: Sparkles, car: Car,
   map: Map, jobs: ListChecks, stats: BarChart3, phone: Smartphone, plus: Plus, x: X, check: Check,

@@ -19,6 +19,7 @@ import { placeIcon } from '../game/places';
 import { giftState } from '../game/gifts';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { PrivacySheet } from './PrivacySheet';
+import { NotifySettings } from './NotifySettings';
 import { DecideCard, DecisionCenter } from './DecisionCenter';
 import { MemoriesCard } from './Memories';
 import { Today } from './Today';
@@ -27,6 +28,7 @@ import { levelOf } from '../game/privacy';
 import { RELATIONSHIP_MODES } from '../game/types';
 import { fill, pushText, setLang, tr, useT } from '../i18n';
 import { fmtNum } from '../i18n/format';
+import { Bell } from '../components/Bell';
 
 const COLORS = ['#ff7eb6', '#ffa26b', '#ffd47a', '#6ff2b2', '#6fe3e8', '#5ec8ff', '#b99bff', '#ffffff'];
 
@@ -37,6 +39,7 @@ export function PhoneScreen() {
   const [shopTab, setShopTab] = useState<'buy' | 'mine'>('buy');
   const [adding, setAdding] = useState(false);
   const { pref: themePref, theme } = useTheme();
+  const [notifySet, setNotifySet] = useState(false);
   const [privacy, setPrivacy] = useState(() => new URLSearchParams(location.search).has('privacy'));
   const [decide, setDecide] = useState(() => new URLSearchParams(location.search).has('decide'));
   const [editing, setEditing] = useState(false);
@@ -90,6 +93,7 @@ export function PhoneScreen() {
       <div className="phone-status hud">
         <span>{world.crew.name}</span>
         {days != null && <span className="sunset-text">{fill(t.phone.dayTogether, { n: fmtNum(days) })}</span>}
+        <Bell />
       </div>
 
       <div className="card profile-card rise">
@@ -221,6 +225,11 @@ export function PhoneScreen() {
           {push === 'off' && <button className="btn sm primary" onClick={async () => setPush(await enablePush(backend))}>{t.phone.enable}</button>}
           {push === 'on' && <span className="toggle on" />}
         </div>
+        <button className="toggle-row notify-row" onClick={() => setNotifySet(true)}>
+          <Icon name="settings" />
+          <div className="grow"><div style={{ fontWeight: 600 }}>{t.activity.set.title}</div><div className="dim" style={{ fontSize: 13 }}>{t.activity.set.rowHint}</div></div>
+          <Icon name="chevron" />
+        </button>
         <button className="toggle-row privacy-row" onClick={() => setPrivacy(true)}>
           <Icon name="shield" />
           <div className="grow"><div style={{ fontWeight: 600 }}>{t.privacy.title}</div><div className="dim" style={{ fontSize: 13 }}>{fill(t.privacy.rowHint, { level: t.privacy.levels[levelOf(me)] })}</div></div>
@@ -263,6 +272,7 @@ export function PhoneScreen() {
 
       {adding && <AddItem onClose={() => setAdding(false)} />}
       {privacy && <PrivacySheet onClose={() => setPrivacy(false)} />}
+      {notifySet && <NotifySettings onClose={() => setNotifySet(false)} />}
       {editing && <EditProfile onClose={() => setEditing(false)} />}
     </div>
   );

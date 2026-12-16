@@ -5,7 +5,8 @@
 //   /api/cron?job=hourly   once in every UTC hour: the same two reminders, each by the person's own clock
 //                          (evening in their 20:00 hour, recap on their 1st at 10:00), to-dos due today and bills due today or
 //                          tomorrow at 9:00; reminder_log stops repeats.
-//                          The two jobs above stay for running by hand.
+//                          The two jobs above stay for running by hand. At 09 UTC (night in the US) it also prunes
+//                          feed lines older than 90 days (activity_prune).
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminClient, nyDay, pushToUser, serverConfigError } from './_lib/push.js';
 import { cronText, langOf, type Lang } from './_lib/pushText.js';
@@ -95,6 +96,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
   } else if (job === 'hourly') {
     sent = await hourly(admin, players, people, langFor);
+    // once a day, a quiet hour: feed lines older than 90 days go (the feed is news, not an archive)
+    if (new Date().getUTCHours() === 9) {
+      const { error } = await admin.rpc('activity_prune');
+      if (error) console.error('activity_prune', error.message);
+    }
   } else {
     return send(res, 400, { error: 'Unknown job' });
   }

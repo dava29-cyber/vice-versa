@@ -145,6 +145,13 @@ async function audit(p, lang) {
     const sheetTo = (y) => p.evaluate((y) => { const el = document.querySelector('.privacy')?.closest('.sheet'); if (el) el.scrollTop = y; document.querySelector('.privacy')?.parentElement?.scrollTo?.(0, y); }, y);
     for (let i = 1; i <= 2; i++) { await sheetTo(Math.round(740 * 0.8 * i)); await check(`privacy-${i}`); }
     await esc();
+    // the feed (a date invitation and its answer buttons) and the notification settings
+    await scrollTo(0);
+    await p.locator('.bell:visible').first().click(); await p.waitForTimeout(600); await check('activity');
+    await p.locator('.invite-no').first().click().catch(() => {}); await p.waitForTimeout(200); await check('activity-no');
+    await p.locator('.act-settings').click(); await p.waitForTimeout(500); await check('notify-settings');
+    await p.evaluate(() => { const el = document.querySelector('.notify-settings')?.closest('.sheet'); if (el) el.scrollTop = 99999; }); await check('notify-settings-2');
+    await esc(); await esc();
     await scrollTo(0);
     // Decision Center: the list, a decision, a private answer, both answers side by side, a decided one
     await p.locator('.decide-card').click(); await p.waitForTimeout(500); await check('decide-list');

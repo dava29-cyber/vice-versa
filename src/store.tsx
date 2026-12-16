@@ -5,6 +5,7 @@ import { friendlyError, isNetworkError } from './lib/errors';
 import { backend, type NewMission, type Session } from './backend';
 import type { Gift, Mission, PlaceKind, Profile, World } from './game/types';
 import { newlyUnlockedGifts } from './game/gifts';
+import { unreadCount } from './game/activity';
 import { achievementsFor } from './game/achievements';
 import {
   allowedActions, applyAction, approverOf, dueForReveal, isCoop, isLocked, participantsOf, recipientsOf, sweepExpired,
@@ -27,6 +28,10 @@ function holds(w: World | null, id: string): boolean {
     .some((rows) => (rows as { id: string }[] | undefined)?.some((x) => x.id === id));
 }
 
+
+/** The face that answers a date invitation: for the one who answered, and for the one who asked. */
+export interface Mood { kind: 'happy' | 'sad'; title: string; /** set for the one who asked: who answered */ who?: string; note?: string }
+const MOOD_SEEN = 'vv-mood-seen';
 export type Tab = 'map' | 'jobs' | 'bank' | 'progress' | 'phone';
 export type Phase = 'boot' | 'signed-out' | 'no-crew' | 'ready' | 'offline';
 
@@ -98,6 +103,16 @@ interface Store {
   /** Pick a spot on the map, then name it in the place sheet. */
   startAddPlace: () => Promise<void>;
   editPlace: (d: PlaceDraft | null) => void;
+  /** Notifications: the feed sheet, how many are unread, and going to what a line is about. */
+  activityOpen: boolean;
+  openActivity: (open: boolean) => void;
+  unread: number;
+  /** Changes when go() lands on a screen, so the screen opens on the right view. */
+  navKey: number;
+  go: (url: string) => void;
+  /** The smiley after a date answer */
+  mood: Mood | null;
+  showMood: (m: Mood | null) => void;
   overlays: Overlay[];
   dismissOverlay: () => void;
   showMonthRecap: (month: string) => void;
@@ -143,6 +158,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const [composer, setComposer] = useState<Store['composer']>({ open: false });
   const [safehouse, setSafehouse] = useState(() => /[?&]safehouse\b/.test(location.search));
+  const [activityOpen, setActivityOpen] = useState(() => /[?&]activity\b/.test(location.search));
+  const [navKey, setNavKey] = useState(0);
+  const [mood, showMood] = useState<Mood | null>(null);
   const [memories, setMemories] = useState<MemoriesRoute | null>(() => (/[?&]memories\b/.test(location.search) ? {} : null));
   const [mapFocus, setMapFocus] = useState<Store['mapFocus']>(null);
   const [arcade, setArcade] = useState<ArcadeRoute | null>(arcadeFromUrl);
@@ -348,6 +366,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (z && z !== me.time_zone) void backend.updateProfile({ time_zone: z }).catch(() => {});
   }, [me?.id, me?.time_zone]); // eslint-disable-line react-hooks/exhaustive-deps
   const partner = world && session ? partnerOf(world, session.userId) : null;
+
+  // My date invitation got its answer: the happy or sad face, once per invitation (also when it came while away),
+  // and only on a screen someone is looking at.
+  const [visible, setVisible] = useState(() => !document.hidden);
+  useEffect(() => {
+    const f = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
+  useEffect(() => {
+    if (!world || !session || !visible) return;
+    const seen = new Set<string>(JSON.parse(localStorage.getItem(MOOD_SEEN) ?? '[]'));
+    const week = Date.now() - 7 * 864e5;
+    const fresh = world.events.find((e) => e.created_by === session.userId && (e.invite === 'yes' || e.invite === 'no')
+      && !seen.has(e.id) && e.answered_at && Date.parse(e.answered_at) > week);
+    if (!fresh) return;
+    seen.add(fresh.id);
+    localStorage.setItem(MOOD_SEEN, JSON.stringify([...seen].slice(-100)));
+    const who = world.profiles.find((p) => p.id === fresh.invitee)?.name ?? tr().common.partner;
+    showMood({ kind: fresh.invite === 'yes' ? 'happy' : 'sad', title: fresh.title, who, note: fresh.invite_note ?? '' });
+  }, [world?.events, session?.userId, visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const totals = useMemo(() => (world && session ? playerTotals(world, session.userId) : null), [world, session]);
 
   const run = useCallback(async <T,>(fn: () => Promise<T>, okText?: string) => {
@@ -487,6 +526,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (p) setPlaceDraft({ name: p.name, kind: 'other', lat: p.lat, lng: p.lng, address: p.name });
   }, [pickLocation, position, tab]);
 
+  const go = useCallback((url: string) => {
+    const q = new URLSearchParams(url.split('?')[1] ?? '');
+    setActivityOpen(false);
+    if (q.get('mission')) { openMission(q.get('mission')); return; }
+    if (q.get('game')) { setArcade({ view: 'match', id: q.get('game') as string }); return; }
+    if (q.has('safehouse')) { setSafehouse(true); return; }
+    if (q.has('memories')) { setMemories({}); return; }
+    // the screens read their view (calendar, plan, future, decide) from the address when they open
+    history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
+    const t = q.get('tab') as Tab | null;
+    if (t) setTab(t);
+    setNavKey((k) => k + 1);
+  }, []);
+  const unread = useMemo(() => unreadCount(world?.activity), [world?.activity]);
+
   const value: Store = {
     phase, offline, session, me, partner, world, totals, position,
     tab, setTab: (t) => setTab(t), // silent: switching pages makes no sound
@@ -499,6 +553,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     mapFocus, showOnMap: (lat, lng) => { setMemories(null); setSafehouse(false); setTab('map'); setMapFocus({ lat, lng, at: Date.now() }); },
     arcade, openArcade: (r) => { if (r && !arcade) sfx.open(); setArcade(r); },
     pick, pickLocation, placeDraft, startAddPlace, editPlace: setPlaceDraft,
+    activityOpen, openActivity: (open) => { if (open) sfx.open(); setActivityOpen(open); }, unread, navKey, go, mood, showMood,
     overlays, dismissOverlay: () => setOverlays((o) => o.slice(1)),
     showMonthRecap: (month) => setOverlays((o) => [{ kind: 'month', month }, ...o]),
     toasts, toast, notify, refresh, act, createMission, toggleObjective, startLocation, run,

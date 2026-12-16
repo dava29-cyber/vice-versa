@@ -10,7 +10,7 @@ import { playerIds } from './stats';
 import { waitingGames } from '../arcade/news';
 import type { FutureGoal, World } from './types';
 
-export type NeedKind = 'offered' | 'review' | 'decide' | 'tasks' | 'bills' | 'arcade';
+export type NeedKind = 'invites' | 'offered' | 'review' | 'decide' | 'tasks' | 'bills' | 'arcade';
 export interface Need { kind: NeedKind; n: number; late: boolean }
 
 export interface TodayPlan {
@@ -30,6 +30,7 @@ export function todayPlan(world: World, uid: string, today: string): TodayPlan {
   const needs: Need[] = [];
   const add = (kind: NeedKind, n: number, late = false) => { if (n > 0) needs.push({ kind, n, late }); };
 
+  add('invites', world.events.filter((e) => e.invitee === uid && e.invite === 'pending' && (e.yearly || e.day >= today)).length);
   add('offered', world.missions.filter((m) => m.status === 'offered' && m.created_by !== uid && participantsOf(m, ids).includes(uid)).length);
   add('review', world.missions.filter((m) => m.status === 'review' && approverOf(m, ids) === uid).length);
   add('decide', waitingOnMe((world.decisions ?? []).filter((d) => !d.decided_at), uid, partner));

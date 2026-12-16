@@ -27,6 +27,7 @@ import { capFirst, fmtDate } from '../i18n/format';
 
 export { SAVED_COLOR, OVERSPENT_COLOR } from './bank/common';
 import { SAVED_COLOR, OVERSPENT_COLOR } from './bank/common';
+import { Bell } from '../components/Bell';
 
 type BankTab = 'day' | 'month' | 'bills' | 'goals';
 const BANK_TABS: BankTab[] = ['day', 'month', 'bills', 'goals'];
@@ -83,7 +84,10 @@ export function BankScreen() {
           <div className="hud dim" style={{ fontSize: 13 }}>{t.bank.realLife}</div>
           <h1 className="display">{t.bank.title}</h1>
         </div>
-        <div className="hud dim" style={{ fontSize: 13, textAlign: 'right' }}>{world.crew.name}</div>
+        <div className="head-actions">
+          <div className="hud dim ellipsis" style={{ fontSize: 13, textAlign: 'right', maxWidth: 110 }}>{world.crew.name}</div>
+          <Bell />
+        </div>
       </div>
 
       <div className="seg bank-tabs" role="tablist" aria-label={t.finance.tabsAria}>

@@ -8,6 +8,7 @@ import { CAT } from '../game/categories';
 import { itemsByDay, localDay, missionPreset, monthWeeks, whenLabel, type CalItem } from '../game/calendar';
 import type { CalEvent, Task } from '../game/types';
 import { TaskSheet } from './PlanView';
+import { InviteAnswer } from './ActivitySheet';
 import { formatMoney } from '../game/money';
 import { fill, plural, useT } from '../i18n';
 import { fmtClock, fmtMonthYear, fmtWeekdays } from '../i18n/format';
@@ -98,9 +99,16 @@ export function CalendarView() {
   );
 }
 
+function InviteChip({ ev, name }: { ev: CalEvent; name: string }) {
+  const t = useT();
+  if (!ev.invite) return null;
+  const text = ev.invite === 'pending' ? t.calendar.invitePending : ev.invite === 'yes' ? t.calendar.inviteSaidYes : t.calendar.inviteSaidNo;
+  return <div className={`invite-chip hud ${ev.invite}`}>{fill(text, { name })}</div>;
+}
+
 function Row({ it, onOpen }: { it: CalItem; onOpen: () => void }) {
   const t = useT();
-  const { world } = useStore();
+  const { world, me } = useStore();
   if (it.kind === 'anniversary') {
     return (
       <div className="card cal-row ann">
@@ -143,10 +151,14 @@ function Row({ it, onOpen }: { it: CalItem; onOpen: () => void }) {
   const e = it.event;
   const place = e.place_id ? world?.places.find((p) => p.id === e.place_id) : undefined;
   const sub = [place?.name, e.yearly ? t.calendar.everyYear : '', e.note].filter(Boolean).join(' · ');
+  const other = e.invitee ? world?.profiles.find((p) => p.id === (e.invitee === me?.id ? e.created_by : e.invitee))?.name ?? t.common.partner : '';
   return (
-    <button className="card cal-row ev" onClick={onOpen}>
+    <button className="card cal-row ev" onClick={onOpen} data-invite={e.invite ?? undefined}>
       <span className="cal-time hud">{e.at_time ? fmtClock(e.at_time) : t.calendar.allDay}</span>
-      <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{e.title}</div>{sub && <div className="dim ellipsis" style={{ fontSize: 13 }}>{sub}</div>}</div>
+      <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{e.title}</div>{sub && <div className="dim ellipsis" style={{ fontSize: 13 }}>{sub}</div>}
+        {e.invite && (e.invitee === me?.id
+          ? <div className={`invite-chip hud ${e.invite}`}>{e.invite === 'pending' ? fill(t.calendar.inviteFrom, { name: other }) : e.invite === 'yes' ? t.activity.answeredYes : t.activity.answeredNo}</div>
+          : <InviteChip ev={e} name={other} />)}</div>
       <Icon name="chevron" />
     </button>
   );
@@ -163,7 +175,9 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
   const [yearly, setYearly] = useState(event?.yearly ?? false);
   const [placeId, setPlaceId] = useState<string | null>(event?.place_id ?? null);
   const [note, setNote] = useState(event?.note ?? '');
+  const [invite, setInvite] = useState(false);
   const [busy, setBusy] = useState(false);
+  const partner = s.partner;
   const fields = { title: title.trim(), day, at_time: allDay ? null : time, yearly, place_id: placeId, note: note.trim() };
   const valid = fields.title.length > 0 && /^\d{4}-\d\d-\d\d$/.test(day) && (allDay || /^\d\d:\d\d$/.test(time));
 
@@ -172,7 +186,7 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
     setBusy(true);
     const ok = await s.run(async () => {
       if (event) await backend.updateEvent(event.id, fields);
-      else await backend.addEvent(fields);
+      else await backend.addEvent({ ...fields, invitee: invite && partner ? partner.id : null });
       return true;
     }, event ? t.calendar.saved : t.calendar.added);
     setBusy(false);
@@ -190,6 +204,13 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
     onClose();
     s.openComposer(missionPreset({ ...event, ...fields }, world.places));
   };
+  const cancelInvite = async () => {
+    if (!event) return;
+    await s.run(async () => { await backend.cancelInvite(event.id); return true; });
+  };
+  // the live copy, so an answer that arrives while the sheet is open shows at once
+  const live = event ? world.events.find((e) => e.id === event.id) ?? event : undefined;
+  const inviteeName = live?.invitee ? world.profiles.find((p) => p.id === live.invitee)?.name ?? t.common.partner : '';
 
   return (
     <Sheet onClose={onClose}>
@@ -218,6 +239,26 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
           )}
           <div className="field"><label>{t.calendar.note}</label>
             <textarea className="input" rows={2} maxLength={300} placeholder={t.common.optional} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          {!event && partner && (
+            <div className="toggle-row invite-toggle" onClick={() => setInvite(!invite)}>
+              <div className="grow"><div style={{ fontWeight: 600 }}>{fill(t.calendar.invite, { name: partner.name })}</div><div className="dim" style={{ fontSize: 13 }}>{fill(t.calendar.inviteHint, { name: partner.name })}</div></div><span className={`toggle ${invite ? 'on' : ''}`} />
+            </div>
+          )}
+          {live?.invite && live.invitee === s.me?.id && (
+            <div className="card invite-box">
+              <div style={{ fontWeight: 600 }}>{fill(t.calendar.inviteFrom, { name: world.profiles.find((p) => p.id === live.created_by)?.name ?? t.common.partner })}</div>
+              <InviteAnswer eventId={live.id} />
+            </div>
+          )}
+          {live?.invite && live.invitee !== s.me?.id && (
+            <div className={`card invite-box ${live.invite}`}>
+              <InviteChip ev={live} name={inviteeName} />
+              {live.invite !== 'pending' && live.invite_note && <div className="dim invite-note" style={{ fontSize: 13, fontStyle: 'italic' }}>{live.invite_note}</div>}
+              {live.invite === 'pending' && live.created_by === s.me?.id && (
+                <button className="btn sm ghost invite-cancel" onClick={() => void cancelInvite()}>{t.calendar.inviteCancel}</button>
+              )}
+            </div>
+          )}
           <button className="btn primary block" disabled={!valid || busy} onClick={() => void save()}>{event ? t.common.save : t.calendar.addToCalendar}</button>
           {event && (
             <div className="row" style={{ gap: 10 }}>

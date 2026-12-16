@@ -1061,3 +1061,67 @@
 .today-free { gap: 10px; padding: 4px 2px 8px; font-size: 14px; flex-wrap: wrap; }
 .today-goal { display: flex; flex-direction: column; gap: 8px; text-align: left; width: 100%; color: inherit; }
 .today-goal .today-pct { color: var(--gold); font-size: 14px; }
+
+/* ───── notifications: the bell, the feed, settings, the date smiley ───── */
+.bell { position: relative; flex: none; }
+.bell-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 11px; line-height: 1; font-weight: 700;
+  background: var(--pink, #ff4fa0); color: #fff; box-shadow: 0 0 0 2px var(--bg, #120a1f), 0 0 12px rgba(255, 79, 160, 0.6);
+}
+.screen-header .head-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.phone-status { align-items: center; justify-content: flex-start; gap: 10px; }
+.phone-status .sunset-text { margin-left: auto; }
+.phone-status > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity .act-head { align-items: center; gap: 10px; margin-bottom: 6px; }
+.activity .act-mark { margin: 2px 0 6px; }
+.activity .act-empty { margin-top: 18px; }
+.act-group .section-title { margin-top: 14px; }
+.act-row { border-radius: var(--r-sm); border: 1px solid transparent; margin: 2px -8px; padding: 2px 8px; }
+.act-row.unread { background: linear-gradient(90deg, rgba(255, 111, 177, 0.12), rgb(var(--fg) / 0.02)); border-color: rgba(255, 111, 177, 0.25); }
+.act-row[data-level="important"].unread { border-color: rgba(255, 210, 63, 0.45); }
+.act-main { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px 0; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.act-main .grow { min-width: 0; }
+.act-text { overflow-wrap: anywhere; line-height: 1.35; }
+.act-meta { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; }
+.invite-answer { padding: 0 0 10px 48px; }
+.invite-answer .input { min-width: 0; }
+.invite-done { padding: 0 0 10px 48px; font-size: 12px; }
+.notify-settings .section-title { margin-top: 18px; }
+.notify-settings .stack-8 { display: flex; flex-direction: column; gap: 8px; }
+.notify-settings .toggle-row { width: 100%; text-align: left; }
+.notify-settings .level-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; }
+.notify-settings .level-card.on { border-color: rgba(255, 111, 177, 0.55); background: linear-gradient(160deg, rgba(255, 111, 177, 0.16), rgb(var(--fg) / 0.03)); }
+.notify-settings .level-card .grow { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.map-hud .bell, .hud-buttons .bell { box-shadow: var(--shadow); }
+.mood { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  background: radial-gradient(circle at 50% 45%, rgba(10, 4, 24, 0.55), rgba(10, 4, 24, 0.85)); animation: mood-in 0.25s ease-out; cursor: pointer; }
+.mood-face { width: 150px; height: 150px; filter: drop-shadow(0 0 28px rgba(255, 170, 80, 0.55)); }
+.mood-sad .mood-face { filter: drop-shadow(0 0 28px rgba(110, 124, 255, 0.55)); animation: mood-droop 1.6s ease-in-out both; }
+.mood-happy .mood-face { animation: mood-bounce 1.2s cubic-bezier(.3, 1.6, .5, 1) both; }
+.mood-eye, .mood-mouth { fill: none; stroke: #2a1240; stroke-width: 5; stroke-linecap: round; }
+.mood-blush { fill: rgba(255, 90, 140, 0.45); }
+.mood-tear { fill: #8fd8ff; animation: mood-tear 1.4s ease-in 0.3s infinite; }
+.mood-text { font-size: 40px; color: #fff; text-shadow: 0 0 18px rgba(255, 111, 177, 0.6); }
+.mood-sad .mood-text { text-shadow: 0 0 18px rgba(110, 124, 255, 0.6); }
+.mood-title { color: rgba(255, 255, 255, 0.75); font-size: 14px; max-width: 80vw; text-align: center; overflow-wrap: anywhere; }
+.mood-note { color: #fff; font-size: 15px; font-style: italic; max-width: 80vw; text-align: center; overflow-wrap: anywhere; padding: 8px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); }
+.mood-sparks { position: absolute; top: 50%; left: 50%; width: 0; height: 0; margin-top: -40px; }
+.mood-sparks i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 10px #ff6fb1;
+  transform: rotate(var(--a)) translateY(0); animation: mood-spark 1s ease-out 0.15s both; }
+@keyframes mood-in { from { opacity: 0; } }
+@keyframes mood-bounce { 0% { transform: scale(0.3) rotate(-12deg); } 55% { transform: scale(1.12) rotate(6deg); } 75% { transform: scale(0.96) rotate(-3deg); } 100% { transform: scale(1); } }
+@keyframes mood-droop { 0% { transform: scale(0.6) translateY(-20px); opacity: 0; } 40% { transform: scale(1) translateY(0); opacity: 1; } 70% { transform: translateY(6px) rotate(-4deg); } 100% { transform: translateY(4px) rotate(-2deg); } }
+@keyframes mood-tear { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
+@keyframes mood-spark { from { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateY(-110px) scale(0.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mood, .mood-face, .mood-tear, .mood-sparks i { animation: none !important; }
+  .mood-sparks { display: none; }
+}
+
+/* date invitations in the calendar */
+.invite-chip { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; letter-spacing: .04em; background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invite-chip.yes { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+.invite-chip.no { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
+.invite-box { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.invite-box .invite-chip { margin-top: 0; align-self: flex-start; }
