@@ -311,6 +311,8 @@ Sea Battle (морской бой 10×10), 8-Ball (пул по правилам 
 
 **Проверки:** `bash scripts/test-sql.sh` (свои и чужие фото, чужая пара, автор, рамка), `MIGRATIONS=1 bash scripts/test-sql-upgrade.sh` (privacy → … → decisions → memories), `npx vitest run`, `node scripts/check-memories.cjs` (два партнёра в демо: лента, фильтры, места, новое воспоминание с фото, правка партнёром, рамка, карта в обе стороны, выбор места на карте, миссия → воспоминание, удаление), `check-i18n` (экраны memories-*).
 
+**Превью (демо, вся ветка `life`):** https://vice-versa-cso7qef1t-vice-versa.vercel.app/?demo — коммит 1c1c22a: всё выше плюс Memories, «Сегодня» и «Вместе».
+
 **Выкатка после «ок»:** после decisions — `2026-12-17-memories.sql` одной транзакцией (новая таблица и колонка `crews.frame_photo`), затем код. Схема после шести миграций сверена с `schema.sql` через `pg_dump` — совпадает.
 
 ## Dashboard — «Сегодня» (ветка `life`, на проде НЕТ)
