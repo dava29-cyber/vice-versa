@@ -1,9 +1,10 @@
 // Vercel serverless function: POST /api/notify
 // Sends a Web Push notification to the other player in your crew.
-// Body: { to: string, title: string, body: string, url?: string }
+// Body: { to: string, title: string, body: string, url?: string, tag?: string }
+// A tag makes the phone replace an earlier notification with the same tag instead of stacking a copy.
 // Header: Authorization: Bearer <the sender's Supabase access token>
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { adminClient, pushToUser, serverConfigError } from './_lib/push.js';
+import { adminClient, pushToUser, serverConfigError, safeTag } from './_lib/push.js';
 
 type Req = IncomingMessage & { body?: unknown };
 
@@ -49,6 +50,6 @@ export default async function handler(req: Req, res: ServerResponse) {
   const recipient = people?.find((p) => p.id === to);
   if (!sender?.crew_id || sender.crew_id !== recipient?.crew_id) return send(res, 403, { error: 'Not your crew' });
 
-  const sent = await pushToUser(admin, to, { title, body: text, url: link });
+  const sent = await pushToUser(admin, to, { title, body: text, url: link, tag: safeTag(body.tag) });
   return send(res, 200, { sent });
 }

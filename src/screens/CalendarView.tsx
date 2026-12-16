@@ -138,16 +138,17 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
   const save = async () => {
     if (!valid || busy) return;
     setBusy(true);
+    let newId = '';
     const ok = await s.run(async () => {
       if (event) await backend.updateEvent(event.id, fields);
-      else await backend.addEvent(fields);
+      else newId = await backend.addEvent(fields);
       return true;
     }, event ? 'Saved' : 'On the calendar');
     setBusy(false);
     if (!ok) return;
     if (!event) {
       const partner = playerIds(world).find((id) => id !== s.me?.id);
-      if (partner) void backend.notify(partner, `📅 ${s.me?.name ?? 'Your partner'} added ${fields.title}`, whenLabel(day, fields.at_time), '/?calendar');
+      if (partner) void backend.notify(partner, `📅 ${s.me?.name ?? 'Your partner'} added ${fields.title}`, whenLabel(day, fields.at_time), '/?calendar', `cal-${newId}`);
     }
     onClose();
   };

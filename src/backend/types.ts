@@ -106,7 +106,7 @@ export interface Backend {
 
   savePushSubscription(sub: PushSubscriptionJSON): Promise<void>;
   /** Push notification to another player. Never throws. */
-  notify(to: string, title: string, body: string, url?: string): Promise<void>;
+  notify(to: string, title: string, body: string, url?: string, tag?: string): Promise<void>;
 
   /** Demo only: play as the other player (simulates the other phone). */
   switchPlayer?(): void;

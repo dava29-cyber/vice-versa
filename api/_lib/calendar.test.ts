@@ -24,3 +24,12 @@ describe('tomorrowOf', () => {
     expect(tomorrowOf('2028-02-28')).toBe('2028-02-29');
   });
 });
+
+describe('evening reminder dates', () => {
+  it('tomorrow crosses months, years and Feb 29', () => {
+    expect(tomorrowOf('2027-12-31')).toBe('2028-01-01');
+    expect(tomorrowOf('2028-02-28')).toBe('2028-02-29');
+    expect(tomorrowOf('2027-02-28')).toBe('2027-03-01');
+    expect(tomorrowOf('2027-03-13')).toBe('2027-03-14');
+  });
+});
