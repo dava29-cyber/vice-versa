@@ -88,6 +88,7 @@ const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
   ok(await D.inputValue('.composer input[placeholder="e.g. Operation Breakfast"]') === 'Brunch at Sadelle’s', 'the mission composer starts with the plan’s name');
   const dl = await D.locator('.composer input[type="datetime-local"]').inputValue();
   ok(dl === `${day5}T11:30`, `and its day and time as the deadline (${dl})`);
+  await D.waitForTimeout(900); // let the sheet finish sliding in
   await shot(D, 'cal-03-mission');
   await D.keyboard.press('Escape');
   const close = D.locator('.composer [aria-label="Close"]');
