@@ -142,6 +142,90 @@ export interface MoneyEntry {
   category: string;
   note: string;
   created_at: string;
+  /** Whose money: your own, or the couple's shared money. Missing before Finance 2.0: personal. */
+  scope?: MoneyScope;
+  /** Set when the entry settled a bill or an income: which one, and which due date. */
+  recurring_id?: string | null;
+  due_day?: string | null;
+}
+
+export type MoneyScope = 'personal' | 'shared';
+
+/** A category the couple made up. Never deleted, only archived, so old entries keep their name. */
+export interface MoneyCategoryRow {
+  id: string;
+  crew_id: string;
+  user_id: string;
+  kind: MoneyKind;
+  label: string;
+  icon: string;
+  archived: boolean;
+  created_at: string;
+}
+
+/** A monthly limit. owner null = shared money; category null = everything. */
+export interface Budget {
+  id: string;
+  crew_id: string;
+  user_id: string;
+  owner: string | null;
+  category: string | null;
+  amount: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type Cadence = 'weekly' | 'monthly' | 'yearly';
+export const CADENCES: Cadence[] = ['weekly', 'monthly', 'yearly'];
+
+/** A bill (spent) or an expected income (made) that repeats. `amount` is an estimate; settling logs the real one. */
+export interface Recurring {
+  id: string;
+  crew_id: string;
+  user_id: string;
+  owner: string | null;
+  kind: MoneyKind;
+  name: string;
+  amount: number;
+  category: string;
+  cadence: Cadence;
+  first_due: string; // YYYY-MM-DD
+  end_day: string | null;
+  /** The last due date settled (paid or skipped). */
+  paid_through: string | null;
+  remind: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** set_aside: its own "put aside" log; total: all savings; account: the joint account (shared goal) or the owner's. */
+export type GoalTracks = 'set_aside' | 'total' | 'account';
+export const GOAL_TRACKS: GoalTracks[] = ['set_aside', 'total', 'account'];
+
+export interface SavingsGoal {
+  id: string;
+  crew_id: string;
+  user_id: string;
+  owner: string | null;
+  title: string;
+  target: number;
+  target_day: string | null;
+  tracks: GoalTracks;
+  note: string;
+  done_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GoalMove {
+  id: string;
+  crew_id: string;
+  goal_id: string;
+  user_id: string;
+  day: string;
+  amount: number;
+  note: string;
+  created_at: string;
 }
 
 export type PlaceKind = 'home' | 'work' | 'gym' | 'hobby' | 'food' | 'other';
@@ -229,4 +313,10 @@ export interface World {
   games: GameMatch[];
   /** Calendar events. */
   events: CalEvent[];
+  /** Finance 2.0 */
+  categories: MoneyCategoryRow[];
+  budgets: Budget[];
+  recurring: Recurring[];
+  goals: SavingsGoal[];
+  goalMoves: GoalMove[];
 }

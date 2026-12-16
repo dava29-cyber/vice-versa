@@ -1,5 +1,6 @@
 import type { Backend } from './types';
-import type { Mission, MoneyEntry, SavingsSnapshot, World } from '../game/types';
+import type { GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, World } from '../game/types';
+import { addDays, nextDue } from '../game/finance';
 import { missionRewards } from '../game/progression';
 import { canAfford, dayKey } from '../game/stats';
 import { canBuy, itemByKey } from '../game/room';
@@ -49,7 +50,10 @@ function seedMoney(crew_id: string, now: number): MoneyEntry[] {
   const r = rng(20261215);
   const out: MoneyEntry[] = [];
   const add = (user_id: string, day: string, kind: 'made' | 'spent', amount: number, category: string, note = '') =>
-    out.push({ id: uuid(), crew_id, user_id, day, kind, amount: Math.round(amount * 100) / 100, category, note, created_at: day + 'T20:00:00Z' });
+    out.push({
+      id: uuid(), crew_id, user_id, day, kind, amount: Math.round(amount * 100) / 100, category, note, created_at: day + 'T20:00:00Z',
+      scope: kind === 'spent' && (category === 'rent' || category === 'groceries' || category === 'fun') ? 'shared' : 'personal',
+    });
   for (let back = 80; back >= 0; back--) {
     const d = new Date(now - back * 86_400_000);
     const day = dayKey(d);
@@ -87,6 +91,54 @@ function seedSavings(crew_id: string, now: number): SavingsSnapshot[] {
     }
   }
   return out;
+}
+
+/** Budgets, bills, incomes and goals for the demo couple, dated around today. */
+function seedFinance(crew_id: string, now: number): Pick<World, 'categories' | 'budgets' | 'recurring' | 'goals' | 'goalMoves'> {
+  const d = new Date(now);
+  const at = (monthOffset: number, dom: number) => dayKey(new Date(d.getFullYear(), d.getMonth() + monthOffset, dom, 12));
+  /** The latest day `dom` on or before today. */
+  const lastOn = (dom: number) => at(d.getDate() >= dom ? 0 : -1, dom);
+  const iso = dayKey(now) + 'T09:00:00Z';
+  const bill = (p: Partial<Recurring> & Pick<Recurring, 'name' | 'amount' | 'kind'>): Recurring => ({
+    id: uuid(), crew_id, user_id: DEMO_P1, owner: null, category: 'other', cadence: 'monthly', first_due: at(-3, 1),
+    end_day: null, paid_through: null, remind: true, created_at: iso, updated_at: iso, ...p,
+  });
+  const cat = { id: uuid(), crew_id, user_id: DEMO_P2, kind: 'spent' as const, label: 'Cat stuff', icon: 'heart', archived: false, created_at: iso };
+  const goal = (p: Partial<SavingsGoal> & Pick<SavingsGoal, 'title' | 'target'>): SavingsGoal => ({
+    id: uuid(), crew_id, user_id: DEMO_P1, owner: null, target_day: null, tracks: 'set_aside', note: '', done_at: null,
+    created_at: at(-4, 1) + 'T12:00:00Z', updated_at: iso, ...p,
+  });
+  const japan = goal({ title: 'Japan trip', target: 20000, tracks: 'total', target_day: at(9, 1) });
+  const rainy = goal({ title: 'Rainy-day fund', target: 6000, target_day: at(8, 1), note: 'Three months of rent.' });
+  const camera = goal({ title: 'New camera', target: 1800, owner: DEMO_P2, user_id: DEMO_P2 });
+  const move = (g: SavingsGoal, day: string, amount: number, user_id = DEMO_P1): GoalMove =>
+    ({ id: uuid(), crew_id, goal_id: g.id, user_id, day, amount, note: '', created_at: day + 'T19:00:00Z' });
+  return {
+    categories: [cat],
+    budgets: [
+      { id: uuid(), crew_id, user_id: DEMO_P2, owner: null, category: 'groceries', amount: 450, created_at: iso, updated_at: iso },
+      { id: uuid(), crew_id, user_id: DEMO_P1, owner: null, category: 'fun', amount: 400, created_at: iso, updated_at: iso },
+      { id: uuid(), crew_id, user_id: DEMO_P1, owner: DEMO_P1, category: null, amount: 900, created_at: iso, updated_at: iso },
+      { id: uuid(), crew_id, user_id: DEMO_P2, owner: DEMO_P2, category: 'food', amount: 350, created_at: iso, updated_at: iso },
+    ],
+    recurring: [
+      bill({ name: 'Rent', amount: 3300, kind: 'spent', category: 'rent', first_due: at(-3, 1), paid_through: lastOn(1) }),
+      bill({ name: 'Con Ed + internet', amount: 89, kind: 'spent', category: 'rent', first_due: at(-3, 12), paid_through: lastOn(12), user_id: DEMO_P2 }),
+      bill({ name: 'Phone plan', amount: 45, kind: 'spent', category: 'other', owner: DEMO_P2, user_id: DEMO_P2, first_due: dayKey(now - 2 * 86_400_000) }),
+      bill({ name: 'Streaming', amount: 15.49, kind: 'spent', category: 'fun', owner: DEMO_P1, first_due: dayKey(now + 3 * 86_400_000) }),
+      bill({ name: 'Renter’s insurance', amount: 180, kind: 'spent', category: 'rent', cadence: 'yearly', first_due: dayKey(now + 20 * 86_400_000) }),
+      bill({ name: 'Paycheck', amount: 2480, kind: 'made', category: 'salary', owner: DEMO_P1, first_due: at(-3, 1), paid_through: lastOn(1) }),
+      bill({ name: 'Paycheck (15th)', amount: 2480, kind: 'made', category: 'salary', owner: DEMO_P1, first_due: at(-3, 15), paid_through: lastOn(15) }),
+      bill({ name: 'Paycheck', amount: 2260, kind: 'made', category: 'salary', owner: DEMO_P2, user_id: DEMO_P2, first_due: at(-3, 5), paid_through: lastOn(5) }),
+      bill({ name: 'Paycheck (20th)', amount: 2260, kind: 'made', category: 'salary', owner: DEMO_P2, user_id: DEMO_P2, first_due: at(-3, 20), paid_through: lastOn(20) }),
+    ],
+    goals: [japan, rainy, camera],
+    goalMoves: [
+      move(rainy, at(-3, 2), 1200), move(rainy, at(-2, 2), 500, DEMO_P2), move(rainy, at(-1, 2), 500), move(rainy, lastOn(2), 500, DEMO_P2),
+      move(camera, at(-2, 21), 300, DEMO_P2), move(camera, at(-1, 21), 250, DEMO_P2),
+    ],
+  };
 }
 
 function seed(): Db {
@@ -163,6 +215,7 @@ function seed(): Db {
       { id: uuid(), crew_id, giver: DEMO_P2, recipient: DEMO_P1, achievement_id: 'streak7', text: 'Weekend upstate, all planned by me', surprise: true, unlocked_at: null, redeemed_at: null, created_at: iso(-100) },
     ],
     savings: seedSavings(crew_id, now),
+    ...seedFinance(crew_id, now),
     room: [
       { id: uuid(), crew_id, item_key: 'couch_thrift', bought_by: DEMO_P1, price: 600, placed: true, created_at: iso(-24 * 20) },
       { id: uuid(), crew_id, item_key: 'rug_neon', bought_by: DEMO_P2, price: 400, placed: true, created_at: iso(-24 * 12) },
@@ -184,7 +237,15 @@ export function createDemoBackend(): Backend {
 
   const read = (): Db => {
     const raw = localStorage.getItem(DB_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const db = JSON.parse(raw) as Db;
+      // a demo started before Finance 2.0 gets its budgets, bills and goals once
+      if (!db.recurring) {
+        Object.assign(db, seedFinance(db.crew.id, Date.now()));
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+      }
+      return db;
+    }
     const db = seed();
     localStorage.setItem(DB_KEY, JSON.stringify(db));
     return db;
@@ -230,7 +291,10 @@ export function createDemoBackend(): Backend {
     async joinCrew() {},
     async load() {
       const db = structuredClone(read());
-      return { ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [], games: db.games ?? [], events: db.events ?? [] };
+      return {
+        ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [], games: db.games ?? [], events: db.events ?? [],
+        categories: db.categories ?? [], budgets: db.budgets ?? [], recurring: db.recurring ?? [], goals: db.goals ?? [], goalMoves: db.goalMoves ?? [],
+      };
     },
     subscribe(_cid, cb) { listeners.add(cb); return () => listeners.delete(cb); },
 
@@ -389,6 +453,90 @@ export function createDemoBackend(): Backend {
       });
     },
     async deleteSavings(id) { write((db) => { db.savings = (db.savings ?? []).filter((x) => x.id !== id); }); },
+
+    async addCategory(c) {
+      const id = uuid();
+      const taken = (read().categories ?? []).some((x) => x.kind === c.kind && !x.archived && x.label.trim().toLowerCase() === c.label.trim().toLowerCase());
+      if (taken) throw Object.assign(new Error('duplicate key value'), { code: '23505' });
+      write((db) => { (db.categories ??= []).push({ ...c, id, crew_id: db.crew.id, user_id: me(), archived: false, created_at: nowIso() }); });
+      return id;
+    },
+    async updateCategory(id, patch) { write((db) => { const x = db.categories?.find((c) => c.id === id); if (x) Object.assign(x, patch); }); },
+    async setBudget(b) {
+      if (b.owner && b.owner !== me()) throw new Error('new row violates row-level security policy');
+      write((db) => {
+        db.budgets ??= [];
+        const x = db.budgets.find((y) => y.owner === b.owner && y.category === b.category);
+        if (x) { x.amount = b.amount; x.updated_at = nowIso(); }
+        else db.budgets.push({ ...b, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso(), updated_at: nowIso() });
+      });
+    },
+    async deleteBudget(id) { write((db) => { db.budgets = (db.budgets ?? []).filter((x) => x.id !== id || (x.owner != null && x.owner !== me())); }); },
+    async addRecurring(r) {
+      if (r.owner && r.owner !== me()) throw new Error('new row violates row-level security policy');
+      const id = uuid();
+      write((db) => { (db.recurring ??= []).push({ ...r, id, crew_id: db.crew.id, user_id: me(), paid_through: null, created_at: nowIso(), updated_at: nowIso() }); });
+      return id;
+    },
+    async updateRecurring(id, patch) {
+      write((db) => {
+        const x = db.recurring?.find((r) => r.id === id && (r.owner == null || r.owner === me()));
+        if (!x) return;
+        const moved = (patch.first_due && patch.first_due !== x.first_due) || (patch.cadence && patch.cadence !== x.cadence);
+        Object.assign(x, patch, { updated_at: nowIso() });
+        // as the server: a moved schedule starts again from its new date, paid due dates stay settled
+        if (moved) {
+          const paid = (db.money ?? []).filter((e) => e.recurring_id === id && e.due_day).map((e) => e.due_day as string).sort().at(-1);
+          const before = addDays(x.first_due, -1);
+          x.paid_through = paid && paid > before ? paid : before;
+        }
+      });
+    },
+    async deleteRecurring(id) {
+      write((db) => {
+        db.recurring = (db.recurring ?? []).filter((r) => r.id !== id || (r.owner != null && r.owner !== me()));
+        for (const e of db.money ?? []) if (e.recurring_id === id) e.recurring_id = null;
+      });
+    },
+    async settleRecurring(id, due, amount, paidOn, note = '') {
+      const r = (read().recurring ?? []).find((x) => x.id === id);
+      if (!r || (r.owner != null && r.owner !== me())) throw Object.assign(new Error('Bill not found'), { code: '42501' });
+      if (nextDue(r) !== due) throw Object.assign(new Error('This one is already settled, or an earlier date comes first'), { code: 'P0001' });
+      write((db) => {
+        const x = db.recurring!.find((y) => y.id === id)!;
+        if (amount != null) {
+          db.money.push({
+            id: uuid(), crew_id: db.crew.id, user_id: me(), day: paidOn, kind: x.kind, amount: Math.round(amount * 100) / 100,
+            category: x.category, note: (note.trim() || x.name).slice(0, 60), created_at: nowIso(),
+            scope: x.owner == null ? 'shared' : 'personal', recurring_id: x.id, due_day: due,
+          });
+        }
+        x.paid_through = due;
+        x.updated_at = nowIso();
+      });
+    },
+    async addGoal(g) {
+      if (g.owner && g.owner !== me()) throw new Error('new row violates row-level security policy');
+      const id = uuid();
+      write((db) => { (db.goals ??= []).push({ ...g, id, crew_id: db.crew.id, user_id: me(), done_at: null, created_at: nowIso(), updated_at: nowIso() }); });
+      return id;
+    },
+    async updateGoal(id, patch) {
+      write((db) => { const x = db.goals?.find((g) => g.id === id && (g.owner == null || g.owner === me())); if (x) Object.assign(x, patch, { updated_at: nowIso() }); });
+    },
+    async deleteGoal(id) {
+      write((db) => {
+        const keep = (db.goals ?? []).filter((g) => g.id !== id || (g.owner != null && g.owner !== me()));
+        if (keep.length !== (db.goals ?? []).length) db.goalMoves = (db.goalMoves ?? []).filter((m) => m.goal_id !== id);
+        db.goals = keep;
+      });
+    },
+    async addGoalMove(m) {
+      const g = (read().goals ?? []).find((x) => x.id === m.goal_id);
+      if (!g || (g.owner != null && g.owner !== me())) throw new Error('new row violates row-level security policy');
+      write((db) => { (db.goalMoves ??= []).push({ ...m, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
+    },
+    async deleteGoalMove(id) { write((db) => { db.goalMoves = (db.goalMoves ?? []).filter((x) => x.id !== id || x.user_id !== me()); }); },
     async inviteGame(kind, start) {
       const db0 = read();
       const opp = db0.profiles.find((p) => p.id !== me())?.id ?? null;

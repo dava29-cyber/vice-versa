@@ -1,4 +1,4 @@
-import type { MoneyEntry, MoneyKind, World } from './types';
+import type { MoneyCategoryRow, MoneyEntry, MoneyKind, World } from './types';
 import { playerIds } from './stats';
 import { recipientsOf } from './missionFlow';
 import { tr } from '../i18n';
@@ -29,9 +29,10 @@ export const SPENT_CATEGORIES: MoneyCategory[] = [
   cat('spent', 'other', 'sparkles'),
 ];
 
-export function categoryLabel(kind: MoneyKind, id: string): string {
+/** The name of a category: built-in, or one of the couple's own (archived ones keep their name). */
+export function categoryLabel(kind: MoneyKind, id: string, custom: MoneyCategoryRow[] = []): string {
   const list = kind === 'made' ? MADE_CATEGORIES : SPENT_CATEGORIES;
-  return list.find((c) => c.id === id)?.label ?? tr().moneyCat[kind].other;
+  return list.find((c) => c.id === id)?.label ?? custom.find((c) => c.id === id)?.label ?? tr().moneyCat[kind].other;
 }
 
 /**

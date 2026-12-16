@@ -22,7 +22,8 @@ import { fmtMoney } from './i18n/format';
 /** Does this world hold a row with this id? (Realtime deletes arrive for every couple, with only an id.) */
 function holds(w: World | null, id: string): boolean {
   if (!w || !id) return false;
-  return [w.missions, w.shop, w.purchases, w.dailies, w.money, w.places, w.gifts, w.savings, w.profiles]
+  return [w.missions, w.shop, w.purchases, w.dailies, w.money, w.places, w.gifts, w.savings, w.profiles, w.events, w.room, w.games,
+    w.categories, w.budgets, w.recurring, w.goals, w.goalMoves]
     .some((rows) => (rows as { id: string }[] | undefined)?.some((x) => x.id === id));
 }
 

@@ -4,6 +4,7 @@ import {
   Map, ListChecks, BarChart3, Smartphone, Plus, X, Check, ChevronRight, MapPin, Clock, Lock, Navigation,
   LocateFixed, Dice5, Users, Camera as Cam, Bell, Volume2, VolumeX, LogOut, Copy, Trash2, RefreshCw,
   Search, Target, Shield, Music, Pizza, Plane, Bath, Ticket, Landmark, PiggyBank, House, Briefcase, Dumbbell, Palette, Pencil, Languages, Download, Sun, Moon,
+  Repeat, Tag, Wallet, Receipt, Archive, TriangleAlert, PawPrint, BookOpen, Baby, Shirt, HeartPulse, Wifi, GraduationCap, Gamepad2,
   type LucideProps,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
@@ -19,7 +20,12 @@ const ICONS: Record<string, ComponentType<LucideProps>> = {
   copy: Copy, trash: Trash2, refresh: RefreshCw, search: Search, target: Target, shield: Shield,
   music: Music, pizza: Pizza, plane: Plane, bath: Bath, ticket: Ticket, bank: Landmark, piggy: PiggyBank,
   home: House, briefcase: Briefcase, dumbbell: Dumbbell, palette: Palette, edit: Pencil, lang: Languages, download: Download, sun: Sun, moon: Moon,
+  repeat: Repeat, tag: Tag, wallet: Wallet, receipt: Receipt, archive: Archive, alert: TriangleAlert, paw: PawPrint, book: BookOpen,
+  baby: Baby, shirt: Shirt, health: HeartPulse, wifi: Wifi, school: GraduationCap, game: Gamepad2,
 };
+
+/** Icons a couple can give their own money category. */
+export const CATEGORY_ICONS = ['tag', 'heart', 'paw', 'baby', 'health', 'shirt', 'book', 'school', 'game', 'wifi', 'gift', 'coffee', 'utensils', 'car', 'plane', 'music', 'ticket', 'dumbbell', 'home', 'sparkles'];
 
 export const SHOP_ICONS = ['gift', 'hand', 'coffee', 'film', 'utensils', 'sparkles', 'car', 'heart', 'music', 'pizza', 'plane', 'bath', 'ticket', 'wine'];
 

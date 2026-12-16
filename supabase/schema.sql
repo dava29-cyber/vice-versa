@@ -1591,7 +1591,7 @@ create or replace function public.money_recurring_guard() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if new.recurring_id is not null and not exists (select 1 from public.recurring r where r.id = new.recurring_id and r.crew_id = new.crew_id) then
-    raise exception 'Unknown bill' using errcode = '42501';
+    raise exception 'Bill not found' using errcode = '42501';
   end if;
   if new.recurring_id is null then new.due_day := null; end if;
   return new;
@@ -1600,6 +1600,21 @@ revoke execute on function public.money_recurring_guard() from public, anon, aut
 drop trigger if exists money_recurring_guard on public.money_entries;
 create trigger money_recurring_guard before insert or update on public.money_entries
   for each row execute function public.money_recurring_guard();
+
+-- Moving a bill's next date or how often it repeats restarts the schedule from that date;
+-- due dates already paid stay settled.
+create or replace function public.recurring_reschedule() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.first_due is distinct from old.first_due or new.cadence is distinct from old.cadence then
+    new.paid_through := greatest(new.first_due - 1, (select max(due_day) from public.money_entries where recurring_id = new.id));
+  end if;
+  return new;
+end $$;
+revoke execute on function public.recurring_reschedule() from public, anon, authenticated;
+drop trigger if exists recurring_reschedule on public.recurring;
+create trigger recurring_reschedule before update on public.recurring
+  for each row execute function public.recurring_reschedule();
 
 -- The n-th due date of a bill (n = 0 is the first). Months and years count from the first due date, never
 -- from the previous one, so Jan 31 gives Feb 28 and then Mar 31 again.
@@ -1641,10 +1656,10 @@ begin
   end if;
   nxt := public.recurring_next(r);
   if nxt is null or due is distinct from nxt then
-    raise exception 'Not the next due date (it is %)', nxt using errcode = 'P0001';
+    raise exception 'This one is already settled, or an earlier date comes first' using errcode = 'P0001';
   end if;
   if amount is not null then
-    if amount <= 0 or amount >= 1000000000 then raise exception 'Amount out of range' using errcode = '22003'; end if;
+    if amount <= 0 or amount >= 1000000000 then raise exception 'That amount doesn''t fit' using errcode = 'P0001'; end if;
     insert into public.money_entries (crew_id, user_id, day, kind, amount, category, note, scope, recurring_id, due_day)
       values (r.crew_id, auth.uid(), coalesce(paid_on, due), r.kind, round(amount, 2), r.category,
               left(coalesce(nullif(btrim(note), ''), r.name), 60),

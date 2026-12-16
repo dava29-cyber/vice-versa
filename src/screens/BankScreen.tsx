@@ -9,19 +9,31 @@ import { Sheet } from '../components/Sheet';
 import { XpBar } from '../components/XpBar';
 import { dayKey } from '../game/stats';
 import {
-  MADE_CATEGORIES, SPENT_CATEGORIES, amountInput, categoryLabel, dayTotals, formatMoney, formatMoneyCompact, loggedMonths, monthKey,
+  amountInput, categoryLabel, dayTotals, formatMoney, formatMoneyCompact, loggedMonths, monthKey,
   monthLabel, monthSummary,
 } from '../game/money';
 import { accountChanges, accountLabel, latestByAccount, savingsChange, savingsHistory } from '../game/savings';
-import type { MoneyEntry, MoneyKind, SavingsSnapshot, World } from '../game/types';
+import type { MoneyEntry, MoneyKind, MoneyScope, SavingsSnapshot, World } from '../game/types';
+import { cashFlow, categoriesFor, inView, scopeOf, type MoneyView } from '../game/finance';
+import { Budgets, CategoriesSheet, CategoryEdit, MonthsCompared } from './bank/MonthPlan';
+import { BillsTab } from './bank/Bills';
+import { GoalsTab } from './bank/Goals';
+import { ViewChips } from './bank/common';
 
 const shortDay = (d: string) => fmtDate(d, { month: 'short', day: 'numeric', ...(d.slice(0, 4) !== String(new Date().getFullYear()) ? { year: 'numeric' } : {}) });
 import { sfx } from '../lib/sound';
 import { fill, tr, useT } from '../i18n';
 import { capFirst, fmtDate } from '../i18n/format';
 
-export const SAVED_COLOR = '#2fa8d0';
-export const OVERSPENT_COLOR = '#ef6d6d';
+export { SAVED_COLOR, OVERSPENT_COLOR } from './bank/common';
+import { SAVED_COLOR, OVERSPENT_COLOR } from './bank/common';
+
+type BankTab = 'day' | 'month' | 'bills' | 'goals';
+const BANK_TABS: BankTab[] = ['day', 'month', 'bills', 'goals'];
+const startTab = (): BankTab => {
+  const q = new URLSearchParams(location.search).get('bank') as BankTab | null;
+  return q && BANK_TABS.includes(q) ? q : 'day';
+};
 
 function shiftDay(day: string, by: number): string {
   const [y, m, d] = day.split('-').map(Number);
@@ -45,13 +57,18 @@ export function BankScreen() {
   const [editingSnap, setEditingSnap] = useState<SavingsSnapshot | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
   const [savingsOpen, setSavingsOpen] = useState(false);
-  const [savingsGoalOpen, setSavingsGoalOpen] = useState(false);
+  const [tab, setTab] = useState<BankTab>(startTab);
+  const [view, setView] = useState<MoneyView>('all');
+  const [catsOpen, setCatsOpen] = useState(false);
   const uid = session?.userId ?? '';
   const ids = useMemo(() => world?.profiles.map((p) => p.id) ?? [], [world]);
   const month = monthKey(day);
-  const summary = useMemo(() => (world ? monthSummary(world, month) : null), [world, month]);
+  // the month as the chosen view sees it (whose money); the day stays everyone's
+  const viewWorld = useMemo(() => (world && view !== 'all' ? { ...world, money: world.money.filter((e) => inView(e, view)) } : world), [world, view]);
+  const summary = useMemo(() => (viewWorld ? monthSummary(viewWorld, month) : null), [viewWorld, month]);
+  const flow = useMemo(() => (world ? cashFlow(world, month, view, today) : null), [world, month, view, today]);
   const past = useMemo(() => (world ? loggedMonths(world).filter((m) => m < monthKey(today)) : []), [world, today]);
-  if (!world || !me || !summary) return null;
+  if (!world || !me || !summary || !flow) return null;
 
   const dt = dayTotals(world.money, day, ids);
   const players = [me, partner].filter(Boolean) as NonNullable<typeof me>[];
@@ -67,6 +84,13 @@ export function BankScreen() {
         <div className="hud dim" style={{ fontSize: 13, textAlign: 'right' }}>{world.crew.name}</div>
       </div>
 
+      <div className="seg bank-tabs" role="tablist" aria-label={t.finance.tabsAria}>
+        {BANK_TABS.map((k) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={`seg-btn hud ${tab === k ? 'on' : ''}`} onClick={() => { sfx.tap(); setTab(k); }}>{t.finance.tabs[k]}</button>
+        ))}
+      </div>
+
+      {tab === 'day' && <>
       {/* ─── the day ─── */}
       <div className="card bank-day rise">
         <div className="day-nav">
@@ -115,12 +139,16 @@ export function BankScreen() {
             const who = world.profiles.find((p) => p.id === e.user_id) ?? null;
             const mine = e.user_id === uid;
             return (
-              <button key={e.id} className="entry-row" disabled={!mine} aria-label={mine ? fill(t.bank.change, { what: e.note || categoryLabel(e.kind, e.category) }) : undefined}
+              <button key={e.id} className="entry-row" disabled={!mine} aria-label={mine ? fill(t.bank.change, { what: e.note || categoryLabel(e.kind, e.category, world.categories) }) : undefined}
                 onClick={() => { if (mine) { sfx.tap(); setEditing(e); } }}>
                 <Avatar p={who} size={26} />
                 <div className="grow" style={{ textAlign: 'left' }}>
-                  <div style={{ fontWeight: 600 }}>{e.note || categoryLabel(e.kind, e.category)}</div>
-                  <div className="dim hud" style={{ fontSize: 12 }}>{categoryLabel(e.kind, e.category)} · {who?.name}</div>
+                  <div style={{ fontWeight: 600 }}>{e.note || categoryLabel(e.kind, e.category, world.categories)}</div>
+                  <div className="dim hud" style={{ fontSize: 12 }}>
+                    {categoryLabel(e.kind, e.category, world.categories)} · {who?.name}
+                    {scopeOf(e) === 'shared' && <span className="own-tag shared" style={{ marginLeft: 6 }}>{t.finance.sharedTag}</span>}
+                    {e.recurring_id && <Icon name="repeat" size={12} style={{ marginLeft: 6, verticalAlign: -1 }} aria-label={t.finance.fromBill} />}
+                  </div>
                 </div>
                 <span className={`entry-amt tnum ${e.kind}`}>{e.kind === 'made' ? '+' : '−'}{formatMoney(e.amount)}</span>
                 {mine && <Icon name="edit" size={14} className="entry-edit" />}
@@ -131,10 +159,14 @@ export function BankScreen() {
         </div>
       )}
 
+      </>}
+
+      {tab === 'month' && <>
       {/* ─── the month ─── */}
+      <ViewChips view={view} onChange={setView} me={me} partner={partner ?? null} />
       <div className="section-title">{fill(t.bank.soFar, { month: monthLabel(month) })}</div>
       <div className="card month-card">
-        <div className="row" style={{ alignItems: 'flex-end' }}>
+        <div className="row month-top" style={{ alignItems: 'flex-end' }}>
           <div className="grow">
             <div className="label">{summary.saved >= 0 ? t.bank.leftMonth : t.bank.overMonth}</div>
             <div className="display money-hero">{formatMoney(Math.abs(summary.saved))}</div>
@@ -145,7 +177,18 @@ export function BankScreen() {
             {summary.made > 0 && <div className="hud dim" style={{ fontSize: 13 }}>{t.bank.kept} <b>{Math.round(summary.savingsRate * 100)}%</b></div>}
           </div>
         </div>
-        {goal ? (
+        {(flow.expectedIn > 0 || flow.expectedOut > 0) && (
+          <div className="projection" aria-label={t.finance.projection}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span className="label">{t.finance.projection}</span>
+              <span className="hud dim" style={{ fontSize: 11 }}>{t.finance.notReal}</span>
+            </div>
+            <div className="row hud proj-line"><span className="grow dim">{t.finance.expectedIn}</span><span className="tnum">+{formatMoney(flow.expectedIn)}</span></div>
+            <div className="row hud proj-line"><span className="grow dim">{t.finance.expectedOut}</span><span className="tnum">−{formatMoney(flow.expectedOut)}</span></div>
+            <div className="row hud proj-total"><span className="grow">{flow.projectedNet >= 0 ? t.finance.projectedLeft : t.finance.projectedOver}</span><span className="tnum">≈ {formatMoney(Math.abs(flow.projectedNet))}</span></div>
+          </div>
+        )}
+        {view !== 'all' ? null : goal ? (
           <div style={{ marginTop: 12 }}>
             <XpBar progress={Math.max(0, summary.saved) / goal} height={8} color="linear-gradient(90deg,#2fa8d0,#7fe0ff)" />
             <div className="row hud dim" style={{ fontSize: 12, justifyContent: 'space-between', marginTop: 6 }}>
@@ -156,12 +199,12 @@ export function BankScreen() {
         ) : (
           <button className="btn sm ghost" style={{ marginTop: 12 }} onClick={() => setGoalOpen(true)}><Icon name="target" size={16} /> {t.bank.setMonthlyGoal}</button>
         )}
-        <DailyChart days={summary.daily} selected={day} today={today} onPick={setDay} />
+        <DailyChart days={summary.daily} selected={day} today={today} onPick={(d) => { setDay(d); setTab('day'); }} />
       </div>
 
-      {/* ─── the savings ─── */}
-      <div className="section-title">{t.bank.savings}</div>
-      <SavingsCard world={world} uid={uid} onUpdate={() => { sfx.tap(); setSavingsOpen(true); }} onGoal={() => setSavingsGoalOpen(true)} onEdit={(x) => { sfx.tap(); setEditingSnap(x); }} />
+      <Budgets world={world} month={month} view={view} today={today} uid={uid} />
+      <MonthsCompared world={world} month={month} view={view} />
+      <button className="btn sm ghost block" style={{ marginTop: 12 }} onClick={() => setCatsOpen(true)}><Icon name="tag" size={15} /> {t.finance.manageCategories}</button>
 
       {past.length > 0 && (
         <>
@@ -186,13 +229,23 @@ export function BankScreen() {
           </div>
         </>
       )}
+      </>}
+
+      {tab === 'bills' && <BillsTab world={world} uid={uid} today={today} />}
+
+      {tab === 'goals' && <>
+      {/* ─── the savings ─── */}
+      <div className="section-title">{t.bank.savings}</div>
+      <SavingsCard world={world} uid={uid} onUpdate={() => { sfx.tap(); setSavingsOpen(true); }} onEdit={(x) => { sfx.tap(); setEditingSnap(x); }} />
+      <GoalsTab world={world} uid={uid} today={today} />
+      </>}
 
       {adding && <AddMoney kind={adding} day={day} onClose={() => setAdding(null)} />}
       {editing && <AddMoney kind={editing.kind} day={editing.day} entry={editing} onClose={() => setEditing(null)} />}
       {goalOpen && <GoalSheet onClose={() => setGoalOpen(false)} />}
       {savingsOpen && <UpdateBalance onClose={() => setSavingsOpen(false)} />}
       {editingSnap && <UpdateBalance snap={editingSnap} onClose={() => setEditingSnap(null)} />}
-      {savingsGoalOpen && <SavingsGoalSheet onClose={() => setSavingsGoalOpen(false)} />}
+      {catsOpen && <CategoriesSheet onClose={() => setCatsOpen(false)} />}
     </div>
   );
 }
@@ -255,20 +308,24 @@ function AddMoney({ kind: initial, day: initialDay, entry, onClose }: { kind: Mo
   const [category, setCategory] = useState(entry?.category ?? (initial === 'made' ? 'salary' : 'food'));
   const [note, setNote] = useState(entry?.note ?? '');
   const [day, setDay] = useState(initialDay);
-  const cats = kind === 'made' ? MADE_CATEGORIES : SPENT_CATEGORIES;
+  const [scope, setScope] = useState<MoneyScope>(entry ? scopeOf(entry) : 'personal');
+  const [newCat, setNewCat] = useState(false);
+  const own = s.world?.categories ?? [];
+  // an archived category stays offered on an entry that already uses it
+  const cats = categoriesFor(kind, own).concat(own.filter((c) => c.archived && c.kind === kind && c.id === entry?.category).map((c) => ({ id: c.id, label: c.label, icon: c.icon })));
   const value = Number(amount);
   const valid = value > 0 && value < 10_000_000;
   const [busy, guard] = useBusy();
   const save = () => guard(async () => {
     if (!valid) return;
-    const e = { kind, amount: Math.round(value * 100) / 100, category, note: note.trim(), day };
+    const e = { kind, amount: Math.round(value * 100) / 100, category, note: note.trim(), day, scope };
     const ok = entry
       ? await s.run(async () => { await backend.updateMoney(entry.id, e); return true; }, t.bank.entryUpdated)
       : await s.run(async () => { await backend.addMoney(e); return true; }, fill(kind === 'made' ? t.bank.madeLogged : t.bank.spentLogged, { amt: formatMoney(value) }));
     if (ok) { if (!entry) sfx.cash(); onClose(); }
   });
   const remove = () => guard(async () => {
-    if (!entry || !(await confirmAsk({ title: fill(t.calendar.deleteTitle, { title: entry.note || categoryLabel(entry.kind, entry.category) }), body: fill(t.bank.deleteEntryBody, { amt: formatMoney(entry.amount), day: prettyDay(entry.day, dayKey(Date.now())) }), ok: t.common.delete }))) return;
+    if (!entry || !(await confirmAsk({ title: fill(t.calendar.deleteTitle, { title: entry.note || categoryLabel(entry.kind, entry.category, own) }), body: fill(t.bank.deleteEntryBody, { amt: formatMoney(entry.amount), day: prettyDay(entry.day, dayKey(Date.now())) }), ok: t.common.delete }))) return;
     const ok = await s.run(async () => { await backend.deleteMoney(entry.id); return true; }, t.bank.entryDeleted);
     if (ok) onClose();
   });
@@ -284,9 +341,20 @@ function AddMoney({ kind: initial, day: initialDay, entry, onClose }: { kind: Mo
           <input className="amount-input display" data-autofocus inputMode="decimal" placeholder="0" value={amount}
             onChange={(e) => setAmount(amountInput(e.target.value))} onKeyDown={(e) => e.key === 'Enter' && save()} />
         </div>
-        <div className="field"><label>{kind === 'made' ? t.bank.from : t.bank.on}</label>
-          <div className="chips">{cats.map((c) => <button key={c.id} className={`chip ${category === c.id ? 'on' : ''}`} onClick={() => setCategory(c.id)}><Icon name={c.icon} size={15} /> {c.label}</button>)}</div>
+        <div className="field"><label>{t.finance.whoseMoney}</label>
+          <div className="seg" role="radiogroup" aria-label={t.finance.whoseMoney}>
+            {(['personal', 'shared'] as const).map((k) => (
+              <button key={k} role="radio" aria-checked={scope === k} className={`seg-btn hud ${scope === k ? 'on' : ''}`} onClick={() => setScope(k)}>{k === 'shared' ? t.finance.shared : t.finance.mine}</button>
+            ))}
+          </div>
         </div>
+        <div className="field"><label>{kind === 'made' ? t.bank.from : t.bank.on}</label>
+          <div className="chips">
+            {cats.map((c) => <button key={c.id} className={`chip ${category === c.id ? 'on' : ''}`} onClick={() => setCategory(c.id)}><Icon name={c.icon} size={15} /> {c.label}</button>)}
+            <button className="chip ghost" onClick={() => setNewCat(true)}><Icon name="plus" size={15} /> {t.finance.newCategory}</button>
+          </div>
+        </div>
+        {newCat && <CategoryEdit kind={kind} cat={null} onClose={() => setNewCat(false)} onCreated={setCategory} />}
         <div className="row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
           <div className="field grow"><label>{t.calendar.note}</label><input className="input" maxLength={60} placeholder={kind === 'made' ? t.bank.notePhMade : t.bank.notePhSpent} value={note} onChange={(e) => setNote(e.target.value)} /></div>
           <div className="field" style={{ width: 150 }}><label>{t.calendar.day}</label><input className="input" type="date" max={dayKey(Date.now())} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></div>
@@ -325,7 +393,7 @@ function GoalSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** Real money already put away: latest balance per account (Joint + each of you), how it grew, and the big goal. */
-function SavingsCard({ world, uid, onUpdate, onGoal, onEdit }: { world: World; uid: string; onUpdate: () => void; onGoal: () => void; onEdit: (x: SavingsSnapshot) => void }) {
+function SavingsCard({ world, uid, onUpdate, onEdit }: { world: World; uid: string; onUpdate: () => void; onEdit: (x: SavingsSnapshot) => void }) {
   const t = useT();
   const snaps = world.savings;
   const { total, change, since, asOf, baselineOnly } = savingsChange(snaps);
@@ -333,8 +401,6 @@ function SavingsCard({ world, uid, onUpdate, onGoal, onEdit }: { world: World; u
   const accounts = [...latestByAccount(snaps).values()].sort((a, b) => (a.owner ? 1 : 0) - (b.owner ? 1 : 0));
   const deltas = useMemo(() => new Map(accountChanges(snaps).map((c) => [c.snap.id, c.delta])), [snaps]);
   const recent = [...snaps].sort((a, b) => (a.day !== b.day ? b.day.localeCompare(a.day) : b.created_at.localeCompare(a.created_at))).slice(0, 8);
-  const goal = world.crew.savings_goal;
-  const label = world.crew.savings_goal_label?.trim();
   return (
     <div className="card savings-card">
       <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -361,22 +427,6 @@ function SavingsCard({ world, uid, onUpdate, onGoal, onEdit }: { world: World; u
             </div>
           ))}
         </div>
-      )}
-
-      {goal ? (
-        <div className="savings-goal" style={{ marginTop: 14 }}>
-          <div className="row hud" style={{ justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-            <span><Icon name="plane" size={14} /> {label || t.bank.savingsGoal}</span>
-            <span className="tnum">{fill(t.bank.pctOf, { pct: Math.min(100, Math.round((total / goal) * 100)), amt: formatMoney(goal) })}</span>
-          </div>
-          <XpBar progress={total / goal} height={8} color="linear-gradient(90deg,#2fa8d0,#7fe0ff)" />
-          <div className="row hud dim" style={{ fontSize: 12, justifyContent: 'space-between', marginTop: 6 }}>
-            <span>{total >= goal ? t.bank.goalReached : fill(t.bank.toGo, { amt: formatMoney(goal - total) })}</span>
-            <button className="hud savings-goal-edit" style={{ color: 'var(--text)' }} onClick={onGoal}>{t.bank.editGoal}</button>
-          </div>
-        </div>
-      ) : (
-        <button className="btn sm ghost savings-goal-edit" style={{ marginTop: 12 }} onClick={onGoal}><Icon name="target" size={16} /> {t.bank.setSavingsGoal}</button>
       )}
 
       <button className="btn block" style={{ marginTop: 14, background: SAVED_COLOR, color: '#fff' }} onClick={onUpdate}><Icon name="piggy" size={18} /> {t.bank.updateBalance}</button>
@@ -479,28 +529,6 @@ function UpdateBalance({ snap, onClose }: { snap?: SavingsSnapshot; onClose: () 
         ) : (
           <button className="btn block primary" style={{ marginTop: 16 }} disabled={!valid || busy} onClick={save}>{fill(t.bank.saveAmt, { amt: valid ? formatMoney(value) : '' }).trim()}</button>
         )}
-      </div>
-    </Sheet>
-  );
-}
-
-function SavingsGoalSheet({ onClose }: { onClose: () => void }) {
-  const t = useT();
-  const s = useStore();
-  const crew = s.world!.crew;
-  const [goal, setGoal] = useState(String(crew.savings_goal ?? ''));
-  const [label, setLabel] = useState(crew.savings_goal_label ?? '');
-  return (
-    <Sheet onClose={onClose} accent={SAVED_COLOR}>
-      <div className="sheet-body savings-goal-sheet">
-        <div className="display" style={{ fontSize: 28 }}>{t.bank.savingsGoal}</div>
-        <p className="dim" style={{ marginTop: 4 }}>{t.bank.goalHint}</p>
-        <div className="field" style={{ marginTop: 10 }}><label>{t.bank.for}</label><input className="input" maxLength={40} placeholder={t.bank.forPh} value={label} onChange={(e) => setLabel(e.target.value)} /></div>
-        <div className="field"><label>{t.bank.amount}</label><input className="input" inputMode="decimal" placeholder="20000" value={goal} onChange={(e) => setGoal(amountInput(e.target.value))} /></div>
-        <div className="row" style={{ marginTop: 14 }}>
-          {crew.savings_goal != null && <button className="btn ghost" onClick={async () => { await s.run(() => backend.updateCrew({ savings_goal: null, savings_goal_label: '' }), t.bank.goalRemoved); onClose(); }}>{t.bank.remove}</button>}
-          <button className="btn primary grow" disabled={!(Number(goal) > 0)} onClick={async () => { await s.run(() => backend.updateCrew({ savings_goal: Number(goal), savings_goal_label: label.trim() }), t.bank.goalSaved); onClose(); }}>{t.bank.saveGoal}</button>
-        </div>
       </div>
     </Sheet>
   );

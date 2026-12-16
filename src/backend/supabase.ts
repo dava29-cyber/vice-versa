@@ -1,11 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
 import type { GameMatch } from '../arcade/types';
-import type { CalEvent, Crew, Gift, Mission, MoneyEntry, Profile, SavingsSnapshot, World } from '../game/types';
+import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, World } from '../game/types';
 
 const CREW_TABLES = [
   'missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles', 'places', 'gifts', 'savings_snapshots',
-  'room_items', 'game_matches', 'events',
+  'room_items', 'game_matches', 'events', 'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves',
 ] as const;
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
@@ -80,7 +80,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const cid = me.crew_id;
       // one round trip for everything, including the sealed content the server lets only its author read
       // (my own secret missions and surprise gifts)
-      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, games, events, missionSecrets, giftSecrets] = await Promise.all([
+      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, games, events, missionSecrets, giftSecrets,
+        categories, budgets, recurring, goals, goalMoves] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
@@ -96,7 +97,14 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         sb.from('events').select('*').eq('crew_id', cid).order('day'),
         sb.from('mission_secrets').select('*').eq('crew_id', cid),
         sb.from('gift_secrets').select('*').eq('crew_id', cid),
+        sb.from('money_categories').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('budgets').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('recurring').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('savings_goals').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('goal_moves').select('*').eq('crew_id', cid).order('day'),
       ]);
+      // Finance 2.0 tables load on their own: before their migration they are simply empty
+      const soft = <T,>(r: { data: unknown; error: unknown }, num: (x: T) => T = (x) => x): T[] => (r.error ? [] : ((r.data ?? []) as T[]).map(num));
       const ms = new Map((check(missionSecrets) as { mission_id: string; title: string; briefing: string; objectives: Mission['objectives']; place_name: string; reward_text: string }[]).map((x) => [x.mission_id, x]));
       const gs = new Map((check(giftSecrets) as { gift_id: string; text: string }[]).map((x) => [x.gift_id, x.text]));
       const c = check(crew) as Crew;
@@ -124,6 +132,11 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         room: check(room),
         games: games.error ? [] : (games.data as GameMatch[]), // the arcade must never keep the rest of the app from loading
         events: events.error ? [] : (events.data as CalEvent[]), // nor the calendar
+        categories: soft<MoneyCategoryRow>(categories),
+        budgets: soft<Budget>(budgets, (b) => ({ ...b, amount: Number(b.amount) })),
+        recurring: soft<Recurring>(recurring, (r) => ({ ...r, amount: Number(r.amount) })),
+        goals: soft<SavingsGoal>(goals, (g) => ({ ...g, target: Number(g.target) })),
+        goalMoves: soft<GoalMove>(goalMoves, (m) => ({ ...m, amount: Number(m.amount) })),
       } as World;
     },
     subscribe(cid, cb) {
@@ -280,6 +293,56 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async deleteSavings(id) {
       check(await sb.from('savings_snapshots').delete().eq('id', id));
+    },
+
+    async addCategory(c) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      return (check(await sb.from('money_categories').insert({ ...c, crew_id: cid, user_id: id }).select('id').single()) as { id: string }).id;
+    },
+    async updateCategory(id, patch) {
+      check(await sb.from('money_categories').update(patch).eq('id', id));
+    },
+    async setBudget(b) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      let q = sb.from('budgets').select('id').eq('crew_id', cid);
+      q = b.owner == null ? q.is('owner', null) : q.eq('owner', b.owner);
+      q = b.category == null ? q.is('category', null) : q.eq('category', b.category);
+      const found = check(await q.maybeSingle()) as { id: string } | null;
+      if (found) check(await sb.from('budgets').update({ amount: b.amount, updated_at: new Date().toISOString() }).eq('id', found.id));
+      else check(await sb.from('budgets').insert({ ...b, crew_id: cid, user_id: id }));
+    },
+    async deleteBudget(id) {
+      check(await sb.from('budgets').delete().eq('id', id));
+    },
+    async addRecurring(r) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      return (check(await sb.from('recurring').insert({ ...r, crew_id: cid, user_id: id }).select('id').single()) as { id: string }).id;
+    },
+    async updateRecurring(id, patch) {
+      check(await sb.from('recurring').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id));
+    },
+    async deleteRecurring(id) {
+      check(await sb.from('recurring').delete().eq('id', id));
+    },
+    async settleRecurring(id, due, amount, paidOn, note = '') {
+      check(await sb.rpc('settle_recurring', { rid: id, due, amount, paid_on: paidOn, note }));
+    },
+    async addGoal(g) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      return (check(await sb.from('savings_goals').insert({ ...g, crew_id: cid, user_id: id }).select('id').single()) as { id: string }).id;
+    },
+    async updateGoal(id, patch) {
+      check(await sb.from('savings_goals').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id));
+    },
+    async deleteGoal(id) {
+      check(await sb.from('savings_goals').delete().eq('id', id));
+    },
+    async addGoalMove(m) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      check(await sb.from('goal_moves').insert({ ...m, crew_id: cid, user_id: id }));
+    },
+    async deleteGoalMove(id) {
+      check(await sb.from('goal_moves').delete().eq('id', id));
     },
 
     async inviteGame(kind, start) {

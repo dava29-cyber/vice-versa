@@ -721,3 +721,89 @@
 /* a cutscene over a daylight screen still needs the night behind it */
 [data-theme="light"] .ov-cinema { background: rgb(19 12 38 / 0.9); }
 [data-theme="light"] .ov-incoming { background: radial-gradient(120% 70% at 50% 20%, #3a1f6b 0%, rgb(19 12 38 / 0.97) 70%); }
+
+/* ───────── finance 2.0 ───────── */
+.bank-tabs { margin: 4px 0 14px; }
+.view-chips { margin: 0 0 4px; }
+.own-tag { display: inline-flex; align-items: center; font-family: var(--hud); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; white-space: nowrap; flex: none; }
+.own-tag.shared { background: rgba(47, 168, 208, 0.16); color: var(--teal); }
+.own-tag.mine { background: rgba(255, 111, 177, 0.14); color: var(--pink); }
+.own-tag.theirs { background: rgb(var(--fg) / 0.08); color: var(--dim); }
+.empty-card { font-size: 14px; line-height: 1.45; }
+.chip.ghost { border-style: dashed; color: var(--dim); }
+.bad-text { color: var(--red); }
+.hud.warn, .aside-line.warn { color: var(--orange); }
+.hud.ok { color: var(--green); }
+
+/* the month: what really happened, and the projection kept apart */
+.projection { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); background: rgb(var(--fg) / 0.03); }
+.proj-line { font-size: 13px; margin-top: 4px; }
+.proj-total { font-size: 15px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+
+.budgets-card { display: flex; flex-direction: column; gap: 14px; }
+.budget-row { display: block; width: 100%; text-align: left; }
+.budget-row:disabled { opacity: 1; cursor: default; }
+.budget-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-bar { position: relative; display: flex; height: 8px; margin: 8px 0 6px; border-radius: 999px; overflow: hidden; background: rgb(var(--fg) / 0.08); }
+.budget-bar .spent { height: 100%; }
+.budget-bar .planned { height: 100%; background: repeating-linear-gradient(135deg, rgba(47, 168, 208, 0.55) 0 4px, transparent 4px 8px); }
+.budget-line { justify-content: space-between; font-size: 12px; gap: 8px; }
+.budget-planned { font-size: 12px; margin-top: 3px; color: var(--dim); }
+.budget-planned.warn { color: var(--orange); }
+
+.compare-plot { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; height: 120px; margin-top: 8px; }
+.compare-col { display: flex; flex-direction: column; min-width: 0; }
+.compare-bars { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.compare-bars span { width: 40%; max-width: 16px; min-height: 2px; border-radius: 4px 4px 0 0; }
+.compare-label { text-align: center; font-size: 10px; color: var(--mute); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compare-col.now .compare-label { color: var(--text); }
+.cat-change { gap: 10px; font-size: 14px; }
+.cat-delta { min-width: 72px; text-align: right; font-size: 12px; color: var(--mute); }
+.cat-delta.up { color: var(--red); }
+.cat-delta.down { color: var(--green); }
+
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
+.icon-pick { height: 42px; display: grid; place-items: center; border-radius: var(--r-sm); border: 1px solid var(--line); background: rgb(var(--fg) / 0.04); color: var(--dim); }
+.icon-pick.on { border-color: var(--pink); color: var(--text); background: rgba(255, 111, 177, 0.14); }
+
+/* bills and income */
+.bills-totals { gap: 18px; margin-top: 10px; }
+.bills-totals > div { flex: 1; min-width: 0; }
+.bills-totals .display { font-size: clamp(20px, 6.4vw, 26px) !important; white-space: nowrap; }
+.due-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); }
+.due-row.late { border-color: rgba(239, 109, 109, 0.5); }
+.due-row.later { opacity: 0.65; }
+.due-row .grow { min-width: 0; flex: 1 1 150px; }
+.due-actions { margin-left: auto; gap: 6px; }
+.due-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.due-row .row { flex-wrap: wrap; }
+.due-when { font-size: 12px; margin-top: 2px; }
+.due-after { font-size: 11px; text-align: right; max-width: 90px; }
+.due-icon { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(239, 109, 109, 0.14); color: var(--red); }
+.due-icon.made { background: rgba(47, 168, 208, 0.16); color: var(--teal); }
+.repeat-card { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.repeat-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 0; border-top: 1px solid var(--line); text-align: left; }
+.repeat-row:first-of-type { border-top: 0; }
+.repeat-row:disabled { opacity: 1; cursor: default; }
+.repeat-row .grow { min-width: 0; }
+
+/* goals */
+.aside-line { font-size: 12px; margin: 0 2px 10px; line-height: 1.4; }
+.goal-head { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.goal-head:disabled { opacity: 1; cursor: default; }
+.goal-title { font-weight: 700; font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-saved { font-size: 28px; }
+.goal-badge { display: inline-flex; align-items: center; gap: 4px; font-family: var(--hud); font-size: 11px; color: var(--green); }
+.goal-card.reached { border-color: rgba(18, 200, 130, 0.4); }
+.goal-tracks { font-size: 12px; margin-top: 6px; }
+.goal-estimate { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.goal-note { font-size: 13px; margin-top: 8px; }
+.done-goals { margin-top: 14px; }
+.done-goals summary { cursor: pointer; font-size: 13px; }
+.goal-sheet .level-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; }
+.goal-sheet .level-card.on { border-color: rgba(47, 168, 208, 0.6); background: linear-gradient(160deg, rgba(47, 168, 208, 0.16), rgb(var(--fg) / 0.03)); }
+.goal-sheet .radio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-2); }
+.goal-sheet .radio.on { border-color: var(--teal); background: radial-gradient(circle, var(--teal) 0 45%, transparent 50%); }
+
+.month-top { flex-wrap: wrap; gap: 6px 12px; }
+.month-top > .grow { flex: 1 1 170px; min-width: 0; }

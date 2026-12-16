@@ -1,6 +1,6 @@
 import type { GameKind, GameMatch } from '../arcade/types';
 import type { SeaMove, Ship } from '../arcade/sea';
-import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent } from '../game/types';
+import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -14,7 +14,12 @@ export type NewMission = Omit<
 >;
 
 export type NewShopItem = Pick<ShopItem, 'title' | 'description' | 'price' | 'icon'>;
-export type NewMoney = Pick<MoneyEntry, 'day' | 'kind' | 'amount' | 'category' | 'note'>;
+export type NewMoney = Pick<MoneyEntry, 'day' | 'kind' | 'amount' | 'category' | 'note'> & { scope?: MoneyEntry['scope'] };
+export type NewCategory = Pick<MoneyCategoryRow, 'kind' | 'label' | 'icon'>;
+export type NewBudget = Pick<Budget, 'owner' | 'category' | 'amount'>;
+export type NewRecurring = Pick<Recurring, 'owner' | 'kind' | 'name' | 'amount' | 'category' | 'cadence' | 'first_due' | 'end_day' | 'remind'>;
+export type NewGoal = Pick<SavingsGoal, 'owner' | 'title' | 'target' | 'target_day' | 'tracks' | 'note'>;
+export type NewGoalMove = Pick<GoalMove, 'goal_id' | 'day' | 'amount' | 'note'>;
 export type NewPlace = Pick<Place, 'name' | 'kind' | 'lat' | 'lng' | 'address'>;
 export type NewEvent = Pick<CalEvent, 'title' | 'day' | 'at_time' | 'yearly' | 'place_id' | 'note'>;
 export type NewGift = Pick<Gift, 'recipient' | 'achievement_id' | 'text' | 'surprise'>;
@@ -86,6 +91,23 @@ export interface Backend {
   /** Correct one of your own balance updates (the account stays the same). */
   updateSavings(id: string, patch: Partial<Omit<NewSavings, 'owner'>>): Promise<void>;
   deleteSavings(id: string): Promise<void>;
+
+  /** Finance 2.0. Own categories are archived, never deleted. Returns the new id. */
+  addCategory(c: NewCategory): Promise<string>;
+  updateCategory(id: string, patch: Partial<Pick<MoneyCategoryRow, 'label' | 'icon' | 'archived'>>): Promise<void>;
+  /** One budget per owner and category: sets it, or changes the one there is. */
+  setBudget(b: NewBudget): Promise<void>;
+  deleteBudget(id: string): Promise<void>;
+  addRecurring(r: NewRecurring): Promise<string>;
+  updateRecurring(id: string, patch: Partial<NewRecurring>): Promise<void>;
+  deleteRecurring(id: string): Promise<void>;
+  /** Settle the next due date: with an amount it logs a real entry, without one it skips this time. */
+  settleRecurring(id: string, due: string, amount: number | null, paidOn: string, note?: string): Promise<void>;
+  addGoal(g: NewGoal): Promise<string>;
+  updateGoal(id: string, patch: Partial<NewGoal & Pick<SavingsGoal, 'done_at'>>): Promise<void>;
+  deleteGoal(id: string): Promise<void>;
+  addGoalMove(m: NewGoalMove): Promise<void>;
+  deleteGoalMove(id: string): Promise<void>;
 
   /** Challenge the partner. Returns the new game's id. */
   inviteGame(kind: GameKind, start?: object): Promise<string>;

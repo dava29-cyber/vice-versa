@@ -642,6 +642,13 @@ do $$ begin assert (select public.settle_recurring((select id from public.recurr
 do $$ begin assert (select paid_through from public.recurring where name = 'Rent') = '2027-02-28', 'February closed'; end $$;
 select public.settle_recurring((select id from public.recurring where name = 'Rent'), '2027-03-31', 2400, '2027-03-31', 'March rent');
 do $$ begin assert (select user_id from public.money_entries where due_day = '2027-03-31') = auth.uid(), 'Sam paid March'; end $$;
+-- moving the schedule restarts it from the new date, never reopening a paid one
+update public.recurring set first_due = '2027-04-15' where name = 'Rent';
+do $$ begin assert (select paid_through from public.recurring where name = 'Rent') = '2027-04-14', 'rescheduled from Apr 15'; end $$;
+update public.recurring set first_due = '2027-03-01' where name = 'Rent';
+do $$ begin assert (select paid_through from public.recurring where name = 'Rent') = '2027-03-31', 'March stays paid after moving back'; end $$;
+update public.recurring set amount = 2500 where name = 'Rent';
+do $$ begin assert (select paid_through from public.recurring where name = 'Rent') = '2027-03-31', 'a new amount keeps the schedule'; end $$;
 -- but never Alex's own gym, and never Alex's own budget
 select pg_temp.refused($$select public.settle_recurring((select id from public.recurring where name = 'Gym'), '2027-01-05', 45)$$, 'settle partner''s own bill');
 select pg_temp.untouched($$update public.budgets set amount = 1 where owner is not null$$, 'edit partner''s own budget');
