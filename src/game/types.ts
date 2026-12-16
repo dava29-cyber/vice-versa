@@ -178,6 +178,23 @@ export interface RoomItem {
   created_at: string;
 }
 
+/** Something the couple put on their calendar. */
+export interface CalEvent {
+  id: string;
+  crew_id: string;
+  created_by: string;
+  title: string;
+  /** YYYY-MM-DD, the day as typed */
+  day: string;
+  /** HH:MM wall-clock time, or null for all day */
+  at_time: string | null;
+  /** Comes back every year on the same date (birthdays, anniversaries) */
+  yearly: boolean;
+  place_id: string | null;
+  note: string;
+  created_at: string;
+}
+
 export interface World {
   crew: Crew;
   profiles: Profile[];
@@ -192,4 +209,6 @@ export interface World {
   room: RoomItem[];
   /** Arcade games, newest first. */
   games: GameMatch[];
+  /** Calendar events. */
+  events: CalEvent[];
 }
