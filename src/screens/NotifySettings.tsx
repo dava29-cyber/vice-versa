@@ -23,8 +23,7 @@ export function NotifySettings({ onClose }: { onClose: () => void }) {
     setP(next);
     await s.run(async () => { await backend.saveNotificationPrefs(next); return true; });
   };
-  // the chat comes later: its switch shows once there is a chat
-  const cats = CATEGORIES.filter((c) => c !== 'chat');
+  const cats = CATEGORIES;
   return (
     <Sheet tall onClose={onClose}>
       <div className="sheet-body notify-settings">
