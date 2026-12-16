@@ -6,6 +6,7 @@ import { canBuy, itemByKey } from '../game/room';
 import { dailyChallenges } from '../game/daily';
 import * as rules from '../arcade/matchLogic';
 import type { Ship } from '../arcade/sea';
+import { startLang } from '../i18n';
 
 /**
  * Demo mode: the whole crew lives in this browser's localStorage.
@@ -116,8 +117,8 @@ function seed(): Db {
   return {
     crew: { id: crew_id, name: 'Empire City', invite_code: 'NYC423', started_on: day(-612), monthly_goal: 1500, savings_goal: 20000, savings_goal_label: 'Japan trip', created_at: iso(-24 * 90) },
     profiles: [
-      { id: DEMO_P1, crew_id, name: 'David', title: 'The Getaway Driver', color: '#5ec8ff', avatar_path: null, share_location: true, lat: 40.7411, lng: -73.9897, location_at: iso(-0.1), locale: 'en', created_at: iso(-2000) },
-      { id: DEMO_P2, crew_id, name: 'Aislinn', title: 'The Mastermind', color: '#ff7eb6', avatar_path: null, share_location: true, lat: 40.7265, lng: -73.9815, location_at: iso(-0.3), locale: 'en', created_at: iso(-2000) },
+      { id: DEMO_P1, crew_id, name: 'David', title: 'The Getaway Driver', color: '#5ec8ff', avatar_path: null, share_location: true, lat: 40.7411, lng: -73.9897, location_at: iso(-0.1), locale: startLang(), created_at: iso(-2000) },
+      { id: DEMO_P2, crew_id, name: 'Aislinn', title: 'The Mastermind', color: '#ff7eb6', avatar_path: null, share_location: true, lat: 40.7265, lng: -73.9815, location_at: iso(-0.3), locale: startLang(), created_at: iso(-2000) },
     ],
     missions: [
       base({ category: 'romance', title: 'Breakfast Ambush', briefing: 'Strike at dawn. Breakfast in bed before I wake up. Bagels from the good place, not the corner one.', difficulty: 3, objectives: obj('Wake up first', 'Bagel run', 'Serve it in bed'), deadline: iso(16), requires_proof: true, reward_text: 'I do the dishes all weekend' }),
