@@ -1,4 +1,5 @@
 import type { Category } from './types';
+import { tr } from '../i18n';
 
 export interface CategoryMeta {
   id: Category;
@@ -8,13 +9,20 @@ export interface CategoryMeta {
   blurb: string;
 }
 
+// Labels and blurbs come from the active language (src/i18n, `cat`), read each time they are used.
+const meta = (id: Category, color: string, icon: string): CategoryMeta => ({
+  id, color, icon,
+  get label() { return tr().cat[id].label; },
+  get blurb() { return tr().cat[id].blurb; },
+});
+
 export const CATEGORIES: CategoryMeta[] = [
-  { id: 'romance', label: 'Romance', color: '#ff7eb6', icon: 'heart', blurb: 'Sweet gestures & surprises' },
-  { id: 'date', label: 'Date', color: '#b99bff', icon: 'wine', blurb: 'Nights out & date ideas' },
-  { id: 'adventure', label: 'Adventure', color: '#ffa26b', icon: 'compass', blurb: 'Spontaneous trips & exploring' },
-  { id: 'challenge', label: 'Challenge', color: '#ffd47a', icon: 'zap', blurb: 'Dares, goals & competitions' },
-  { id: 'errand', label: 'Errand', color: '#6fe3e8', icon: 'bag', blurb: 'Everyday jobs, done in style' },
-  { id: 'heist', label: 'Co-op Heist', color: '#6ff2b2', icon: 'gem', blurb: 'Big jobs you pull off together' },
+  meta('romance', '#ff7eb6', 'heart'),
+  meta('date', '#b99bff', 'wine'),
+  meta('adventure', '#ffa26b', 'compass'),
+  meta('challenge', '#ffd47a', 'zap'),
+  meta('errand', '#6fe3e8', 'bag'),
+  meta('heist', '#6ff2b2', 'gem'),
 ];
 
 export const CAT: Record<Category, CategoryMeta> = Object.fromEntries(

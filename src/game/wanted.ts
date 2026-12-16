@@ -1,4 +1,5 @@
 import type { Mission } from './types';
+import { fill, tr } from '../i18n';
 
 const HOUR = 3600_000;
 
@@ -24,12 +25,13 @@ export function wantedStars(
 }
 
 export function timeLeftLabel(deadline: string | null, now: number): string {
-  if (!deadline) return 'No deadline';
+  const t = tr().wanted;
+  if (!deadline) return t.noDeadline;
   const ms = Date.parse(deadline) - now;
-  if (ms <= 0) return 'Overdue';
+  if (ms <= 0) return t.overdue;
   const m = Math.floor(ms / 60000);
-  if (m < 60) return `${m}m left`;
+  if (m < 60) return fill(t.minutes, { m });
   const h = Math.floor(m / 60);
-  if (h < 48) return `${h}h ${m % 60}m left`;
-  return `${Math.floor(h / 24)}d left`;
+  if (h < 48) return fill(t.hours, { h, m: m % 60 });
+  return fill(t.days, { d: Math.floor(h / 24) });
 }

@@ -7,8 +7,11 @@ import { LANGS, fill, plural, setLang } from './index';
 import { fmtClock, fmtMoney, fmtMoneyCompact, fmtMonthYear, fmtShortDay } from './format';
 
 type Leaf = [path: string, value: unknown];
+/** A plural is { one, few?, many?, other } and nothing else (a section may have an ordinary key called "other"). */
+const isPlural = (v: unknown) => !!v && typeof v === 'object' && !Array.isArray(v) && 'one' in (v as object) && 'other' in (v as object)
+  && Object.keys(v as object).every((k) => ['one', 'few', 'many', 'other'].includes(k));
 function leaves(v: unknown, path = ''): Leaf[] {
-  if (v && typeof v === 'object' && !Array.isArray(v) && !('other' in (v as object))) {
+  if (v && typeof v === 'object' && !Array.isArray(v) && !isPlural(v)) {
     return Object.entries(v as object).flatMap(([k, x]) => leaves(x, path ? `${path}.${k}` : k));
   }
   return [[path, v]];
@@ -27,20 +30,19 @@ describe.each([['uk', uk], ['ru', ru]] as const)('%s dictionary', (code, dict) =
   });
 
   it('keeps every placeholder and translates every text', () => {
+    // compared per entry: a push's [title, body] may move a value from the title to the body, but never drop one
+    const all = (v: unknown) => [...new Set(texts(v).flatMap((x) => holes(x).split(',').filter(Boolean)))].sort().join(',');
     for (const [path, value] of want) {
       const mine = got.get(path);
-      const enHoles = new Set(texts(value).map(holes));
-      for (const s of texts(mine)) {
-        expect(s.trim(), `${code}.${path} is empty`).not.toBe('');
-        expect(enHoles.has(holes(s)) || [...enHoles].some((h) => h.split(',').filter(Boolean).every((x) => holes(s).includes(x))), `${code}.${path}: placeholders differ from English`).toBe(true);
-      }
+      for (const s of texts(mine)) expect(s.trim(), `${code}.${path} is empty`).not.toBe('');
+      expect(all(mine), `${code}.${path}: placeholders differ from English`).toBe(all(value));
       if (Array.isArray(value)) expect((mine as unknown[]).length, `${code}.${path}: list length`).toBe(value.length);
     }
   });
 
   it('gives every plural the few and many forms Slavic grammar needs', () => {
     for (const [path, value] of want) {
-      if (value && typeof value === 'object' && 'other' in (value as object)) {
+      if (isPlural(value)) {
         const m = got.get(path) as Record<string, string>;
         expect(m.one && m.few && m.many && m.other, `${code}.${path}`).toBeTruthy();
       }

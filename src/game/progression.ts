@@ -1,3 +1,5 @@
+import { tr, type Dict } from '../i18n';
+import { fmtMoney } from '../i18n/format';
 /** Total XP needed to reach `level` (level 1 = 0 XP). */
 export function levelThreshold(level: number): number {
   return 50 * (level - 1) * level;
@@ -19,21 +21,21 @@ export function levelInfo(xp: number): LevelInfo {
   return { level, floor, next, progress: (safe - floor) / (next - floor) };
 }
 
-const RANKS: [number, string][] = [
-  [1, 'Tourist'],
-  [3, 'Local'],
-  [5, 'Hustler'],
-  [8, 'Street Legend'],
-  [12, 'Heartbreaker'],
-  [16, 'City Icon'],
-  [20, 'Living Legend'],
-  [30, 'Immortal'],
+const RANKS: [number, keyof Dict['ranks']][] = [
+  [1, 'tourist'],
+  [3, 'local'],
+  [5, 'hustler'],
+  [8, 'streetLegend'],
+  [12, 'heartbreaker'],
+  [16, 'cityIcon'],
+  [20, 'livingLegend'],
+  [30, 'immortal'],
 ];
 
 export function rankTitle(level: number): string {
-  let title = RANKS[0][1];
-  for (const [min, name] of RANKS) if (level >= min) title = name;
-  return title;
+  let key = RANKS[0][1];
+  for (const [min, k] of RANKS) if (level >= min) key = k;
+  return tr().ranks[key];
 }
 
 const XP = [50, 100, 175, 275, 400];
@@ -48,5 +50,5 @@ export function missionRewards(difficulty: number): { xp: number; cash: number }
 export const DIRECTOR_XP = 15;
 
 export function formatCash(n: number): string {
-  return '$' + Math.round(n).toLocaleString('en-US');
+  return fmtMoney(Math.round(n));
 }
