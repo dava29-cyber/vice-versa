@@ -3,6 +3,7 @@ import { playerTotals, playerIds } from './stats';
 import { savingsTotal } from './savings';
 import { formatCash } from './progression';
 import type { World } from './types';
+import { fill, tr } from '../i18n';
 
 /** The places in the room where one thing stands at a time. */
 export const SLOTS = [
@@ -28,73 +29,83 @@ export interface RoomItemDef {
   starter?: boolean;
 }
 
-const I = (key: string, slot: Slot, name: string, blurb: string, price: number, need?: Need): RoomItemDef =>
-  ({ key, slot, name, blurb, price, ...(need ? { need } : {}), ...(price === 0 ? { starter: true } : {}) });
+/** Names and blurbs come from the active language each time they are read (the dictionary's room.items). */
+const I = (key: string, slot: Slot, price: number, need?: Need): RoomItemDef => ({
+  key, slot, price, ...(need ? { need } : {}), ...(price === 0 ? { starter: true } : {}),
+  get name() { return (tr().room.items as Record<string, { name: string }>)[key]?.name ?? key; },
+  get blurb() {
+    const b = (tr().room.items as Record<string, { blurb: string }>)[key]?.blurb ?? '';
+    return need && 'savings' in need ? fill(b, { amt: formatCash(need.savings) }) : b;
+  },
+});
+
+/** A slot's name in the active language: "Bedroom wall" · "Стена спальни". */
+export const slotName = (slot: Slot) => tr().room.slots[slot];
 
 // Mirrors public.room_catalog() in supabase/schema.sql: the server checks prices and conditions from there.
 export const ROOM_ITEMS: RoomItemDef[] = [
   // bedroom
-  I('mattress', 'bed', 'Mattress on the floor', 'Everyone starts somewhere.', 0),
-  I('bed_queen', 'bed', 'Queen bed', 'A real frame. Grown-up stuff.', 1200),
-  I('bed_canopy', 'bed', 'Canopy bed', 'String lights and a canopy. Living the dream.', 4000, { level: 5 }),
-  I('crate_side', 'nightstand', 'Crate nightstand', 'A milk crate on its side. It holds a phone.', 120),
-  I('nightstand_wood', 'nightstand', 'Wood nightstand', 'A drawer, a lamp, a glass of water.', 350),
-  I('nightstand_neon', 'nightstand', 'Glow nightstand', 'Lights up pink when you get home.', 900, { level: 3 }),
-  I('poster_movie', 'wall', 'Movie poster', 'A crime classic, framed.', 350),
-  I('map_nyc', 'wall', 'Map of New York', 'Pins on every place you have been.', 800, { achievement: 'adventure' }),
-  I('neon_heart', 'wall', 'Neon heart', 'The heart from your app icon, in glass and gas.', 1800, { achievement: 'romance' }),
-  I('blinds', 'curtains', 'Blinds', 'Slats of city light at night.', 200),
-  I('curtains_velvet', 'curtains', 'Velvet curtains', 'For the sunset, and the privacy.', 500),
-  I('clothes_rack', 'closet', 'Clothes rack', 'Everything you own, on display.', 400),
-  I('wardrobe', 'closet', 'Wardrobe', 'Doors that close. Finally.', 1100),
-  I('fish_bowl', 'pet', 'Goldfish', 'Named after a getaway car.', 150),
-  I('cat_bed', 'pet', 'The cat', 'Sleeps all day, judges all night.', 1500, { level: 4 }),
+  I('mattress', 'bed', 0),
+  I('bed_queen', 'bed', 1200),
+  I('bed_canopy', 'bed', 4000, { level: 5 }),
+  I('crate_side', 'nightstand', 120),
+  I('nightstand_wood', 'nightstand', 350),
+  I('nightstand_neon', 'nightstand', 900, { level: 3 }),
+  I('poster_movie', 'wall', 350),
+  I('map_nyc', 'wall', 800, { achievement: 'adventure' }),
+  I('neon_heart', 'wall', 1800, { achievement: 'romance' }),
+  I('blinds', 'curtains', 200),
+  I('curtains_velvet', 'curtains', 500),
+  I('clothes_rack', 'closet', 400),
+  I('wardrobe', 'closet', 1100),
+  I('fish_bowl', 'pet', 150),
+  I('cat_bed', 'pet', 1500, { level: 4 }),
   // kitchen
-  I('kitchenette', 'kitchen', 'Kitchenette', 'A sink, two burners, big dreams.', 0),
-  I('kitchen_marble', 'kitchen', 'Marble kitchen', 'Long counters and a real stove.', 2600, { level: 4 }),
-  I('fridge_mini', 'fridge', 'Mini fridge', 'Holds exactly one pizza.', 0),
-  I('fridge_retro', 'fridge', 'Retro fridge', 'Mint green and rounded.', 1100),
-  I('fridge_steel', 'fridge', 'Steel fridge', 'Ice from the door.', 1800),
-  I('kettle', 'coffee', 'Kettle', 'Tea for two.', 120),
-  I('coffee_machine', 'coffee', 'Coffee machine', 'Morning fuel.', 450),
-  I('espresso_bar', 'coffee', 'Espresso bar', 'Brass, steam and latte art.', 1300, { level: 3 }),
-  I('table_bistro', 'dining', 'Bistro table', 'Breakfast for two by the window.', 700),
-  I('island_bar', 'dining', 'Kitchen island', 'Three stools and a pendant light.', 2800, { level: 6 }),
-  I('herb_pots', 'greenery', 'Herb pots', 'Basil, mint, something you forgot.', 120),
-  I('tree_fig', 'greenery', 'Fig tree', 'Almost touches the ceiling.', 900),
-  I('neon_open', 'neon', 'OPEN sign', 'From a diner that closed. Always open here.', 450),
-  I('neon_vv', 'neon', 'VICE VERSA neon', 'Your name in lights.', 1200, { achievement: 'ten' }),
-  I('aquarium', 'aquarium', 'Aquarium wall', 'Glowing fish between the kitchen and the lounge.', 2200, { savings: 10000 }),
+  I('kitchenette', 'kitchen', 0),
+  I('kitchen_marble', 'kitchen', 2600, { level: 4 }),
+  I('fridge_mini', 'fridge', 0),
+  I('fridge_retro', 'fridge', 1100),
+  I('fridge_steel', 'fridge', 1800),
+  I('kettle', 'coffee', 120),
+  I('coffee_machine', 'coffee', 450),
+  I('espresso_bar', 'coffee', 1300, { level: 3 }),
+  I('table_bistro', 'dining', 700),
+  I('island_bar', 'dining', 2800, { level: 6 }),
+  I('herb_pots', 'greenery', 120),
+  I('tree_fig', 'greenery', 900),
+  I('neon_open', 'neon', 450),
+  I('neon_vv', 'neon', 1200, { achievement: 'ten' }),
+  I('aquarium', 'aquarium', 2200, { savings: 10000 }),
   // living room
-  I('tv_box', 'tv', 'Moving box', 'The TV stand, for now.', 0),
-  I('tv_crt', 'tv', 'Old CRT TV', 'One channel. It is enough.', 500),
-  I('tv_big', 'tv', 'Big-screen TV', 'Every heist movie, in 4K.', 3500, { achievement: 'heist' }),
-  I('couch_thrift', 'sofa', 'Thrift-store couch', 'Mustard yellow. Smells fine, mostly.', 600),
-  I('sofa_velvet', 'sofa', 'Velvet sofa', 'Deep red velvet for movie nights.', 2500, { achievement: 'romance' }),
-  I('sofa_corner', 'sofa', 'Corner sofa', 'Room for both of you and the cat.', 3800, { level: 7 }),
-  I('rug_neon', 'rug', 'Neon rug', 'Pink and cyan, very Vice City.', 400),
-  I('rug_persian', 'rug', 'Persian rug', 'From a flea market in Brooklyn.', 1500, { achievement: 'date' }),
-  I('table_crate', 'table', 'Crate table', 'Two crates and a board.', 150),
-  I('table_glass', 'table', 'Glass coffee table', 'Coasters required.', 650),
-  I('bulb', 'light', 'Bare bulb', 'It works. Technically.', 0),
-  I('lamp_lava', 'light', 'Lava lamp', 'Slow blobs, warm glow.', 300),
-  I('lamp_arc', 'light', 'Arc floor lamp', 'Leans over the sofa like it cares.', 900),
-  I('plant_cactus', 'plant', 'Cactus', 'Impossible to kill.', 150),
-  I('plant_monstera', 'plant', 'Monstera', 'Big leaves, bigger personality.', 250),
-  I('plant_palm', 'plant', 'Palm', 'A little Vice City in New York.', 650, { level: 3 }),
-  I('bookshelf', 'shelf', 'Bookshelf', 'Half books, half things you found.', 700),
-  I('shelf_vinyl', 'shelf', 'Vinyl wall', 'Every record you ever argued about.', 1300, { level: 5 }),
+  I('tv_box', 'tv', 0),
+  I('tv_crt', 'tv', 500),
+  I('tv_big', 'tv', 3500, { achievement: 'heist' }),
+  I('couch_thrift', 'sofa', 600),
+  I('sofa_velvet', 'sofa', 2500, { achievement: 'romance' }),
+  I('sofa_corner', 'sofa', 3800, { level: 7 }),
+  I('rug_neon', 'rug', 400),
+  I('rug_persian', 'rug', 1500, { achievement: 'date' }),
+  I('table_crate', 'table', 150),
+  I('table_glass', 'table', 650),
+  I('bulb', 'light', 0),
+  I('lamp_lava', 'light', 300),
+  I('lamp_arc', 'light', 900),
+  I('plant_cactus', 'plant', 150),
+  I('plant_monstera', 'plant', 250),
+  I('plant_palm', 'plant', 650, { level: 3 }),
+  I('bookshelf', 'shelf', 700),
+  I('shelf_vinyl', 'shelf', 1300, { level: 5 }),
   // game corner
-  I('ping_pong', 'games', 'Ping-pong table', 'First to eleven does the dishes.', 1800),
-  I('pool_table', 'games', 'Pool table', 'Green felt, low lamp, big talk.', 4500, { level: 6 }),
-  I('pinball', 'arcade', 'Pinball machine', 'Tilt at your own risk.', 3500, { level: 7 }),
-  I('arcade', 'arcade', 'Arcade cabinet', 'Sea Battle, 8-Ball and Skyline. Tap to play.', 5000, { level: 10 }),
-  I('record_player', 'music', 'Record player', 'Tap it for a song.', 900, { achievement: 'streak3' }),
-  I('jukebox', 'music', 'Jukebox', 'Bubbles, chrome and one more song.', 3000, { level: 8 }),
-  I('bar_cart', 'bar', 'Bar cart', 'Two glasses and something golden.', 800),
-  I('home_bar', 'bar', 'Home bar', 'Stools, a counter and a neon glow.', 2400, { level: 5 }),
-  I('piggy', 'safe', 'Piggy bank', 'Your first $5,000 saved.', 200, { savings: 5000 }),
-  I('safe_gold', 'safe', 'Gold safe', 'Your first $25,000 saved.', 1000, { savings: 25000 }),
+  I('ping_pong', 'games', 1800),
+  I('pool_table', 'games', 4500, { level: 6 }),
+  I('pinball', 'arcade', 3500, { level: 7 }),
+  I('arcade', 'arcade', 5000, { level: 10 }),
+  I('record_player', 'music', 900, { achievement: 'streak3' }),
+  I('jukebox', 'music', 3000, { level: 8 }),
+  I('bar_cart', 'bar', 800),
+  I('home_bar', 'bar', 2400, { level: 5 }),
+  I('piggy', 'safe', 200, { savings: 5000 }),
+  I('safe_gold', 'safe', 1000, { savings: 25000 }),
 ];
 
 export const itemByKey = (key: string) => ROOM_ITEMS.find((i) => i.key === key);
@@ -111,9 +122,10 @@ export function roomLayout(world: World): Record<Slot, RoomItemDef | null> {
 }
 
 export function needLabel(need: Need): string {
-  if ('level' in need) return `Reach level ${need.level}`;
-  if ('savings' in need) return `Save ${formatCash(need.savings)} together`;
-  return `Unlock “${achievementTitle(need.achievement)}”`;
+  const t = tr().room;
+  if ('level' in need) return fill(t.needLevel, { n: need.level });
+  if ('savings' in need) return fill(t.needSavings, { amt: formatCash(need.savings) });
+  return fill(t.needAch, { title: achievementTitle(need.achievement) });
 }
 
 export function unlockStatus(item: RoomItemDef, world: World, now = Date.now()): { open: boolean; reason?: string } {
@@ -128,10 +140,10 @@ export function unlockStatus(item: RoomItemDef, world: World, now = Date.now()):
 }
 
 export function canBuy(item: RoomItemDef, world: World, userId: string, now = Date.now()): { ok: boolean; reason?: string } {
-  if (item.starter) return { ok: false, reason: 'Already in the room' };
-  if ((world.room ?? []).some((r) => r.item_key === item.key)) return { ok: false, reason: 'Already yours' };
+  if (item.starter) return { ok: false, reason: tr().room.alreadyIn };
+  if ((world.room ?? []).some((r) => r.item_key === item.key)) return { ok: false, reason: tr().room.alreadyYours };
   const u = unlockStatus(item, world, now);
   if (!u.open) return { ok: false, reason: u.reason };
-  if (playerTotals(world, userId, now).cash < item.price) return { ok: false, reason: `Not enough mission cash (${formatCash(item.price)})` };
+  if (playerTotals(world, userId, now).cash < item.price) return { ok: false, reason: fill(tr().room.notEnough, { amt: formatCash(item.price) }) };
   return { ok: true };
 }

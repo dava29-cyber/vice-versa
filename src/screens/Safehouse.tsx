@@ -7,7 +7,7 @@ import { confirmAsk } from '../components/Confirm';
 import { usePhotoUrl } from '../components/Photo';
 import { useBusy } from '../lib/useBusy';
 import { sfx } from '../lib/sound';
-import { ROOM_ITEMS, SLOTS, canBuy, roomLayout, unlockStatus, type RoomItemDef, type Slot } from '../game/room';
+import { ROOM_ITEMS, SLOTS, canBuy, roomLayout, slotName, unlockStatus, type RoomItemDef, type Slot } from '../game/room';
 import { achievementsFor } from '../game/achievements';
 import { daysTogether, playerIds, playerTotals } from '../game/stats';
 import { savingsTotal } from '../game/savings';
@@ -16,13 +16,9 @@ import { formatMoney } from '../game/money';
 import { SLOT_ANCHOR, buildRoom, itemThumb, renderRoom, timeOfDay, type RoomState, type TimeOfDay } from '../art/safehouse3d';
 import type { Rendered } from '../art/voxel';
 import type { World } from '../game/types';
+import { fill, intl, plural, pushText, tr, useT } from '../i18n';
+import { capFirst, fmtClock, fmtNum, fmtShortDay } from '../i18n/format';
 
-const SLOT_NAMES: Record<Slot, string> = {
-  bed: 'Bed', nightstand: 'Nightstand', wall: 'Bedroom wall', curtains: 'Window', closet: 'Closet', pet: 'Pet',
-  kitchen: 'Kitchen', fridge: 'Fridge', coffee: 'Coffee', dining: 'Dining', greenery: 'Kitchen plant', neon: 'Neon sign', aquarium: 'Aquarium',
-  tv: 'TV', sofa: 'Sofa', rug: 'Rug', table: 'Coffee table', light: 'Lamp', plant: 'Plant', shelf: 'Shelf',
-  games: 'Game table', arcade: 'Arcade', music: 'Music', bar: 'Bar', safe: 'Savings',
-};
 const HINT_KEY = 'vv-safehouse-hint';
 const T = 6;
 type Fixed = 'window' | 'trophies' | 'photo' | 'calendar';
@@ -32,6 +28,7 @@ type Caption = { title: string; text: string; slot?: Slot };
 
 /** The couple's shared flat as a voxel diorama: drag, pinch, turn it around, tap things. */
 export function Safehouse() {
+  const t = useT();
   const s = useStore();
   const { world, session, me, partner } = s;
   const uid = session?.userId ?? '';
@@ -80,34 +77,34 @@ export function Safehouse() {
   const tapFixed = (what: Fixed) => {
     sfx.tap();
     if (what === 'window') {
-      const t = new Date().toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
-      setCaption({ title: 'The view', text: `${t} in New York. ${realTod === 'night' ? 'The city never sleeps.' : realTod === 'sunset' ? 'Golden hour over Midtown.' : realTod === 'dawn' ? 'First light over the river.' : 'Somewhere out there, it is a sunny afternoon.'}` });
+      const ny = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+      setCaption({ title: t.room.view, text: `${fill(t.room.inNY, { time: fmtClock(ny) })} ${realTod === 'night' ? t.room.night : realTod === 'sunset' ? t.room.sunset : realTod === 'dawn' ? t.room.dawn : t.room.day}` });
     } else if (what === 'trophies') {
-      setCaption({ title: 'Trophy shelf', text: trophies ? `${trophies} ${trophies === 1 ? 'trophy' : 'trophies'} between you. Every achievement lands here.` : 'Empty for now. Every achievement either of you unlocks lands here.' });
+      setCaption({ title: t.room.trophyShelf, text: trophies ? plural(t.room.trophies, trophies) : t.room.trophiesEmpty });
     } else if (what === 'photo') {
-      setCaption({ title: 'Latest memory', text: memory ? `“${memory.title}”, ${new Date(memory.completed_at ?? '').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}. Every proof photo is in Phone › Memories.` : 'Your next proof photo goes in this frame.' });
+      setCaption({ title: t.room.latestMemory, text: memory ? fill(t.room.memoryText, { title: memory.title, date: fmtShortDay(memory.completed_at ?? memory.updated_at) }) : t.room.memoryEmpty });
     } else {
       const d = daysTogether(world.crew.started_on);
-      setCaption({ title: 'Calendar', text: d != null ? `Day ${d.toLocaleString()} together.` : 'Add the day you got together in Phone › Edit profile.' });
+      setCaption({ title: t.jobs.calendar, text: d != null ? fill(t.room.dayTogether, { n: fmtNum(d) }) : t.room.addDay });
     }
   };
 
   const tapItem = (def: RoomItemDef) => {
     if (decorating) { setShop(def.slot); return; }
     const by = boughtBy(def.key);
-    const credit = by ? ` Bought by ${by}.` : '';
-    if (def.slot === 'light') { sfx.click(); setLights((l) => !l); setCaption({ title: def.name, text: `${lightsOn ? 'Lights off.' : 'Lights on.'}${credit}`, slot: def.slot }); return; }
-    if (def.slot === 'tv') { sfx.click(); setTv((t) => !t); setCaption({ title: def.name, text: `${tvOn ? 'Off.' : def.key === 'tv_box' ? 'It still works, sort of.' : 'On.'} ${def.blurb}${credit}`, slot: def.slot }); return; }
+    const credit = by ? ` ${fill(t.room.boughtBy, { name: by })}.` : '';
+    if (def.slot === 'light') { sfx.click(); setLights((l) => !l); setCaption({ title: def.name, text: `${lightsOn ? t.room.lightsOff : t.room.lightsOn}${credit}`, slot: def.slot }); return; }
+    if (def.slot === 'tv') { sfx.click(); setTv((on) => !on); setCaption({ title: def.name, text: `${tvOn ? t.room.tvOff : def.key === 'tv_box' ? t.room.tvBox : t.room.tvOn} ${def.blurb}${credit}`, slot: def.slot }); return; }
     if (def.slot === 'music') {
       if (!musicOn) { sfx.record(); setMusic(true); setTimeout(() => setMusic(false), 3600); }
-      setCaption({ title: def.name, text: `Now playing: “Late Night in the Village”.${credit}`, slot: def.slot });
+      setCaption({ title: def.name, text: `${t.room.nowPlaying}${credit}`, slot: def.slot });
       return;
     }
     sfx.tap();
     // the arcade machines open the arcade; the pool table racks up a game of 8-Ball
     if (def.slot === 'arcade') { s.openArcade({ view: 'hub' }); return; }
     if (def.key === 'pool_table') { s.openArcade({ view: 'start', game: 'pool' }); return; }
-    if (def.slot === 'safe') { setCaption({ title: def.name, text: `Saved together: ${formatMoney(savingsTotal(world.savings))}.${credit}`, slot: def.slot }); return; }
+    if (def.slot === 'safe') { setCaption({ title: def.name, text: `${fill(t.room.savedTogether, { amt: formatMoney(savingsTotal(world.savings)) })}${credit}`, slot: def.slot }); return; }
     setCaption({ title: def.name, text: `${def.blurb}${credit}`, slot: def.slot });
   };
 
@@ -125,18 +122,18 @@ export function Safehouse() {
   const hintSeen = (() => { try { return !!localStorage.getItem(HINT_KEY); } catch { return true; } })();
   const things = [
     ...SLOTS.filter((sl) => layout[sl]).map((sl) => ({ id: sl, key: layout[sl]!.key, label: layout[sl]!.name, p: SLOT_ANCHOR[sl] })),
-    ...(Object.keys(FIXED) as Fixed[]).map((f) => ({ id: f, key: f, label: { window: 'The window', trophies: 'Trophy shelf', photo: 'Latest memory', calendar: 'Calendar' }[f], p: FIXED[f] })),
+    ...(Object.keys(FIXED) as Fixed[]).map((f) => ({ id: f, key: f, label: { window: t.room.window, trophies: t.room.trophyShelf, photo: t.room.latestMemory, calendar: t.jobs.calendar }[f], p: FIXED[f] })),
   ];
 
   return (
-    <div className="safehouse" role="dialog" aria-modal="true" aria-label="Safehouse">
+    <div className="safehouse" role="dialog" aria-modal="true" aria-label={t.map.safehouse}>
       <div className="safehouse-top">
-        <button className="icon-btn" aria-label="Back" onClick={() => s.openSafehouse(false)}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} /></button>
+        <button className="icon-btn" aria-label={t.common.back} onClick={() => s.openSafehouse(false)}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} /></button>
         <div className="grow">
-          <div className="display safehouse-title">Safehouse</div>
+          <div className="display safehouse-title">{t.map.safehouse}</div>
           <div className="hud dim" style={{ fontSize: 12 }}>{me.name}{partner ? ` & ${partner.name}` : ''} · {world.crew.name}</div>
         </div>
-        <span className="cash safehouse-cash" aria-label="Your mission cash">{formatCash(cash)}</span>
+        <span className="cash safehouse-cash" aria-label={t.room.cashAria}>{formatCash(cash)}</span>
       </div>
 
       <RoomView view={view} tod={tod} showHint={!hintSeen}
@@ -145,18 +142,18 @@ export function Safehouse() {
         overlay={<>
           {ping && <span key={ping.n} className="room-ping" style={{ left: `${(ping.x / view.W) * 100}%`, top: `${(ping.y / view.H) * 100}%` }} aria-hidden="true" />}
           {decorating && SLOTS.filter((sl) => !layout[sl]).map((sl) => (
-            <button key={sl} className="room-marker" style={at(SLOT_ANCHOR[sl])} data-slot={sl} aria-label={`Add: ${SLOT_NAMES[sl]}`}
+            <button key={sl} className="room-marker" style={at(SLOT_ANCHOR[sl])} data-slot={sl} aria-label={fill(t.room.addSlot, { slot: slotName(sl) })}
               onClick={(e) => { e.stopPropagation(); sfx.tap(); setShop(sl); }}>+</button>
           ))}
         </>}>
         <div className="room-turn">
-          <button className="icon-btn sm" aria-label="Turn the room left" onClick={() => { sfx.click(); setRot((r) => (r + 3) % 4); }}><Icon name="chevron" size={16} style={{ transform: 'rotate(180deg)' }} /></button>
-          <button className="icon-btn sm" aria-label="Turn the room right" onClick={() => { sfx.click(); setRot((r) => (r + 1) % 4); }}><Icon name="chevron" size={16} /></button>
+          <button className="icon-btn sm" aria-label={t.room.turnLeft} onClick={() => { sfx.click(); setRot((r) => (r + 3) % 4); }}><Icon name="chevron" size={16} style={{ transform: 'rotate(180deg)' }} /></button>
+          <button className="icon-btn sm" aria-label={t.room.turnRight} onClick={() => { sfx.click(); setRot((r) => (r + 1) % 4); }}><Icon name="chevron" size={16} /></button>
         </div>
       </RoomView>
 
       {/* the same things as a list, for screen readers and keyboards */}
-      <ul className="sr-only" aria-label="In the safehouse">
+      <ul className="sr-only" aria-label={t.room.inSafehouse}>
         {things.map((t) => {
           const p = at(t.p);
           return <li key={t.id}><button data-item={t.key} data-at={`${p.left},${p.top}`} onClick={() => tapOwner(t.id)}>{t.label}</button></li>;
@@ -169,16 +166,16 @@ export function Safehouse() {
             <div className="hud" style={{ fontSize: 16, color: '#fff' }}>{caption.title}</div>
             <div className="dim" style={{ fontSize: 14 }}>{caption.text}</div>
           </div>
-          {caption.slot && <button className="btn sm ghost" onClick={() => { setShop(caption.slot!); setCaption(null); }}>Change</button>}
-          <button className="icon-btn sm" aria-label="Close" onClick={() => setCaption(null)}><Icon name="x" size={16} /></button>
+          {caption.slot && <button className="btn sm ghost" onClick={() => { setShop(caption.slot!); setCaption(null); }}>{t.room.change}</button>}
+          <button className="icon-btn sm" aria-label={t.common.close} onClick={() => setCaption(null)}><Icon name="x" size={16} /></button>
         </div>
       )}
 
       <div className="safehouse-bottom">
         {decorating ? (
           <>
-            <div className="hud dim grow" style={{ fontSize: 13 }}>Tap + or anything to change it</div>
-            <button className="btn primary" onClick={() => setDecorating(false)}>Done</button>
+            <div className="hud dim grow" style={{ fontSize: 13 }}>{t.room.decorateHint}</div>
+            <button className="btn primary" onClick={() => setDecorating(false)}>{t.common.done}</button>
           </>
         ) : (
           <>
@@ -285,7 +282,7 @@ function RoomView({ view, tod, children, overlay, onFirstMove, onTap, showHint }
     holder.current?.replaceChildren(view.canvas);
     view.canvas.className = 'room-canvas';
     view.canvas.setAttribute('role', 'img');
-    view.canvas.setAttribute('aria-label', 'Your safehouse');
+    view.canvas.setAttribute('aria-label', tr().room.canvasAria);
     const s = v.current;
     if (s.W !== view.W || s.H !== view.H) { s.W = view.W; s.H = view.H; apply(); }
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -402,7 +399,7 @@ function RoomView({ view, tod, children, overlay, onFirstMove, onTap, showHint }
         {overlay}
       </div>
       {children}
-      {hint && <div className="room-hint hud" aria-hidden="true">Drag · Pinch to zoom · Tap things</div>}
+      {hint && <div className="room-hint hud" aria-hidden="true">{tr().room.roomHint}</div>}
     </div>
   );
 }
@@ -410,6 +407,7 @@ function RoomView({ view, tod, children, overlay, onFirstMove, onTap, showHint }
 // ─── the shop ───
 
 function RoomShop({ world, uid, slot, onClose }: { world: World; uid: string; slot: Slot | 'all'; onClose: () => void }) {
+  const t = useT();
   const s = useStore();
   const [, guard] = useBusy();
   const [filter, setFilter] = useState<Slot | 'all'>(slot);
@@ -420,34 +418,39 @@ function RoomShop({ world, uid, slot, onClose }: { world: World; uid: string; sl
   const partnerId = playerIds(world).find((id) => id !== uid);
 
   const buy = (def: RoomItemDef) => guard(async () => {
-    if (!(await confirmAsk({ title: `Buy the ${def.name.toLowerCase()}?`, body: `${formatCash(def.price)} of your mission cash. It goes straight into the room.`, ok: 'Buy', tone: 'primary' }))) return;
-    const ok = await s.run(async () => { await backend.buyRoomItem(def.key); return true; }, `${def.name} delivered to the safehouse`);
+    if (!(await confirmAsk({ title: fill(t.room.buyTitle, { item: def.name.toLocaleLowerCase(intl()) }), body: fill(t.room.buyBody, { amt: formatCash(def.price) }), ok: t.phone.buy, tone: 'primary' }))) return;
+    const ok = await s.run(async () => { await backend.buyRoomItem(def.key); return true; }, fill(t.room.delivered, { item: def.name }));
     if (!ok) return;
     sfx.cash();
-    if (partnerId) void backend.notify(partnerId, '🏠 New in the safehouse', `${s.me?.name ?? 'Your partner'} got the ${def.name.toLowerCase()}. Come see.`);
+    // in the partner's language: "{name} got the record player" · "Проигрыватель уже в убежище (Дэвид)"
+    const who = s.me?.name;
+    if (partnerId) s.notify(partnerId, (d) => {
+      const [title, body] = pushText(d.push.safehouseNew, { name: who ?? d.common.partner, item: (d.room.items as Record<string, { name: string }>)[def.key]?.name.toLocaleLowerCase() ?? def.key });
+      return [title, capFirst(body)];
+    });
   });
   const place = (key: string, placed: boolean) => guard(async () => {
-    await s.run(() => backend.placeRoomItem(key, placed), placed ? 'In the room' : 'Put away');
+    await s.run(() => backend.placeRoomItem(key, placed), placed ? t.room.inRoom : t.room.putAwayToast);
   });
 
   return (
     <Sheet onClose={onClose} tall>
       <div className="sheet-body room-shop">
         <div className="row" style={{ alignItems: 'baseline' }}>
-          <div className="display grow" style={{ fontSize: 30 }}>{filter === 'all' ? 'Safehouse shop' : SLOT_NAMES[filter]}</div>
+          <div className="display grow" style={{ fontSize: 30 }}>{filter === 'all' ? t.room.shopTitle : slotName(filter)}</div>
           <span className="cash">{formatCash(cash)}</span>
         </div>
-        <p className="dim" style={{ margin: '4px 0 10px' }}>Paid with your mission cash. Some things open with a level, an achievement or your savings.</p>
+        <p className="dim" style={{ margin: '4px 0 10px' }}>{t.room.shopHint}</p>
         <div className="chips room-shop-filter">
-          <button className={`chip ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>All</button>
-          {SLOTS.map((sl) => <button key={sl} className={`chip ${filter === sl ? 'on' : ''}`} onClick={() => setFilter(sl)}>{SLOT_NAMES[sl]}</button>)}
+          <button className={`chip ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>{t.room.all}</button>
+          {SLOTS.map((sl) => <button key={sl} className={`chip ${filter === sl ? 'on' : ''}`} onClick={() => setFilter(sl)}>{slotName(sl)}</button>)}
         </div>
         {slots.map((sl) => {
           const items = ROOM_ITEMS.filter((i) => i.slot === sl);
           const placedPurchase = world.room.some((r) => r.placed && items.some((i) => i.key === r.item_key));
           return (
             <div key={sl}>
-              {filter === 'all' && <div className="section-title">{SLOT_NAMES[sl]}</div>}
+              {filter === 'all' && <div className="section-title">{slotName(sl)}</div>}
               <div className="col" style={{ gap: 8 }}>
                 {items.map((def) => {
                   const mine = owned.get(def.key);
@@ -456,12 +459,12 @@ function RoomShop({ world, uid, slot, onClose }: { world: World; uid: string; sl
                   const can = canBuy(def, world, uid);
                   let action: ReactNode;
                   if (def.starter) {
-                    action = inRoom ? <span className="hud room-state">In the room</span>
-                      : <button className="btn sm ghost" onClick={() => { const cur = world.room.find((r) => r.placed && items.some((i) => i.key === r.item_key)); if (cur) place(cur.item_key, false); }}>Put back</button>;
+                    action = inRoom ? <span className="hud room-state">{t.room.inRoom}</span>
+                      : <button className="btn sm ghost" onClick={() => { const cur = world.room.find((r) => r.placed && items.some((i) => i.key === r.item_key)); if (cur) place(cur.item_key, false); }}>{t.room.putBack}</button>;
                   } else if (mine) {
                     action = inRoom
-                      ? <button className="btn sm ghost" onClick={() => place(def.key, false)}>Put away</button>
-                      : <button className="btn sm primary" onClick={() => place(def.key, true)}>Place</button>;
+                      ? <button className="btn sm ghost" onClick={() => place(def.key, false)}>{t.room.putAway}</button>
+                      : <button className="btn sm primary" onClick={() => place(def.key, true)}>{t.room.place}</button>;
                   } else if (!lock.open) {
                     action = <span className="hud room-lock"><Icon name="lock" size={13} /> {lock.reason}</span>;
                   } else {
@@ -473,14 +476,14 @@ function RoomShop({ world, uid, slot, onClose }: { world: World; uid: string; sl
                       <div className="grow" style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 600 }}>{def.name}{inRoom && !def.starter ? <span className="room-tick"> ✓</span> : null}</div>
                         <div className="dim" style={{ fontSize: 13 }}>{def.blurb}</div>
-                        {mine && <div className="hud mute" style={{ fontSize: 11 }}>Bought by {world.profiles.find((p) => p.id === mine.bought_by)?.name}</div>}
+                        {mine && <div className="hud mute" style={{ fontSize: 11 }}>{fill(t.room.boughtBy, { name: world.profiles.find((p) => p.id === mine.bought_by)?.name ?? t.common.partner })}</div>}
                         {!mine && lock.open && !can.ok && !def.starter && <div className="hud mute" style={{ fontSize: 11 }}>{can.reason}</div>}
                       </div>
                       {action}
                     </div>
                   );
                 })}
-                {!placedPurchase && !items.some((i) => i.starter) && <div className="hud mute" style={{ fontSize: 12 }}>This spot is empty.</div>}
+                {!placedPurchase && !items.some((i) => i.starter) && <div className="hud mute" style={{ fontSize: 12 }}>{t.room.spotEmpty}</div>}
               </div>
             </div>
           );

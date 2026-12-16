@@ -89,3 +89,18 @@ describe('the server catalog', () => {
     expect(rows).toEqual(ROOM_ITEMS.map((i) => `${i.key} ${i.slot} ${i.price} ${need(i.need)}`));
   });
 });
+
+describe('room items in the reader\'s language', () => {
+  it('names, blurbs, slots and reasons follow the language', async () => {
+    const { setLang } = await import('../i18n');
+    const { slotName, needLabel } = await import('./room');
+    expect(itemByKey('piggy')!.blurb).toBe('Your first $5,000 saved.');
+    await setLang('ru');
+    expect(itemByKey('record_player')!.name).toBe('Проигрыватель');
+    expect(itemByKey('piggy')!.blurb).toBe('Ваши первые 5 000 $ накоплений.');
+    expect(slotName('wall')).toBe('Стена спальни');
+    expect(needLabel({ level: 5 })).toBe('Достигни уровня 5');
+    await setLang('en');
+    expect(itemByKey('record_player')!.name).toBe('Record player');
+  });
+});
