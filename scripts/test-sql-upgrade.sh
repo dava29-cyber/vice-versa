@@ -14,7 +14,7 @@ as_pg "$PGBIN/pg_ctl -D $DIR/data -o '-k $DIR -p 5498 -c listen_addresses=' -l $
 PSQL="psql -h $DIR -p 5498 -U postgres -q -v ON_ERROR_STOP=1 -d t"
 apply_new() {
   if [ "${MIGRATIONS:-}" = 1 ]; then
-    for f in ${MIGRATION_FILES:-supabase/migrations/2026-12-16-privacy.sql supabase/migrations/2026-12-17-finance.sql supabase/migrations/2026-12-17-planner.sql}; do $PSQL -f "$f"; done
+    for f in ${MIGRATION_FILES:-supabase/migrations/2026-12-16-privacy.sql supabase/migrations/2026-12-17-finance.sql supabase/migrations/2026-12-17-planner.sql supabase/migrations/2026-12-17-future.sql supabase/migrations/2026-12-17-decisions.sql}; do $PSQL -f "$f"; done
   else
     $PSQL -f supabase/schema.sql
   fi

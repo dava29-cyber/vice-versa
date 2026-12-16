@@ -45,9 +45,16 @@ describe('download my data', () => {
     expect(JSON.stringify(out)).not.toContain('Kyiv');
     expect((out.missions as { title: string }[])[0].title).toBe('Breakfast');
     for (const k of ['crew', 'money', 'savings', 'places', 'events', 'gifts', 'shop', 'purchases', 'room', 'games', 'dailies',
-      'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves', 'tasks', 'task_lists']) {
+      'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves', 'tasks', 'task_lists', 'future_goals', 'decisions', 'decision_options']) {
       expect(out).toHaveProperty(k);
     }
+  });
+
+  it('includes my answers to our decisions, not my partner\'s (even once both are in)', () => {
+    const answer = (user_id: string) => ({ id: 'a-' + user_id, crew_id: 'c1', decision_id: 'd1', user_id, scores: {}, priorities: 'P-' + user_id, concerns: '', compromise: '',
+      max_cost: null, submitted_at: '2026-12-01T00:00:00Z', created_at: '', updated_at: '' });
+    const out = exportMine(mkWorld({ decisionAnswers: [answer(A), answer(B)] }), A) as { decision_answers: { user_id: string }[] };
+    expect(out.decision_answers.map((a) => a.user_id)).toEqual([A]);
   });
 });
 

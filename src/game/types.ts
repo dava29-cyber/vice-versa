@@ -322,6 +322,12 @@ export interface World {
   /** Shared Life Planner */
   tasks: Task[];
   lists: TaskList[];
+  /** Future Together */
+  futures: FutureGoal[];
+  decisions: Decision[];
+  decisionOptions: DecisionOption[];
+  /** your own answers, and your partner's once you have both answered */
+  decisionAnswers: DecisionAnswer[];
 }
 
 /** Shared Life Planner: to-dos, chores that come back, and shopping lists. */
@@ -362,6 +368,69 @@ export interface Task {
   last_done_on: string | null;
   last_done_by: string | null;
   mission_id: string | null;
+  /** a milestone of this Future Together goal */
+  goal_id?: string | null;
   created_at: string;
   updated_at: string;
 }
+
+/** Future Together: a bigger goal of the couple. Milestones are to-dos (Task.goal_id); the money part is a shared savings goal. */
+export interface FutureGoal {
+  id: string;
+  crew_id: string;
+  created_by: string;
+  title: string;
+  note: string;
+  icon: string;
+  target_day: string | null;
+  savings_goal_id: string | null;
+  done_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export const FUTURE_ICONS = ['star', 'home', 'plane', 'heart', 'baby', 'paw', 'car', 'school', 'briefcase', 'gem', 'sparkles', 'dumbbell'];
+
+/** Decision Center: deciding something together. Each partner answers privately; both see both once both are in. */
+export interface Decision {
+  id: string;
+  crew_id: string;
+  created_by: string;
+  title: string;
+  note: string;
+  due_day: string | null;
+  /** who has sent their answer (kept by the server) */
+  answered: string[];
+  final_option_id: string | null;
+  final_note: string;
+  decided_at: string | null;
+  decided_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface DecisionOption {
+  id: string;
+  crew_id: string;
+  decision_id: string;
+  created_by: string;
+  title: string;
+  note: string;
+  cost: number | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface DecisionAnswer {
+  id: string;
+  crew_id: string;
+  decision_id: string;
+  user_id: string;
+  /** option id -> 1 (not for me) .. 5 (love it) */
+  scores: Record<string, number>;
+  priorities: string;
+  concerns: string;
+  compromise: string;
+  max_cost: number | null;
+  submitted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export const SCORES = [1, 2, 3, 4, 5] as const;

@@ -750,6 +750,110 @@ delete from public.missions where title = 'Operation Landlord';
 do $$ begin assert (select mission_id is null from public.tasks where title = 'Call the landlord'), 'the to-do outlives its mission'; end $$;
 set role authenticated;
 
+-- ── future together: shared goals, milestones are to-dos, money is a shared savings goal ──
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.savings_goals (crew_id, user_id, owner, title, target) values ((select id from code_holder), auth.uid(), null, 'Deposit', 15000);
+insert into public.future_goals (crew_id, created_by, title, note, icon, target_day, savings_goal_id)
+  values ((select id from code_holder), auth.uid(), 'Our own place', 'Two bedrooms, near the park', 'home', '2028-06-01', (select id from public.savings_goals where title = 'Deposit'));
+insert into public.tasks (crew_id, created_by, title, assignee, due_day, goal_id) values
+  ((select id from code_holder), auth.uid(), 'Get pre-approved', :A, '2027-09-01', (select id from public.future_goals where title = 'Our own place')),
+  ((select id from code_holder), auth.uid(), 'Pick three neighbourhoods', :S, null, (select id from public.future_goals where title = 'Our own place'));
+select pg_temp.refused($$insert into public.future_goals (crew_id, created_by, title) values ((select id from code_holder), '22222222-2222-2222-2222-222222222222', 'x')$$, 'a goal in the partner''s name');
+select pg_temp.refused($$insert into public.future_goals (crew_id, created_by, title) values ((select id from code_holder), auth.uid(), '')$$, 'an empty goal');
+select pg_temp.refused($$insert into public.future_goals (crew_id, created_by, title, savings_goal_id) values ((select id from code_holder), auth.uid(), 'x', (select id from public.savings_goals where title = 'Deposit'))$$, 'one savings goal for two goals');
+select pg_temp.refused($$insert into public.future_goals (crew_id, created_by, title, savings_goal_id) values ((select id from code_holder), auth.uid(), 'x', (select id from public.savings_goals where title = 'New laptop'))$$, 'someone''s own savings goal as the money part');
+select pg_temp.refused($$insert into public.future_goals (crew_id, created_by, title, icon) values ((select id from code_holder), auth.uid(), 'x', '<script>')$$, 'an icon that is not a name');
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, list_id, title, goal_id) values ((select id from code_holder), auth.uid(), null, 'x', '00000000-0000-0000-0000-000000000000')$$, 'a milestone of no goal');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+update public.future_goals set target_day = '2028-09-01' where title = 'Our own place';
+do $$ begin assert (select target_day from public.future_goals where title = 'Our own place') = '2028-09-01', 'the partner moves the date'; end $$;
+update public.tasks set done_at = now() where title = 'Pick three neighbourhoods';
+do $$ begin assert (select count(*) from public.tasks where goal_id is not null and done_at is not null) = 1, 'a milestone is a to-do she ticks off'; end $$;
+-- another couple sees nothing and cannot attach to it
+set request.jwt.claim.sub = '55555555-5555-5555-5555-555555555555';
+do $$ begin assert (select count(*) from public.future_goals) = 0, 'another couple sees no goals'; end $$;
+select pg_temp.untouched($$update public.future_goals set title = 'x'$$, 'another couple edits our goal');
+reset role;
+create temp table our_goal as select id from public.future_goals where title = 'Our own place';
+grant select on our_goal to authenticated;
+set role authenticated;
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, title, goal_id) values ((select id from other_crew), auth.uid(), 'x', (select id from our_goal))$$, 'a milestone on another couple''s goal');
+-- deleting the goal keeps its milestones as to-dos and the savings goal with its money
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+delete from public.future_goals where title = 'Our own place';
+do $$ begin assert (select count(*) from public.tasks where title in ('Get pre-approved', 'Pick three neighbourhoods') and goal_id is null) = 2
+  and (select count(*) from public.savings_goals where title = 'Deposit') = 1, 'milestones and savings outlive the goal'; end $$;
+
+-- ── decision center: options with costs, private answers shown only when both are in, the final call ──
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.decisions (crew_id, created_by, title, note, due_day) values ((select id from code_holder), auth.uid(), 'Where to live', 'The lease ends in June', '2027-04-01');
+insert into public.decision_options (crew_id, decision_id, created_by, title, cost) values
+  ((select id from code_holder), (select id from public.decisions where title = 'Where to live'), auth.uid(), 'Stay in Brooklyn', 3300),
+  ((select id from code_holder), (select id from public.decisions where title = 'Where to live'), auth.uid(), 'Move to Queens', 2600);
+create temp table dc as select (select id from public.decisions where title = 'Where to live') as d,
+  (select id from public.decision_options where title = 'Stay in Brooklyn') as bk, (select id from public.decision_options where title = 'Move to Queens') as qn;
+select pg_temp.refused($$insert into public.decisions (crew_id, created_by, title) values ((select id from code_holder), '22222222-2222-2222-2222-222222222222', 'x')$$, 'a decision in the partner''s name');
+select pg_temp.refused($$insert into public.decisions (crew_id, created_by, title) values ((select id from code_holder), auth.uid(), ' ')$$, 'a decision without a title');
+select pg_temp.refused($$insert into public.decision_options (crew_id, decision_id, created_by, title, cost) values ((select id from code_holder), (select d from dc), auth.uid(), 'x', -1)$$, 'a negative cost');
+select pg_temp.refused($$update public.decisions set answered = array[auth.uid()] where id = (select d from dc)$$, 'write who has answered');
+-- Alex answers: a draft first, then sends it (the server stamps when)
+insert into public.decision_answers (crew_id, decision_id, user_id, scores, priorities, concerns, compromise)
+  values ((select id from code_holder), (select d from dc), auth.uid(), jsonb_build_object((select bk from dc)::text, 5, (select qn from dc)::text, 2), 'A short commute', 'Moving costs', 'Queens if it has a yard');
+select pg_temp.refused($$update public.decision_answers set scores = jsonb_build_object((select bk from dc)::text, 6) where user_id = auth.uid()$$, 'a score of 6');
+select pg_temp.refused($$update public.decision_answers set scores = jsonb_build_object((select bk from dc)::text, 'love') where user_id = auth.uid()$$, 'a score that is not a number');
+select pg_temp.refused($$insert into public.decision_answers (crew_id, decision_id, user_id) values ((select id from code_holder), (select d from dc), '22222222-2222-2222-2222-222222222222')$$, 'an answer in the partner''s name');
+do $$ begin assert (select cardinality(answered) from public.decisions where title = 'Where to live') = 0, 'a draft is not an answer'; end $$;
+update public.decision_answers set submitted_at = '2000-01-01' where user_id = auth.uid();
+do $$ begin assert (select submitted_at > now() - interval '1 minute' from public.decision_answers where user_id = auth.uid()), 'sent now, whatever the phone says';
+  assert (select answered = array[auth.uid()] from public.decisions where title = 'Where to live'), 'the decision notes who has answered'; end $$;
+-- before Sam answers: Sam sees that Alex has answered, not what
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from public.decision_answers) = 0, 'the partner cannot read an answer before sending theirs';
+  assert (select cardinality(answered) = 1 from public.decisions where title = 'Where to live'), '…but sees that it was sent';
+  assert not public.decision_revealed((select d from dc)), 'not revealed yet'; end $$;
+select pg_temp.untouched($$update public.decision_answers set priorities = 'x'$$, 'the partner edits my answer');
+select pg_temp.untouched($$delete from public.decision_answers$$, 'the partner deletes my answer');
+insert into public.decision_options (crew_id, decision_id, created_by, title, cost) values ((select id from code_holder), (select d from dc), auth.uid(), 'Rent in Jersey City', 2400);
+insert into public.decision_answers (crew_id, decision_id, user_id, scores, max_cost)
+  values ((select id from code_holder), (select d from dc), auth.uid(), jsonb_build_object((select bk from dc)::text, 3, (select qn from dc)::text, 4), 3000);
+do $$ begin assert (select count(*) from public.decision_answers) = 1 and not public.decision_revealed((select d from dc)), 'Sam''s draft reveals nothing'; end $$;
+update public.decision_answers set submitted_at = now() where user_id = auth.uid();
+do $$ begin assert public.decision_revealed((select d from dc)) and (select count(*) from public.decision_answers) = 2, 'both in: both answers are visible'; end $$;
+-- once both are in, the answers stay as they are
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (select count(*) from public.decision_answers) = 2, 'Alex sees both too'; end $$;
+select pg_temp.refused($$update public.decision_answers set priorities = 'changed my mind' where user_id = auth.uid()$$, 'changing an answer after both are in');
+select pg_temp.untouched($$delete from public.decision_answers where user_id = auth.uid()$$, 'taking an answer back after both are in');
+-- the final call: one of this decision's options, stamped with who and when
+insert into public.decisions (crew_id, created_by, title) values ((select id from code_holder), auth.uid(), 'Name the dog');
+insert into public.decision_options (crew_id, decision_id, created_by, title) values ((select id from code_holder), (select id from public.decisions where title = 'Name the dog'), auth.uid(), 'Biscuit');
+select pg_temp.refused($$update public.decisions set final_option_id = (select id from public.decision_options where title = 'Biscuit') where title = 'Where to live'$$, 'an option of another decision');
+update public.decisions set final_option_id = (select qn from dc), final_note = 'Cheaper, and closer to Sam''s work', decided_at = '2000-01-01' where title = 'Where to live';
+do $$ begin assert (select decided_by = auth.uid() and decided_at > now() - interval '1 minute' and final_option_id = (select qn from dc) from public.decisions where title = 'Where to live'), 'decided now, by Alex'; end $$;
+-- before both are in, an answer can change; a score for an option deleted since is dropped
+insert into public.decision_answers (crew_id, decision_id, user_id, scores)
+  values ((select id from code_holder), (select id from public.decisions where title = 'Name the dog'), auth.uid(), jsonb_build_object((select id from public.decision_options where title = 'Biscuit')::text, 4));
+delete from public.decision_options where title = 'Biscuit';
+update public.decision_answers set priorities = 'Something short' where decision_id = (select id from public.decisions where title = 'Name the dog');
+do $$ begin assert (select scores = '{}'::jsonb and priorities = 'Something short' from public.decision_answers where decision_id = (select id from public.decisions where title = 'Name the dog')), 'an answer changes before both are in; old scores go'; end $$;
+delete from public.decision_answers where decision_id = (select id from public.decisions where title = 'Name the dog');
+do $$ begin assert (select count(*) from public.decision_answers where decision_id = (select id from public.decisions where title = 'Name the dog')) = 0, 'and can be taken back'; end $$;
+-- another couple sees nothing and cannot add to ours
+set request.jwt.claim.sub = '55555555-5555-5555-5555-555555555555';
+do $$ begin assert (select count(*) from public.decisions) + (select count(*) from public.decision_options) + (select count(*) from public.decision_answers) = 0, 'another couple sees no decisions'; end $$;
+select pg_temp.untouched($$update public.decisions set title = 'x'$$, 'another couple edits our decision');
+select pg_temp.refused($$insert into public.decision_options (crew_id, decision_id, created_by, title) values ((select id from other_crew), (select d from dc), auth.uid(), 'x')$$, 'an option on another couple''s decision');
+select pg_temp.refused($$insert into public.decision_answers (crew_id, decision_id, user_id) values ((select id from other_crew), (select d from dc), auth.uid())$$, 'an answer on another couple''s decision');
+do $$ begin assert not public.decision_revealed((select d from dc)), 'another couple learns nothing from revealed()'; end $$;
+-- deleting a decision takes its options and answers
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+delete from public.decisions where title = 'Where to live';
+reset role;
+do $$ begin assert (select count(*) from public.decision_options where decision_id = (select d from dc)) + (select count(*) from public.decision_answers where decision_id = (select d from dc)) = 0, 'options and answers go with it'; end $$;
+set role authenticated;
+
 -- ── privacy: delete my account ──
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
@@ -783,6 +887,6 @@ select public.delete_my_account();
 reset role;
 do $$ begin assert not exists (select 1 from public.crews where id = (select id from code_holder)), 'the last one out closes the couple'; end $$;
 do $$ begin assert exists (select 1 from auth.users where id = '33333333-3333-3333-3333-333333333333'), 'nobody else touched'; end $$;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 21, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 24, 'realtime tables'; end $$;
 do $$ begin assert (select not pubdelete and pubinsert and pubupdate from pg_publication where pubname = 'supabase_realtime'), 'realtime never broadcasts deletes'; end $$;
 select 'ALL SQL TESTS PASSED' as result;

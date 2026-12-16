@@ -1,11 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
 import type { GameMatch } from '../arcade/types';
-import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World } from '../game/types';
+import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, World } from '../game/types';
 
 const CREW_TABLES = [
   'missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles', 'places', 'gifts', 'savings_snapshots',
-  'room_items', 'game_matches', 'events', 'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves', 'tasks', 'task_lists',
+  'room_items', 'game_matches', 'events', 'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves', 'tasks', 'task_lists', 'future_goals', 'decisions', 'decision_options',
 ] as const;
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
@@ -81,7 +81,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       // one round trip for everything, including the sealed content the server lets only its author read
       // (my own secret missions and surprise gifts)
       const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, games, events, missionSecrets, giftSecrets,
-        categories, budgets, recurring, goals, goalMoves, tasks, lists] = await Promise.all([
+        categories, budgets, recurring, goals, goalMoves, tasks, lists, futures, decisions, decisionOptions, decisionAnswers] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
@@ -104,6 +104,11 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         sb.from('goal_moves').select('*').eq('crew_id', cid).order('day'),
         sb.from('tasks').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('task_lists').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('future_goals').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('decisions').select('*').eq('crew_id', cid).order('created_at'),
+        sb.from('decision_options').select('*').eq('crew_id', cid).order('created_at'),
+        // the server returns your own answers, and your partner's only once you have both answered
+        sb.from('decision_answers').select('*').eq('crew_id', cid),
       ]);
       // Finance 2.0 tables load on their own: before their migration they are simply empty
       const soft = <T,>(r: { data: unknown; error: unknown }, num: (x: T) => T = (x) => x): T[] => (r.error ? [] : ((r.data ?? []) as T[]).map(num));
@@ -141,6 +146,10 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         goalMoves: soft<GoalMove>(goalMoves, (m) => ({ ...m, amount: Number(m.amount) })),
         tasks: soft<Task>(tasks),
         lists: soft<TaskList>(lists),
+        futures: soft<FutureGoal>(futures),
+        decisions: soft<Decision>(decisions),
+        decisionOptions: soft<DecisionOption>(decisionOptions, (o) => ({ ...o, cost: o.cost == null ? null : Number(o.cost) })),
+        decisionAnswers: soft<DecisionAnswer>(decisionAnswers, (a) => ({ ...a, max_cost: a.max_cost == null ? null : Number(a.max_cost) })),
       } as World;
     },
     subscribe(cid, cb) {
@@ -370,6 +379,43 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async deleteList(id) {
       check(await sb.from('task_lists').delete().eq('id', id));
+    },
+    async addFuture(f) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      return (check(await sb.from('future_goals').insert({ ...f, crew_id: cid, created_by: id }).select('id').single()) as { id: string }).id;
+    },
+    async updateFuture(id, patch) {
+      check(await sb.from('future_goals').update(patch).eq('id', id));
+    },
+    async deleteFuture(id) {
+      check(await sb.from('future_goals').delete().eq('id', id));
+    },
+    async addDecision(d) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      return (check(await sb.from('decisions').insert({ ...d, crew_id: cid, created_by: id }).select('id').single()) as { id: string }).id;
+    },
+    async updateDecision(id, patch) {
+      check(await sb.from('decisions').update(patch).eq('id', id));
+    },
+    async deleteDecision(id) {
+      check(await sb.from('decisions').delete().eq('id', id));
+    },
+    async addDecisionOption(o) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      return (check(await sb.from('decision_options').insert({ ...o, crew_id: cid, created_by: id }).select('id').single()) as { id: string }).id;
+    },
+    async updateDecisionOption(id, patch) {
+      check(await sb.from('decision_options').update(patch).eq('id', id));
+    },
+    async deleteDecisionOption(id) {
+      check(await sb.from('decision_options').delete().eq('id', id));
+    },
+    async saveDecisionAnswer(decisionId, a, sent) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      const fields = { ...a, submitted_at: sent ? new Date().toISOString() : null };
+      const mine = check(await sb.from('decision_answers').select('id').eq('decision_id', decisionId).eq('user_id', id).maybeSingle()) as { id: string } | null;
+      if (mine) check(await sb.from('decision_answers').update(fields).eq('id', mine.id));
+      else check(await sb.from('decision_answers').insert({ ...fields, crew_id: cid, decision_id: decisionId, user_id: id }));
     },
 
     async inviteGame(kind, start) {

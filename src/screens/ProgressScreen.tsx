@@ -15,6 +15,11 @@ import { Sheet } from '../components/Sheet';
 import { confirmAsk } from '../components/Confirm';
 import type { Achievement } from '../game/achievements';
 import { fill, pushText, type Dict, useT } from '../i18n';
+import { FutureView } from './FutureView';
+
+type StatsView = 'stats' | 'future';
+const STATS_VIEWS: StatsView[] = ['stats', 'future'];
+const VIEW_ICON: Record<StatsView, string> = { stats: 'stats', future: 'star' };
 
 export function ProgressScreen() {
   const t = useT();
@@ -25,6 +30,11 @@ export function ProgressScreen() {
   const pt = useMemo(() => (world && partner ? playerTotals(world, partner.id) : null), [world, partner]);
   const [whose, setWhose] = useState<'me' | 'partner'>('me');
   const [giftFor_, setGiftFor] = useState<Achievement | null>(null);
+  const [view, setView] = useState<StatsView>(() => {
+    if (/[?&]future\b/.test(location.search)) return 'future';
+    return localStorage.getItem('vv-stats-view') === 'future' ? 'future' : 'stats';
+  });
+  const pickView = (v: StatsView) => { setView(v); localStorage.setItem('vv-stats-view', v); };
   const showPartner = whose === 'partner' && !!partner;
   const achUser = showPartner ? partner!.id : uid;
   const achievements = useMemo(() => (world ? achievementsFor(world, achUser) : []), [world, achUser]);
@@ -43,7 +53,15 @@ export function ProgressScreen() {
 
   return (
     <div className="screen">
-      <div className="screen-header"><h1 className="display">{t.nav.stats}</h1></div>
+      <div className="screen-header"><h1 className="display">{view === 'future' ? t.future.tab : t.nav.stats}</h1></div>
+      <div className="seg view-switch" role="tablist">
+        {STATS_VIEWS.map((v) => (
+          <button key={v} role="tab" aria-selected={view === v} className={`seg-btn hud ${view === v ? 'on' : ''}`} onClick={() => pickView(v)}>
+            <Icon name={VIEW_ICON[v]} size={16} /> {v === 'future' ? t.future.tab : t.nav.stats}
+          </button>
+        ))}
+      </div>
+      {view === 'future' ? <FutureView /> : (<>
 
       <div className="level-hero card rise">
         <div className="row" style={{ alignItems: 'flex-end' }}>
@@ -143,6 +161,7 @@ export function ProgressScreen() {
         })}
       </div>
       {giftFor_ && partner && <GiftSheet a={giftFor_} recipient={partner.id} recipientName={partner.name} onClose={() => setGiftFor(null)} />}
+      </>)}
     </div>
   );
 }

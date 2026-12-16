@@ -23,6 +23,7 @@ import { placeIcon } from '../game/places';
 import { giftState } from '../game/gifts';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { PrivacySheet } from './PrivacySheet';
+import { DecideCard, DecisionCenter } from './DecisionCenter';
 import { setThemePref, THEME_PREFS, useTheme } from '../lib/theme';
 import { levelOf } from '../game/privacy';
 import { RELATIONSHIP_MODES } from '../game/types';
@@ -39,6 +40,7 @@ export function PhoneScreen() {
   const [adding, setAdding] = useState(false);
   const { pref: themePref, theme } = useTheme();
   const [privacy, setPrivacy] = useState(() => new URLSearchParams(location.search).has('privacy'));
+  const [decide, setDecide] = useState(() => new URLSearchParams(location.search).has('decide'));
   const [editing, setEditing] = useState(false);
   const [push, setPush] = useState<PushState>('off');
   const [muted, setMute] = useState(isMuted());
@@ -134,6 +136,9 @@ export function PhoneScreen() {
         </div>
         <Icon name="chevron" />
       </button>
+
+      <DecideCard onOpen={() => setDecide(true)} />
+      {decide && <DecisionCenter onClose={() => setDecide(false)} />}
 
       <div className="section-title">{t.phone.myPlaces}</div>
       <div className="col places">

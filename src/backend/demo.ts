@@ -1,5 +1,5 @@
 import type { Backend } from './types';
-import type { GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World } from '../game/types';
+import type { Decision, DecisionAnswer, DecisionOption, FutureGoal, GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World } from '../game/types';
 import { nextDueAfter } from '../game/planner';
 import { addDays, nextDue } from '../game/finance';
 import { missionRewards } from '../game/progression';
@@ -176,6 +176,79 @@ function seedPlanner(crew_id: string, now: number): Pick<World, 'tasks' | 'lists
   };
 }
 
+/** Two bigger goals for the demo couple: the Japan trip (backed by its savings goal) and a home of their own. */
+function seedFuture(crew_id: string, now: number, goals: SavingsGoal[]): Pick<World, 'futures' | 'tasks'> {
+  const day = (offsetD: number) => dayKey(now + offsetD * 86_400_000);
+  const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
+  const japanSaving = goals.find((g) => g.title === 'Japan trip' && g.owner == null);
+  const japan: FutureGoal = {
+    id: uuid(), crew_id, created_by: DEMO_P2, title: 'Two weeks in Japan', note: 'Tokyo, Kyoto, and one night in a ryokan.', icon: 'plane',
+    target_day: japanSaving?.target_day ?? day(270), savings_goal_id: japanSaving?.id ?? null, done_at: null, created_at: iso(-24 * 60), updated_at: iso(-24 * 60),
+  };
+  const home: FutureGoal = {
+    id: uuid(), crew_id, created_by: DEMO_P1, title: 'Our own place', note: 'Two bedrooms, near a park, a kitchen we both fit in.', icon: 'home',
+    target_day: day(540), savings_goal_id: null, done_at: null, created_at: iso(-24 * 40), updated_at: iso(-24 * 40),
+  };
+  let k = 0;
+  const step = (g: FutureGoal, title: string, p: Partial<Task> = {}): Task => ({
+    id: uuid(), crew_id, created_by: g.created_by, list_id: null, title, note: '', assignee: null, due_day: null, at_time: null,
+    repeat: 'none', repeat_anchor: null, remind: false, done_at: null, done_by: null, last_done_on: null, last_done_by: null,
+    mission_id: null, goal_id: g.id, created_at: iso(-24 * 30 + k++), updated_at: iso(-24 * 30), ...p,
+  });
+  return {
+    futures: [japan, home],
+    tasks: [
+      step(japan, 'Renew our passports', { assignee: DEMO_P1, done_at: iso(-24 * 12), done_by: DEMO_P1 }),
+      step(japan, 'Pick the cities', { done_at: iso(-24 * 5), done_by: DEMO_P2 }),
+      step(japan, 'Book the flights', { assignee: DEMO_P1, due_day: day(45) }),
+      step(japan, 'Learn 50 words of Japanese', { assignee: DEMO_P2 }),
+      step(home, 'Check our credit scores', { done_at: iso(-24 * 20), done_by: DEMO_P1 }),
+      step(home, 'Talk to a mortgage broker', { assignee: DEMO_P1, due_day: day(14) }),
+      step(home, 'Make a list of must-haves', { assignee: DEMO_P2 }),
+      step(home, 'Visit five open houses'),
+    ],
+  };
+}
+
+/** Two decisions: one Aislinn has answered (David's turn), one they made last month. */
+function seedDecisions(crew_id: string, now: number): Pick<World, 'decisions' | 'decisionOptions' | 'decisionAnswers'> {
+  const day = (offsetD: number) => dayKey(now + offsetD * 86_400_000);
+  const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
+  const nye: Decision = {
+    id: uuid(), crew_id, created_by: DEMO_P2, title: 'Where to spend New Year’s', note: 'We said we’d book something this week.', due_day: day(4),
+    answered: [DEMO_P2], final_option_id: null, final_note: '', decided_at: null, decided_by: null, created_at: iso(-30), updated_at: iso(-6),
+  };
+  const pet: Decision = {
+    id: uuid(), crew_id, created_by: DEMO_P1, title: 'A cat or a dog first', note: '', due_day: null,
+    answered: [DEMO_P1, DEMO_P2].sort(), final_option_id: null, final_note: 'A dog, once we have a place with a yard. The cat can wait.',
+    decided_at: iso(-24 * 20), decided_by: DEMO_P2, created_at: iso(-24 * 30), updated_at: iso(-24 * 20),
+  };
+  let k = 0;
+  const opt = (d: Decision, title: string, cost: number | null, note = '', by = d.created_by): DecisionOption =>
+    ({ id: uuid(), crew_id, decision_id: d.id, created_by: by, title, note, cost, created_at: iso(-29 + k++), updated_at: iso(-29) });
+  const party = opt(nye, 'House party at Maya’s', 40, 'Bring a bottle.');
+  const cabin = opt(nye, 'Cabin upstate', 620, 'Two nights, fireplace, no signal.');
+  const ball = opt(nye, 'Times Square ball drop', 0, 'Nine hours in the cold.', DEMO_P1);
+  const dinner = opt(nye, 'Dinner, then home by midnight', 260, '', DEMO_P1);
+  const cat = opt(pet, 'A cat', 900), dog = opt(pet, 'A dog', 2200);
+  pet.final_option_id = dog.id;
+  const ans = (d: Decision, user_id: string, scores: Record<string, number>, p: Partial<DecisionAnswer> = {}): DecisionAnswer => ({
+    id: uuid(), crew_id, decision_id: d.id, user_id, scores, priorities: '', concerns: '', compromise: '', max_cost: null,
+    submitted_at: iso(-6), created_at: iso(-7), updated_at: iso(-6), ...p,
+  });
+  return {
+    decisions: [nye, pet],
+    decisionOptions: [party, cabin, ball, dinner, cat, dog],
+    decisionAnswers: [
+      ans(nye, DEMO_P2, { [party.id]: 3, [cabin.id]: 5, [ball.id]: 1, [dinner.id]: 4 }, {
+        priorities: 'Just us, somewhere quiet.', concerns: 'Crowds, and spending a lot right before the trip fund.', compromise: 'Dinner out is fine if we skip the party.', max_cost: 700,
+      }),
+      ans(pet, DEMO_P1, { [cat.id]: 3, [dog.id]: 5 }, { priorities: 'Something to run with.', submitted_at: iso(-24 * 22) }),
+      ans(pet, DEMO_P2, { [cat.id]: 4, [dog.id]: 4 }, { concerns: 'Our place is small.', compromise: 'A dog, but after we move.', submitted_at: iso(-24 * 21) }),
+    ],
+  };
+}
+
 function seed(): Db {
   const now = Date.now();
   const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
@@ -202,6 +275,9 @@ function seed(): Db {
       ...p,
     });
 
+  const finance = seedFinance(crew_id, now);
+  const planner = seedPlanner(crew_id, now);
+  const future = seedFuture(crew_id, now, finance.goals);
   return {
     crew: { id: crew_id, name: 'Empire City', invite_code: 'NYC423', started_on: day(-612), monthly_goal: 1500, savings_goal: 20000, savings_goal_label: 'Japan trip', created_at: iso(-24 * 90) },
     profiles: [
@@ -250,8 +326,11 @@ function seed(): Db {
       { id: uuid(), crew_id, giver: DEMO_P2, recipient: DEMO_P1, achievement_id: 'streak7', text: 'Weekend upstate, all planned by me', surprise: true, unlocked_at: null, redeemed_at: null, created_at: iso(-100) },
     ],
     savings: seedSavings(crew_id, now),
-    ...seedFinance(crew_id, now),
-    ...seedPlanner(crew_id, now),
+    ...finance,
+    lists: planner.lists,
+    tasks: [...planner.tasks, ...future.tasks],
+    futures: future.futures,
+    ...seedDecisions(crew_id, now),
     room: [
       { id: uuid(), crew_id, item_key: 'couch_thrift', bought_by: DEMO_P1, price: 600, placed: true, created_at: iso(-24 * 20) },
       { id: uuid(), crew_id, item_key: 'rug_neon', bought_by: DEMO_P2, price: 400, placed: true, created_at: iso(-24 * 12) },
@@ -267,12 +346,26 @@ function seed(): Db {
 }
 
 /** The checks the server's table makes on a to-do (title, dates, repeats, list items). */
-function checkTask(t: Pick<Task, 'title' | 'note' | 'list_id' | 'due_day' | 'at_time' | 'repeat' | 'remind'> & { mission_id?: string | null }) {
+function checkTask(t: Pick<Task, 'title' | 'note' | 'list_id' | 'due_day' | 'at_time' | 'repeat' | 'remind'> & { mission_id?: string | null; goal_id?: string | null }) {
   const bad = !t.title.trim() || t.title.trim().length > 80 || t.note.length > 300
     || (t.at_time != null && (!t.due_day || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t.at_time)))
     || (t.repeat !== 'none' && !t.due_day)
-    || (t.list_id != null && (t.due_day != null || t.repeat !== 'none' || t.mission_id != null || t.remind));
+    || (t.list_id != null && (t.due_day != null || t.repeat !== 'none' || t.mission_id != null || t.remind || t.goal_id != null));
   if (bad) throw new Error('new row violates check constraint');
+}
+
+const revealed = (db: Db, decisionId: string) => ((db.decisions ?? []).find((d) => d.id === decisionId)?.answered.length ?? 0) >= 2;
+const refused = (message: string) => Object.assign(new Error(message), { code: '42501' });
+
+/** The checks the server's table makes on a goal together. */
+function checkFuture(f: Pick<FutureGoal, 'title' | 'note' | 'icon'>) {
+  if (!f.title.trim() || f.title.trim().length > 60 || f.note.length > 500 || !/^[a-z-]{1,20}$/.test(f.icon)) throw new Error('new row violates check constraint');
+}
+/** The money part must be a shared savings goal, used by no other goal. */
+function checkFutureSaving(db: Db, savingId: string | null, self: string | null) {
+  if (!savingId) return;
+  if (!(db.goals ?? []).some((g) => g.id === savingId && g.owner == null)) throw Object.assign(new Error('Pick one of your shared savings goals'), { code: '42501' });
+  if ((db.futures ?? []).some((g) => g.id !== self && g.savings_goal_id === savingId)) throw new Error('duplicate key value violates unique constraint');
 }
 
 export function createDemoBackend(): Backend {
@@ -292,6 +385,18 @@ export function createDemoBackend(): Backend {
       // and one started before the planner gets its to-dos and lists once
       if (!db.tasks) {
         Object.assign(db, seedPlanner(db.crew.id, Date.now()));
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+      }
+      // and one started before the Decision Center gets two decisions once
+      if (!db.decisions) {
+        Object.assign(db, seedDecisions(db.crew.id, Date.now()));
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+      }
+      // and one started before Future Together gets two goals once
+      if (!db.futures) {
+        const f = seedFuture(db.crew.id, Date.now(), db.goals ?? []);
+        db.futures = f.futures;
+        db.tasks = [...(db.tasks ?? []), ...f.tasks];
         localStorage.setItem(DB_KEY, JSON.stringify(db));
       }
       return db;
@@ -344,6 +449,8 @@ export function createDemoBackend(): Backend {
       return {
         ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [], games: db.games ?? [], events: db.events ?? [],
         categories: db.categories ?? [], budgets: db.budgets ?? [], recurring: db.recurring ?? [], goals: db.goals ?? [], goalMoves: db.goalMoves ?? [],
+        // like the server: your own answers, your partner's only once you have both answered
+        decisionAnswers: (db.decisionAnswers ?? []).filter((a) => a.user_id === me() || revealed(db, a.decision_id)),
       };
     },
     subscribe(_cid, cb) { listeners.add(cb); return () => listeners.delete(cb); },
@@ -583,6 +690,7 @@ export function createDemoBackend(): Backend {
       write((db) => {
         const keep = (db.goals ?? []).filter((g) => g.id !== id || (g.owner != null && g.owner !== me()));
         if (keep.length !== (db.goals ?? []).length) db.goalMoves = (db.goalMoves ?? []).filter((m) => m.goal_id !== id);
+        if (keep.length !== (db.goals ?? []).length) for (const f of db.futures ?? []) if (f.savings_goal_id === id) f.savings_goal_id = null;
         db.goals = keep;
       });
     },
@@ -596,8 +704,9 @@ export function createDemoBackend(): Backend {
       const id = uuid();
       write((db) => {
         if (t.list_id && !(db.lists ?? []).some((l) => l.id === t.list_id)) throw Object.assign(new Error('List not found'), { code: '42501' });
+        if (t.goal_id && !(db.futures ?? []).some((g) => g.id === t.goal_id)) throw Object.assign(new Error('Goal not found'), { code: '42501' });
         (db.tasks ??= []).push({
-          ...t, title: t.title.trim(), id, crew_id: db.crew.id, created_by: me(), repeat_anchor: t.repeat === 'none' ? null : t.due_day,
+          ...t, goal_id: t.goal_id ?? null, title: t.title.trim(), id, crew_id: db.crew.id, created_by: me(), repeat_anchor: t.repeat === 'none' ? null : t.due_day,
           done_at: null, done_by: null, last_done_on: null, last_done_by: null, mission_id: null, created_at: nowIso(), updated_at: nowIso(),
         });
       });
@@ -609,6 +718,7 @@ export function createDemoBackend(): Backend {
         if (!x) return;
         const next = { ...x, ...patch };
         checkTask(next);
+        if (patch.goal_id && patch.goal_id !== x.goal_id && !(db.futures ?? []).some((g) => g.id === patch.goal_id)) throw Object.assign(new Error('Goal not found'), { code: '42501' });
         if (patch.mission_id && patch.mission_id !== x.mission_id) {
           if (!db.missions.some((m) => m.id === patch.mission_id)) throw Object.assign(new Error('Mission not found'), { code: '42501' });
           if (db.tasks!.some((t) => t.id !== id && t.mission_id === patch.mission_id)) throw new Error('duplicate key value violates unique constraint');
@@ -649,6 +759,103 @@ export function createDemoBackend(): Backend {
       write((db) => {
         db.lists = (db.lists ?? []).filter((l) => l.id !== id);
         db.tasks = (db.tasks ?? []).filter((t) => t.list_id !== id);
+      });
+    },
+    async addFuture(f) {
+      checkFuture(f);
+      const id = uuid();
+      write((db) => {
+        checkFutureSaving(db, f.savings_goal_id, null);
+        (db.futures ??= []).push({ ...f, title: f.title.trim(), id, crew_id: db.crew.id, created_by: me(), done_at: null, created_at: nowIso(), updated_at: nowIso() });
+      });
+      return id;
+    },
+    async updateFuture(id, patch) {
+      write((db) => {
+        const x = db.futures?.find((g) => g.id === id);
+        if (!x) return;
+        const next = { ...x, ...patch };
+        checkFuture(next);
+        if (next.savings_goal_id !== x.savings_goal_id) checkFutureSaving(db, next.savings_goal_id, id);
+        Object.assign(x, next, { title: next.title.trim(), updated_at: nowIso() });
+      });
+    },
+    async addDecision(d) {
+      if (!d.title.trim() || d.title.trim().length > 80 || d.note.length > 1000) throw new Error('new row violates check constraint');
+      const id = uuid();
+      write((db) => {
+        (db.decisions ??= []).push({ ...d, title: d.title.trim(), id, crew_id: db.crew.id, created_by: me(), answered: [], final_option_id: null,
+          final_note: '', decided_at: null, decided_by: null, created_at: nowIso(), updated_at: nowIso() });
+      });
+      return id;
+    },
+    async updateDecision(id, patch) {
+      write((db) => {
+        const x = db.decisions?.find((d) => d.id === id);
+        if (!x) return;
+        const next = { ...x, ...patch };
+        if (!next.title.trim() || next.title.trim().length > 80 || next.note.length > 1000 || next.final_note.length > 500) throw new Error('new row violates check constraint');
+        if (next.final_option_id && next.final_option_id !== x.final_option_id
+            && !(db.decisionOptions ?? []).some((o) => o.id === next.final_option_id && o.decision_id === id)) throw refused('Option not found');
+        if (next.decided_at && !x.decided_at) { next.decided_at = nowIso(); next.decided_by = me(); }
+        else if (!next.decided_at) next.decided_by = null;
+        else { next.decided_at = x.decided_at; next.decided_by = x.decided_by; }
+        Object.assign(x, next, { title: next.title.trim(), answered: x.answered, updated_at: nowIso() });
+      });
+    },
+    async deleteDecision(id) {
+      write((db) => {
+        db.decisions = (db.decisions ?? []).filter((d) => d.id !== id);
+        db.decisionOptions = (db.decisionOptions ?? []).filter((o) => o.decision_id !== id);
+        db.decisionAnswers = (db.decisionAnswers ?? []).filter((a) => a.decision_id !== id);
+      });
+    },
+    async addDecisionOption(o) {
+      if (!o.title.trim() || o.title.trim().length > 80 || o.note.length > 500 || (o.cost != null && (o.cost < 0 || o.cost >= 1e10))) throw new Error('new row violates check constraint');
+      const id = uuid();
+      write((db) => {
+        if (!(db.decisions ?? []).some((d) => d.id === o.decision_id)) throw refused('Decision not found');
+        (db.decisionOptions ??= []).push({ ...o, title: o.title.trim(), id, crew_id: db.crew.id, created_by: me(), created_at: nowIso(), updated_at: nowIso() });
+      });
+      return id;
+    },
+    async updateDecisionOption(id, patch) {
+      write((db) => {
+        const x = db.decisionOptions?.find((o) => o.id === id);
+        if (!x) return;
+        const next = { ...x, ...patch };
+        if (!next.title.trim() || next.title.trim().length > 80 || next.note.length > 500 || (next.cost != null && (next.cost < 0 || next.cost >= 1e10))) throw new Error('new row violates check constraint');
+        Object.assign(x, next, { title: next.title.trim(), updated_at: nowIso() });
+      });
+    },
+    async deleteDecisionOption(id) {
+      write((db) => {
+        db.decisionOptions = (db.decisionOptions ?? []).filter((o) => o.id !== id);
+        for (const d of db.decisions ?? []) if (d.final_option_id === id) d.final_option_id = null;
+      });
+    },
+    async saveDecisionAnswer(decisionId, a, sent) {
+      if ([a.priorities, a.concerns, a.compromise].some((t) => t.length > 500) || (a.max_cost != null && (a.max_cost < 0 || a.max_cost >= 1e10))) throw new Error('new row violates check constraint');
+      if (Object.values(a.scores).some((v) => !Number.isInteger(v) || v < 1 || v > 5)) throw Object.assign(new Error('Rate each option from 1 to 5'), { code: '23514' });
+      write((db) => {
+        const d = (db.decisions ?? []).find((x) => x.id === decisionId);
+        if (!d) throw refused('Decision not found');
+        const answers = (db.decisionAnswers ??= []);
+        const mine = answers.find((x) => x.decision_id === decisionId && x.user_id === me());
+        if (mine?.submitted_at && revealed(db, decisionId)) throw refused('Both answers are in, so they stay as they are');
+        const ids = new Set((db.decisionOptions ?? []).filter((o) => o.decision_id === decisionId).map((o) => o.id));
+        const scores = Object.fromEntries(Object.entries(a.scores).filter(([k]) => ids.has(k)));
+        const submitted_at = sent ? mine?.submitted_at ?? nowIso() : null;
+        if (mine) Object.assign(mine, a, { scores, submitted_at, updated_at: nowIso() });
+        else answers.push({ ...a, scores, submitted_at, id: uuid(), crew_id: db.crew.id, decision_id: decisionId, user_id: me(), created_at: nowIso(), updated_at: nowIso() });
+        d.answered = answers.filter((x) => x.decision_id === decisionId && x.submitted_at).map((x) => x.user_id).sort();
+        d.updated_at = nowIso();
+      });
+    },
+    async deleteFuture(id) {
+      write((db) => {
+        db.futures = (db.futures ?? []).filter((g) => g.id !== id);
+        for (const t of db.tasks ?? []) if (t.goal_id === id) t.goal_id = null;
       });
     },
     async deleteGoalMove(id) { write((db) => { db.goalMoves = (db.goalMoves ?? []).filter((x) => x.id !== id || x.user_id !== me()); }); },

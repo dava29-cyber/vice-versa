@@ -76,6 +76,11 @@ export function exportMine(w: World, me: string, now = new Date()): object {
     goal_moves: w.goalMoves ?? [],
     tasks: w.tasks ?? [],
     task_lists: w.lists ?? [],
+    future_goals: w.futures ?? [],
+    decisions: w.decisions ?? [],
+    decision_options: w.decisionOptions ?? [],
+    // my own answers only: my partner's are theirs to download
+    decision_answers: (w.decisionAnswers ?? []).filter((a) => a.user_id === me),
   };
 }
 

@@ -1,6 +1,6 @@
 import type { GameKind, GameMatch } from '../arcade/types';
 import type { SeaMove, Ship } from '../arcade/sea';
-import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList } from '../game/types';
+import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -20,8 +20,12 @@ export type NewBudget = Pick<Budget, 'owner' | 'category' | 'amount'>;
 export type NewRecurring = Pick<Recurring, 'owner' | 'kind' | 'name' | 'amount' | 'category' | 'cadence' | 'first_due' | 'end_day' | 'remind'>;
 export type NewGoal = Pick<SavingsGoal, 'owner' | 'title' | 'target' | 'target_day' | 'tracks' | 'note'>;
 export type NewGoalMove = Pick<GoalMove, 'goal_id' | 'day' | 'amount' | 'note'>;
-export type NewTask = Pick<Task, 'list_id' | 'title' | 'note' | 'assignee' | 'due_day' | 'at_time' | 'repeat' | 'remind'>;
+export type NewTask = Pick<Task, 'list_id' | 'title' | 'note' | 'assignee' | 'due_day' | 'at_time' | 'repeat' | 'remind'> & { goal_id?: string | null };
 export type NewTaskList = Pick<TaskList, 'title' | 'kind'>;
+export type NewFuture = Pick<FutureGoal, 'title' | 'note' | 'icon' | 'target_day' | 'savings_goal_id'>;
+export type NewDecision = Pick<Decision, 'title' | 'note' | 'due_day'>;
+export type NewDecisionOption = Pick<DecisionOption, 'decision_id' | 'title' | 'note' | 'cost'>;
+export type DecisionAnswerFields = Pick<DecisionAnswer, 'scores' | 'priorities' | 'concerns' | 'compromise' | 'max_cost'>;
 export type NewPlace = Pick<Place, 'name' | 'kind' | 'lat' | 'lng' | 'address'>;
 export type NewEvent = Pick<CalEvent, 'title' | 'day' | 'at_time' | 'yearly' | 'place_id' | 'note'>;
 export type NewGift = Pick<Gift, 'recipient' | 'achievement_id' | 'text' | 'surprise'>;
@@ -119,6 +123,19 @@ export interface Backend {
   addList(l: NewTaskList): Promise<string>;
   updateList(id: string, patch: Partial<NewTaskList & Pick<TaskList, 'archived'>>): Promise<void>;
   deleteList(id: string): Promise<void>;
+  addFuture(f: NewFuture): Promise<string>;
+  updateFuture(id: string, patch: Partial<NewFuture & Pick<FutureGoal, 'done_at'>>): Promise<void>;
+  /** its milestones stay in the planner as plain to-dos */
+  deleteFuture(id: string): Promise<void>;
+  addDecision(d: NewDecision): Promise<string>;
+  /** the final call: `decided_at` set means decided now, by you (the server stamps both) */
+  updateDecision(id: string, patch: Partial<NewDecision & Pick<Decision, 'final_option_id' | 'final_note' | 'decided_at'>>): Promise<void>;
+  deleteDecision(id: string): Promise<void>;
+  addDecisionOption(o: NewDecisionOption): Promise<string>;
+  updateDecisionOption(id: string, patch: Partial<Pick<DecisionOption, 'title' | 'note' | 'cost'>>): Promise<void>;
+  deleteDecisionOption(id: string): Promise<void>;
+  /** your private answer: kept as a draft, or sent (`sent`); it can change until you have both sent yours */
+  saveDecisionAnswer(decisionId: string, a: DecisionAnswerFields, sent: boolean): Promise<void>;
 
   /** Challenge the partner. Returns the new game's id. */
   inviteGame(kind: GameKind, start?: object): Promise<string>;

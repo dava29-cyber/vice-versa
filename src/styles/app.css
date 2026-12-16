@@ -879,3 +879,90 @@
 .repeat-seg .seg-btn { font-size: 12px; padding-left: 4px; padding-right: 4px; }
 .list-sheet .sheet-actions { flex-wrap: wrap; }
 .list-sheet .sheet-actions .btn { flex: 1 1 auto; }
+
+/* ── Future Together ── */
+.future-card { display: block; width: 100%; text-align: left; color: inherit; padding: 14px; }
+.future-card.achieved { border-color: rgba(18, 200, 130, 0.4); }
+.future-head { gap: 12px; align-items: center; margin-bottom: 10px; }
+.future-icon {
+  flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px;
+  background: var(--sunset); color: #2a0c25; box-shadow: var(--glow);
+}
+.future-icon.big { width: 54px; height: 54px; border-radius: 18px; }
+.future-card.achieved .future-icon { background: var(--green); box-shadow: none; }
+.future-title { font-weight: 700; font-size: 17px; line-height: 1.2; overflow-wrap: anywhere; }
+.future-when { font-size: 12px; margin-top: 3px; }
+.future-when.dim { color: var(--dim); }
+.future-pct { font-size: 26px; flex: none; }
+.future-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; }
+.future-facts span { display: inline-flex; align-items: center; gap: 5px; }
+.future-sheet-title { font-size: 28px; line-height: 1.05; overflow-wrap: anywhere; }
+.future-note { margin-top: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.future-progress { display: flex; align-items: center; gap: 12px; margin: 16px 0 4px; }
+.future-progress > :first-child { flex: 1; }
+.future-progress .display { font-size: 30px; }
+.future-money { margin-top: 12px; padding: 12px 14px; }
+.future-money > .row { gap: 8px; align-items: center; }
+.future-money > .row:first-child > svg { color: #7fe0ff; flex: none; }
+.future-money .link-btn { flex: none; }
+.future-mission { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; color: inherit; text-align: left; }
+.future-mission > svg { color: var(--pink); flex: none; }
+.future-mission .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.icon-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.icon-pick {
+  display: grid; place-items: center; aspect-ratio: 1; border-radius: 12px; color: var(--text-2);
+  background: rgb(var(--fg) / 0.05); border: 1px solid var(--line);
+}
+.icon-pick.on { background: var(--sunset); color: #2a0c25; border-color: transparent; }
+.future-edit .level-card .hud { overflow-wrap: anywhere; }
+
+/* ── Decision Center ── */
+.flip { transform: scaleX(-1); }
+.decide-badge {
+  position: relative; flex: none; display: grid; place-items: center; width: 108px; height: 76px; border-radius: 12px;
+  color: var(--pink); background: radial-gradient(circle at 50% 55%, rgba(255, 111, 177, 0.2), transparent 70%);
+}
+.decide-badge .badge { position: absolute; top: -4px; right: -4px; }
+.decide-back { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.decision-card { display: block; width: 100%; text-align: left; color: inherit; padding: 12px 14px; }
+.decision-card.st-yourTurn, .decision-card.st-open { border-color: rgba(255, 111, 177, 0.45); }
+.decision-title { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.decision-meta { flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 12px; align-items: center; }
+.stage-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgb(var(--fg) / 0.08); color: var(--text-2); }
+.stage-pill.st-open, .stage-pill.st-yourTurn { background: var(--sunset); color: #2a0c25; }
+.stage-pill.st-revealed { background: rgba(127, 224, 255, 0.18); color: var(--text); }
+.stage-pill.st-decided { background: rgba(18, 200, 130, 0.2); color: var(--green); }
+.decision-head { font-size: 28px; line-height: 1.05; overflow-wrap: anywhere; min-width: 0; }
+.decision-note { margin-top: 10px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.decision-final { margin-top: 14px; padding: 12px 14px; border-color: rgba(18, 200, 130, 0.45); }
+.decision-final-title { font-size: 24px; display: flex; align-items: center; gap: 8px; margin-top: 4px; overflow-wrap: anywhere; }
+.decision-final-title svg { color: var(--green); flex: none; }
+.decision-final-note { margin-top: 6px; line-height: 1.45; overflow-wrap: anywhere; }
+.option-card { padding: 12px 14px; }
+.option-card.together { border-color: rgba(18, 200, 130, 0.45); }
+.option-title { font-weight: 700; overflow-wrap: anywhere; }
+.option-cost-tag { flex: none; font-size: 12px; color: var(--text-2); padding-top: 2px; }
+.score-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.score-chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: rgb(var(--fg) / 0.06); border: 1px solid var(--line); }
+.score-chip.s4, .score-chip.s5 { border-color: rgba(18, 200, 130, 0.5); }
+.score-chip.s1, .score-chip.s2 { border-color: rgba(255, 160, 80, 0.5); }
+.option-flags { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 11px; }
+.option-flags .ok { color: var(--green); }
+.option-flags .warn { color: var(--orange); }
+.option-flags .dim { color: var(--dim); }
+.add-option { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.add-option .btn { flex: none; white-space: nowrap; }
+.decide-head-row { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.decide-head-row .btn { white-space: nowrap; }
+.decide-private { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; padding: 14px; }
+.decide-private > svg { color: var(--pink); flex: none; margin-top: 2px; }
+.answers-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+@media (min-width: 420px) { .answers-grid { grid-template-columns: 1fr 1fr; } }
+.answer-card { padding: 12px 14px; }
+.answer-who { font-size: 14px; margin-bottom: 6px; }
+.answer-line { margin-top: 8px; overflow-wrap: anywhere; line-height: 1.35; }
+.answer-line .hud { font-size: 11px; margin-bottom: 2px; }
+.rate-card { padding: 12px 14px; }
+.score-seg { margin-top: 10px; }
+.score-seg .seg-btn { font-size: 16px; min-height: 40px; }
+.score-name { font-size: 12px; margin-top: 6px; text-align: center; }

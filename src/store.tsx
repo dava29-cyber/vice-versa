@@ -23,7 +23,7 @@ import { fmtMoney } from './i18n/format';
 function holds(w: World | null, id: string): boolean {
   if (!w || !id) return false;
   return [w.missions, w.shop, w.purchases, w.dailies, w.money, w.places, w.gifts, w.savings, w.profiles, w.events, w.room, w.games,
-    w.categories, w.budgets, w.recurring, w.goals, w.goalMoves, w.tasks, w.lists]
+    w.categories, w.budgets, w.recurring, w.goals, w.goalMoves, w.tasks, w.lists, w.futures, w.decisions, w.decisionOptions, w.decisionAnswers]
     .some((rows) => (rows as { id: string }[] | undefined)?.some((x) => x.id === id));
 }
 

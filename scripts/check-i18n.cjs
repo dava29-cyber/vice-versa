@@ -78,6 +78,7 @@ async function audit(p, lang) {
     p.on('pageerror', (e) => errs.push(String(e)));
     p.on('dialog', (d) => void d.dismiss());
     const url = `${ROOT}?demo&lang=${lang}`;
+    console.error(`· ${lang} ${width}${THEME ? ' ' + THEME : ''}`);
     await p.goto(url);
     await p.evaluate((theme) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('vv-intro-seen', '1'); if (theme) localStorage.setItem('vv-theme', theme); }, THEME);
     await p.goto(url);
@@ -130,6 +131,12 @@ async function audit(p, lang) {
     await esc(); await screenTo(0); await bankTab(0);
     await tab(3); await check('stats');
     await p.evaluate(() => { const s = document.querySelector('.screen'); if (s) s.scrollTop = 99999; }); await check('stats-bottom');
+    // Future Together: the goals, one goal, its edit sheet
+    await p.evaluate(() => { const s = document.querySelector('.screen'); if (s) s.scrollTop = 0; });
+    await p.locator('.view-switch [role=tab]').nth(1).click(); await check('future');
+    await p.locator('.future-card').first().click().catch(() => {}); await p.waitForTimeout(400); await check('future-goal');
+    await p.locator('.future-sheet .icon-btn').click().catch(() => {}); await p.waitForTimeout(400); await check('future-edit');
+    await esc(); await p.locator('.view-switch [role=tab]').nth(0).click();
     await tab(4); await check('phone');
     const scrollTo = (y) => p.evaluate((y) => { const s = document.querySelector('.screen'); if (s) s.scrollTop = y; scrollTo(0, y); }, y);
     for (let i = 1; i <= 4; i++) { await scrollTo(Math.round(740 * 0.85 * i)); await check(`phone-${i}`); }
@@ -139,6 +146,15 @@ async function audit(p, lang) {
     for (let i = 1; i <= 2; i++) { await sheetTo(Math.round(740 * 0.8 * i)); await check(`privacy-${i}`); }
     await esc();
     await scrollTo(0);
+    // Decision Center: the list, a decision, a private answer, both answers side by side, a decided one
+    await p.locator('.decide-card').click(); await p.waitForTimeout(500); await check('decide-list');
+    await p.locator('.decision-card').first().click(); await p.waitForTimeout(400); await check('decide-detail');
+    await p.locator('.decide-private .btn').click().catch(() => {}); await p.waitForTimeout(400); await check('decide-answer');
+    for (const seg of await p.locator('.score-seg').all()) await seg.locator('.seg-btn').nth(3).click();
+    await p.locator('.sheet-actions .btn.primary').click().catch(() => {}); await p.waitForTimeout(600); await check('decide-both');
+    await p.locator('.decide-back').click().catch(() => {}); await p.locator('.decide .done-goals summary').click().catch(() => {});
+    await p.locator('.decision-card.st-decided').first().click().catch(() => {}); await p.waitForTimeout(400); await check('decide-decided');
+    await esc(); await scrollTo(0);
     await p.locator('.safehouse-card').first().click(); await p.waitForTimeout(1200); await check('safehouse');
     await esc(); await tab(4);
     await p.locator('.arcade-card-btn').first().click(); await p.waitForTimeout(1200); await check('arcade');

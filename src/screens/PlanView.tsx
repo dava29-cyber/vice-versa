@@ -150,7 +150,7 @@ function whoLabel(assignee: string | null, world: World, uid: string): string {
   return world.profiles.find((p) => p.id === assignee)?.name ?? t.common.partner;
 }
 
-function TodoRow({ task, world, uid, today, onOpen }: { task: Task; world: World; uid: string; today: string; onOpen: () => void }) {
+export function TodoRow({ task, world, uid, today, onOpen, inGoal }: { task: Task; world: World; uid: string; today: string; onOpen: () => void; inGoal?: boolean }) {
   const t = useT();
   const s = useStore();
   const [busy, guard] = useBusy();
@@ -158,6 +158,8 @@ function TodoRow({ task, world, uid, today, onOpen }: { task: Task; world: World
   const mission = task.mission_id ? world.missions.find((m) => m.id === task.mission_id) : undefined;
   const name = (id: string | null) => world.profiles.find((p) => p.id === id)?.name ?? t.common.partner;
   const sub: string[] = [];
+  const goal = !inGoal && task.goal_id ? world.futures.find((g) => g.id === task.goal_id) : undefined;
+  if (goal) sub.push(fill(t.future.forGoal, { title: goal.title }));
   if (state === 'mission' && mission) sub.push(t.planner.linked);
   if (task.due_day && state !== 'done') {
     sub.push(task.due_day < today
@@ -201,7 +203,8 @@ function TodoRow({ task, world, uid, today, onOpen }: { task: Task; world: World
 }
 
 /** Add or change a to-do: who takes care of it, when, how often, a reminder; or make it a mission. */
-export function TaskSheet({ task, onClose, day: day0 }: { task: Task | null; onClose: () => void; day?: string }) {
+/** `onClose(true)` means the sheet handed over to another screen (the composer or a mission), so don't go back. */
+export function TaskSheet({ task, onClose, day: day0, goalId }: { task: Task | null; onClose: (left?: boolean) => void; day?: string; goalId?: string }) {
   const t = useT();
   const s = useStore();
   const world = s.world!;
@@ -215,11 +218,15 @@ export function TaskSheet({ task, onClose, day: day0 }: { task: Task | null; onC
   const [time, setTime] = useState(task?.at_time ?? '');
   const [repeat, setRepeat] = useState<Repeat>(task?.repeat ?? 'none');
   const [remind, setRemind] = useState(task?.remind ?? false);
+  const [goal, setGoal] = useState<string | null>(task ? task.goal_id ?? null : goalId ?? null);
   const [busy, guard] = useBusy();
   const state = task ? taskState(task, world.missions) : 'open';
+  // a step can move between open goals; one that's achieved keeps its own
+  const goals = world.futures.filter((g) => !g.done_at || g.id === goal);
   const fields = {
     title: title.trim(), note: note.trim(), assignee: who, due_day: day || null, at_time: day && time ? time : null,
     repeat: day ? repeat : ('none' as Repeat), remind: !!day && remind,
+    ...(goal || task?.goal_id ? { goal_id: goal } : {}),
   };
   const valid = fields.title.length > 0 && fields.title.length <= 80 && fields.note.length <= 300;
   const pickRepeat = (r: Repeat) => { setRepeat(r); if (r !== 'none' && !day) setDay(today); };
@@ -254,7 +261,7 @@ export function TaskSheet({ task, onClose, day: day0 }: { task: Task | null; onC
       category: 'errand',
       assignee: partner && fields.assignee === partner.id ? partner.id : null,
     }, task.id);
-    onClose();
+    onClose(true);
   };
 
   const whoOpts: [string | null, string][] = [[null, t.planner.anyone], [uid, t.planner.me]];
@@ -295,6 +302,14 @@ export function TaskSheet({ task, onClose, day: day0 }: { task: Task | null; onC
           </button>
         )}
         <div className="field"><label>{t.planner.note}</label><input className="input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+        {goals.length > 0 && (
+          <div className="field"><label htmlFor="task-goal">{t.future.partOf}</label>
+            <select id="task-goal" className="input" value={goal ?? ''} onChange={(e) => setGoal(e.target.value || null)}>
+              <option value="">{t.future.noGoal}</option>
+              {goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+            </select>
+          </div>
+        )}
         {task && state === 'open' && (
           <button className="card make-mission" onClick={makeMission} disabled={!valid}>
             <Icon name="target" />
@@ -303,7 +318,7 @@ export function TaskSheet({ task, onClose, day: day0 }: { task: Task | null; onC
           </button>
         )}
         {task && state === 'mission' && task.mission_id && (
-          <button className="card make-mission" onClick={() => { s.openMission(task.mission_id!); onClose(); }}>
+          <button className="card make-mission" onClick={() => { s.openMission(task.mission_id!); onClose(true); }}>
             <Icon name="target" /><div className="grow hud" style={{ textAlign: 'left' }}>{t.planner.openMission}</div><Icon name="chevron" />
           </button>
         )}
