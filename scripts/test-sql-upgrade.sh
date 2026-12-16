@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Upgrade test: the schema as it is on main (production) with some data in it, then this branch's schema
 # on top. Checks that nothing existing changes except what the migration means to change.
+# MIGRATIONS=1 applies the migration files that go to production instead of the full schema.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PGBIN=$(ls -d /usr/lib/postgresql/*/bin | tail -1)
@@ -11,6 +12,13 @@ as_pg() { if [ "$(id -u)" = 0 ]; then su postgres -c "$*"; else bash -c "$*"; fi
 as_pg "$PGBIN/initdb -D $DIR/data -A trust -U postgres >/dev/null"
 as_pg "$PGBIN/pg_ctl -D $DIR/data -o '-k $DIR -p 5498 -c listen_addresses=' -l $DIR/log start -w >/dev/null"
 PSQL="psql -h $DIR -p 5498 -U postgres -q -v ON_ERROR_STOP=1 -d t"
+apply_new() {
+  if [ "${MIGRATIONS:-}" = 1 ]; then
+    for f in ${MIGRATION_FILES:-supabase/migrations/2026-12-16-privacy.sql supabase/migrations/2026-12-17-finance.sql}; do $PSQL -f "$f"; done
+  else
+    $PSQL -f supabase/schema.sql
+  fi
+}
 psql -h $DIR -p 5498 -U postgres -q -c 'create database t'
 git show "${BASE_REF:-origin/main}:supabase/schema.sql" > "$DIR/old.sql"
 $PSQL -f supabase/test/stubs.sql
@@ -33,7 +41,7 @@ create table fp_before as
   union all select 'places', md5(string_agg(p::text, '|' order by id)) from public.places p
   union all select 'crews', md5(string_agg(c::text, '|' order by id)) from public.crews c;
 SQL
-$PSQL -f supabase/schema.sql
+apply_new
 $PSQL <<'SQL'
 do $$ begin
   assert (select location_level from public.profiles where name = 'Alex') = 'precise', 'someone who shared keeps sharing precisely';
@@ -54,7 +62,7 @@ do $$ begin
 end $$;
 delete from public.savings_goals;
 SQL
-$PSQL -f supabase/schema.sql
+apply_new
 $PSQL <<'SQL'
 do $$ begin
   assert (select count(*) from public.savings_goals) = 0, 'a deleted moved goal does not come back on the next run';

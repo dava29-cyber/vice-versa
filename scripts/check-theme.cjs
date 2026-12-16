@@ -32,8 +32,13 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
 
   await p.click('[aria-label="Appearance"] >> text=Auto');
   ok(await theme() === 'dark', 'Auto follows a dark phone');
+  // Chromium can start a reloaded page's media query on a stale value (the emulation is re-applied after the
+  // document starts), which then swallows the next change event. Say "dark" once so the page and emulator agree.
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await p.waitForTimeout(100);
   await p.emulateMedia({ colorScheme: 'light' });
-  await p.waitForTimeout(200);
+  // the browser fires the change event on its own schedule: wait for it rather than a fixed pause
+  await p.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 3000 }).catch(() => {});
   ok(await theme() === 'light', '…and switches when the phone goes light');
   await p.emulateMedia({ colorScheme: 'dark' });
   await p.waitForTimeout(200);

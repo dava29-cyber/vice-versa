@@ -14,6 +14,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:5173/';
   await p.waitForTimeout(2200);
   if (await p.$('.recap')) await p.click('.recap .btn.primary');
   await p.click('.tab >> text=Bank');
+  await p.click('.bank-tabs .seg-btn >> nth=3');
   await p.waitForTimeout(400);
   await p.evaluate(() => { const s = document.querySelector('.screen'); s.scrollTop = s.scrollHeight; });
   await p.waitForTimeout(200);

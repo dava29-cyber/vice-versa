@@ -1,5 +1,5 @@
 // If a screen ever fails to draw, the app shows a way back instead of a blank page.
-// The failure is injected from outside: formatting a date (Intl, as every screen does) while drawing the Bank throws.
+// The failure is injected from outside: formatting a date (Intl, as every screen does) while drawing the Bank's Goals tab throws.
 // Usage: start `npx vite --port 5173`, then `node scripts/check-crash.cjs`
 const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:5173/';
@@ -16,6 +16,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:5173/';
     window.__restore = () => { Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', desc); };
   });
   await p.click('.tab >> text=Bank');
+  await p.click('.bank-tabs .seg-btn >> nth=3');
   await p.waitForTimeout(800);
   const shown = await p.evaluate(() => ({ text: document.body.innerText.trim().slice(0, 200), button: !!document.querySelector('.crash-screen button') }));
   let recovered = false;

@@ -45,6 +45,8 @@ export function setThemePref(p: ThemePref) {
 }
 
 media?.addEventListener?.('change', () => { if (pref === 'system') apply(); });
+// A phone that went dark while the app sat in the background: look again when it comes back.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (pref === 'system' && document.visibilityState === 'visible') apply(); });
 apply();
 
 function subscribe(cb: () => void) { listeners.add(cb); return () => listeners.delete(cb); }

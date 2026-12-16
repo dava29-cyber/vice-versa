@@ -103,6 +103,23 @@ async function audit(p, lang) {
     await esc(); await p.locator('.tab-plus').click(); await p.waitForTimeout(500); await check('composer');
     await tab(2); await check('bank');
     await p.locator('.btn.spent').first().click().catch(() => {}); await p.waitForTimeout(400); await check('bank-entry');
+    // Finance 2.0: the month, bills and goals, and their sheets
+    const bankTab = async (i) => { await esc(); await p.locator('.bank-tabs .seg-btn').nth(i).click(); await p.waitForTimeout(400); };
+    const screenTo = (y) => p.evaluate((y) => { const s = document.querySelector('.screen'); if (s) s.scrollTop = y; }, y);
+    await bankTab(1); await check('bank-month');
+    for (let i = 1; i <= 3; i++) { await screenTo(Math.round(740 * 0.85 * i)); await check(`bank-month-${i}`); }
+    await p.locator('.budget-row:not([disabled])').first().click().catch(() => {}); await p.waitForTimeout(400); await check('bank-budget');
+    await esc(); await p.locator('.cats-btn').click().catch(() => {}); await p.waitForTimeout(400); await check('bank-categories');
+    await bankTab(2); await screenTo(0); await check('bank-bills');
+    for (let i = 1; i <= 3; i++) { await screenTo(Math.round(740 * 0.85 * i)); await check(`bank-bills-${i}`); }
+    await screenTo(0);
+    await p.locator('.due-actions .btn:not(.ghost)').first().click().catch(() => {}); await p.waitForTimeout(400); await check('bank-settle');
+    await esc(); await p.locator('.btn.spent.grow').last().click().catch(() => {}); await p.waitForTimeout(400); await check('bank-bill-new');
+    await bankTab(3); await screenTo(0); await check('bank-goals');
+    for (let i = 1; i <= 2; i++) { await screenTo(Math.round(740 * 0.85 * i)); await check(`bank-goals-${i}`); }
+    await p.locator('.goal-card .btn.block:not(.ghost)').first().click().catch(() => {}); await p.waitForTimeout(400); await check('bank-move');
+    await esc(); await screenTo(0); await p.locator('.goal-head:not([disabled])').nth(1).click().catch(() => {}); await p.waitForTimeout(400); await check('bank-goal-edit');
+    await esc(); await screenTo(0); await bankTab(0);
     await tab(3); await check('stats');
     await p.evaluate(() => { const s = document.querySelector('.screen'); if (s) s.scrollTop = 99999; }); await check('stats-bottom');
     await tab(4); await check('phone');

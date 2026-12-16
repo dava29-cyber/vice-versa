@@ -10,10 +10,14 @@ interface CronText {
   monthly: (now?: Date) => { title: string; body: string };
   anniversary: (years: number) => string;
   clock: (hhmm: string) => string;
+  bills: { title: string; line: (name: string, amount: number, today: boolean) => string };
 }
 
 const INTL: Record<Lang, string> = { en: 'en-US', uk: 'uk-UA', ru: 'ru-RU' };
 const pad = (n: number) => String(n).padStart(2, '0');
+/** As the app writes money (src/i18n/format.ts): $1,250 / 1 250,50 $. */
+const usd = (lang: Lang, n: number) =>
+  new Intl.NumberFormat(INTL[lang], { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n);
 
 export const langOf = (locale: string | null | undefined): Lang => (locale === 'uk' || locale === 'ru' ? locale : 'en');
 
@@ -42,6 +46,7 @@ const TEXT: Record<Lang, CronText> = {
     },
     anniversary: (n) => `Your anniversary: ${plural('en', n, { one: '{n} year', other: '{n} years' })}`,
     clock: clock12,
+    bills: { title: 'Bills coming up 🧾', line: (name, n, today) => `${name} · ≈ ${usd('en', n)} · ${today ? 'today' : 'tomorrow'}` },
   },
   uk: {
     daily: { title: 'Кінець дня 💸', body: 'Доходи й витрати за сьогодні: запиши їх у Банку.' },
@@ -49,6 +54,7 @@ const TEXT: Record<Lang, CronText> = {
     monthly: (now = new Date()) => ({ title: `${lastMonth('uk', now)} позаду`, body: 'Підсумки місяця готові: дивіться, скільки ви вдвох відклали.' }),
     anniversary: (n) => `Ваша річниця: ${plural('uk', n, { one: '{n} рік', few: '{n} роки', many: '{n} років', other: '{n} року' })}`,
     clock: clock24,
+    bills: { title: 'Час платити 🧾', line: (name, n, today) => `${name} · ≈ ${usd('uk', n)} · ${today ? 'сьогодні' : 'завтра'}` },
   },
   ru: {
     daily: { title: 'Конец дня 💸', body: 'Доходы и траты за сегодня: запиши их в Банке.' },
@@ -56,6 +62,7 @@ const TEXT: Record<Lang, CronText> = {
     monthly: (now = new Date()) => ({ title: `${lastMonth('ru', now)} позади`, body: 'Итоги месяца готовы: смотрите, сколько вы вдвоём отложили.' }),
     anniversary: (n) => `Ваша годовщина: ${plural('ru', n, { one: '{n} год', few: '{n} года', many: '{n} лет', other: '{n} года' })}`,
     clock: clock24,
+    bills: { title: 'Пора платить 🧾', line: (name, n, today) => `${name} · ≈ ${usd('ru', n)} · ${today ? 'сегодня' : 'завтра'}` },
   },
 };
 

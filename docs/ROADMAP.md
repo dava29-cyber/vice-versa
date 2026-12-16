@@ -48,8 +48,8 @@
 ## Где мы сейчас (16.12.2026)
 - **На проде:** миссии, карта, Bank и Savings, Safehouse, Arcade, Calendar, push, офлайн, **языки EN / UK / RU (с 16.12.2026)**.
 - **Готово в ветке `privacy`, ждёт «ок» владельца:** Privacy & Security (Фаза 1). План: `docs/superpowers/plans/2026-12-16-privacy-security.md`. Три решения на подтверждение — в дизайне, раздел «Решения, которые ждут владельца».
-- **Готово в ветке `life` (поверх `privacy`), на проде нет:** дневная тема — Ночь / День / Авто в настройках.
-- **Дальше по документу «Life Together Update»:** Finance 2.0 → Shared Life Planner → Future Together → Decision Center → Memories → Dashboard → (по желанию) Safehouse.
+- **Готово в ветке `life` (поверх `privacy`), на проде нет:** дневная тема — Ночь / День / Авто в настройках; **Finance 2.0** — бюджеты, свои категории, регулярные платежи и ожидаемый доход с напоминаниями, денежный поток с прогнозом, несколько целей накоплений с оценкой даты (дизайн `docs/superpowers/specs/2026-12-17-finance-2-design.md`).
+- **Дальше по документу «Life Together Update»:** ~~Finance 2.0~~ → Shared Life Planner → Future Together → Decision Center → Memories → Dashboard → (по желанию) Safehouse.
 
 ## Roadmap
 

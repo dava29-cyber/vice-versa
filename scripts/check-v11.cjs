@@ -75,6 +75,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   ok(!(await p.isVisible('.entry-row >> text=Test lunch')), 'the entry is deleted after confirming');
 
   // ── savings: change a balance update ──
+  await p.click('.bank-tabs .seg-btn >> nth=3');
   await p.click('text=Balance updates');
   const mine = p.locator('.savings-history .entry-row:not([disabled])').first();
   await mine.click();

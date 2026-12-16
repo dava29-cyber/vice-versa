@@ -204,7 +204,7 @@ export function BankScreen() {
 
       <Budgets world={world} month={month} view={view} today={today} uid={uid} />
       <MonthsCompared world={world} month={month} view={view} />
-      <button className="btn sm ghost block" style={{ marginTop: 12 }} onClick={() => setCatsOpen(true)}><Icon name="tag" size={15} /> {t.finance.manageCategories}</button>
+      <button className="btn sm ghost block cats-btn" style={{ marginTop: 12 }} onClick={() => setCatsOpen(true)}><Icon name="tag" size={15} /> {t.finance.manageCategories}</button>
 
       {past.length > 0 && (
         <>

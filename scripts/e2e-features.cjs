@@ -89,6 +89,7 @@ const ok = (k, v) => { results[k] = v; };
     // seeded: Joint $10,600 + David $4,150 + Aislinn $6,300 = $21,050
     await david.bringToFront();
     await david.click('.tab >> text=Bank');
+    await david.click('.bank-tabs .seg-btn >> nth=3');
     await david.waitForSelector('.savings-card', { timeout: 5000 }).catch(() => {});
     ok('savingsTotal', await david.textContent('.savings-total').catch(() => null));
     await david.click('.savings-card >> text=Update balance');
@@ -102,16 +103,21 @@ const ok = (k, v) => { results[k] = v; };
     await aislinn.bringToFront();
     await aislinn.waitForTimeout(800);
     await aislinn.click('.tab >> text=Bank');
+    await aislinn.click('.bank-tabs .seg-btn >> nth=3');
     ok('savingsPartner', await aislinn.textContent('.savings-total').catch(() => null));
-    // savings goal
+    // a savings goal (the Goals tab keeps a list now; Aislinn's phone gets it too)
     await david.bringToFront();
-    await david.click('.savings-card .savings-goal-edit');
-    await david.fill('.savings-goal-sheet input[inputmode="decimal"]', '30000');
-    await david.fill('.savings-goal-sheet input[placeholder="e.g. Japan trip"]', 'Honeymoon');
-    await david.click('.savings-goal-sheet .btn.primary');
+    await david.click('.section-title >> text=New goal');
+    await david.fill('.goal-sheet input[data-autofocus]', 'Honeymoon');
+    await david.fill('.goal-sheet input[inputmode="decimal"]', '30000');
+    await david.click('.goal-sheet .btn.primary');
     await david.waitForTimeout(500);
-    const bar = await david.textContent('.savings-goal').catch(() => '');
-    ok('goalBar', bar.includes('Honeymoon') && bar.includes('$30,000'));
+    const bar = await david.textContent('.goal-card:has-text("Honeymoon")').catch(() => '');
+    await aislinn.bringToFront();
+    await aislinn.waitForTimeout(800);
+    const seen = await aislinn.textContent('.goal-card:has-text("Honeymoon")').catch(() => '');
+    ok('goalBar', bar.includes('Honeymoon') && bar.includes('$30,000') && seen.includes('$30,000'));
+    await david.bringToFront();
     await david.locator('.savings-card').screenshot({ path: SHOTS + '/f-savings.png' });
   }
 

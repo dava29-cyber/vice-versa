@@ -3,13 +3,15 @@
 //                          and tells each couple what is on their calendar tomorrow
 //   /api/cron?job=monthly  on the 1st: tells everyone their monthly recap is ready
 //   /api/cron?job=hourly   once in every UTC hour: the same two reminders, each by the person's own clock
-//                          (evening in their 20:00 hour, recap on their 1st at 10:00); reminder_log stops repeats.
+//                          (evening in their 20:00 hour, recap on their 1st at 10:00), and bills due today or
+//                          tomorrow at 9:00; reminder_log stops repeats.
 //                          The two jobs above stay for running by hand.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminClient, nyDay, pushToUser, serverConfigError } from './_lib/push.js';
 import { cronText, langOf, type Lang } from './_lib/pushText.js';
 import { remindersFor, tomorrowOf, type PlanRow } from './_lib/calendar.js';
 import { dueKinds } from './_lib/schedule.js';
+import { billLines, type BillRow } from './_lib/bills.js';
 
 type Admin = ReturnType<typeof adminClient>;
 type Member = { id: string; crew_id: string | null; locale?: string | null; time_zone?: string | null };
@@ -99,7 +101,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 }
 
 /** Mark a reminder as sent; false if it already was (Vercel can call a cron twice). */
-async function claim(admin: Admin, uid: string, kind: 'daily' | 'monthly', day: string): Promise<boolean> {
+async function claim(admin: Admin, uid: string, kind: 'daily' | 'monthly' | 'bills', day: string): Promise<boolean> {
   const { error } = await admin.from('reminder_log').insert({ user_id: uid, kind, day });
   if (!error) return true;
   if (error.code === '23505') return false;
@@ -151,6 +153,28 @@ async function hourly(admin: Admin, players: string[], people: Member[], langFor
     if (!(await claim(admin, d.uid, 'monthly', day))) continue;
     // noon UTC of the person's 1st names the month that just ended, wherever they are
     sent += await pushToUser(admin, d.uid, { ...cronText(langFor(d.uid)).monthly(new Date(`${day}T12:00:00Z`)), url: '/?tab=bank', tag: 'monthly-recap' });
+  }
+
+  // 9:00 local: shared bills and your own, due today or tomorrow (only those with reminders on)
+  const morning = due.filter((x) => x.bills);
+  if (morning.length) {
+    try {
+      const { data: rows, error } = await admin.from('recurring')
+        .select('id, crew_id, owner, kind, name, amount, cadence, first_due, end_day, paid_through, remind')
+        .eq('remind', true).eq('kind', 'spent');
+      if (error) throw error; // before the Finance 2.0 migration there is no such table: nothing to remind
+      for (const d of morning) {
+        const member = byId.get(d.uid);
+        const day = d.bills as string;
+        if (!member?.crew_id) continue;
+        const lang = langFor(d.uid);
+        const lines = billLines((rows ?? []) as BillRow[], member, day, lang);
+        if (!lines.length || !(await claim(admin, d.uid, 'bills', day))) continue;
+        sent += await pushToUser(admin, d.uid, { title: cronText(lang).bills.title, body: lines.join('\n'), url: '/?tab=bank&bank=bills', tag: `bills-${day}` });
+      }
+    } catch (e) {
+      console.error('bill reminders skipped', e);
+    }
   }
   return sent;
 }
