@@ -8,6 +8,7 @@ import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
 import './styles/fonts-cyrillic.css';
+import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';
 import './lib/theme';

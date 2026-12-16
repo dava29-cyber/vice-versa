@@ -1,0 +1,69 @@
+/* Vice Versa design tokens (docs/design/system.md). Colours of the city live in base.css; this file adds the
+   scale everything is measured against: type, space, corners, motion, and the semantic roles built on the
+   palette. Night values first, then Day. Screens use these names, not raw numbers. */
+:root {
+  /* type: seven sizes, nothing under 12 */
+  --t-label: 12px;   /* condensed caps: labels, tabs, chips, badges */
+  --t-meta: 14px;    /* secondary lines, small buttons */
+  --t-body: 16px;    /* reading text, inputs, row titles */
+  --t-title: 20px;   /* card and row-group titles (Anton) */
+  --t-display: 28px; /* sheet and hero titles (Anton) */
+  --t-screen: 40px;  /* tab titles (Anton) */
+  --t-hero: 56px;    /* the one big number: level, a balance */
+
+  /* space: 4-pt steps */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px; --s-6: 24px; --s-8: 32px;
+  --gutter: 16px;
+
+  /* corners: small things, surfaces, pills (and circles) */
+  --r-xs: 8px;
+  --r-s: 12px;
+  --r-m: 20px;
+  --r-pill: 999px;
+
+  /* touch */
+  --tap: 44px;
+
+  /* motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-press: 120ms;
+  --dur-sheet: 280ms;
+  --dur-push: 260ms;
+}
+
+:root, .night, .intro, .boot, .onboard, .ov, .arcade, .arcade-loading, .safehouse, .lightbox, .memory-cap {
+  --accent: #ff6fb1;
+  /* surfaces: 1 = a group or card on the page, 2 = something inside it (a bubble, an inset tile) */
+  --surface-1: rgba(255, 255, 255, 0.055);
+  --surface-2: rgba(255, 255, 255, 0.09);
+  --surface-press: rgba(255, 255, 255, 0.14);
+  --hairline: rgba(255, 255, 255, 0.08);
+  /* game cash is gold with a coin; real money is plain ink, with green / red only for in and out */
+  --game-cash: #ffd47a;
+  --coin-edge: #c98a1a;
+  --money-in: #6ff2b2;
+  --money-out: #ff7a8a;
+  /* chat */
+  --bubble-out: #b8457f;
+  --bubble-out-top: #c95590;
+  --bubble-out-text: #fff6fb;
+  --bubble-in: rgba(255, 255, 255, 0.09);
+  --wall-ink: rgba(255, 255, 255, 0.035);
+}
+
+:root[data-theme="light"] {
+  --accent: #c42f76;
+  --surface-1: rgba(255, 255, 255, 0.82);
+  --surface-2: rgba(52, 32, 92, 0.06);
+  --surface-press: rgba(52, 32, 92, 0.1);
+  --hairline: rgba(52, 32, 92, 0.1);
+  --game-cash: #8a5a00;
+  --coin-edge: #b07a12;
+  --money-in: #12805a;
+  --money-out: #c42c45;
+  --bubble-out: #f9d6e7;
+  --bubble-out-top: #fbe2ee;
+  --bubble-out-text: #3b0f2a;
+  --bubble-in: #ffffff;
+  --wall-ink: rgba(52, 32, 92, 0.045);
+}
