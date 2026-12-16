@@ -1,4 +1,5 @@
 import type { Mission } from './types';
+import { tr } from '../i18n';
 
 export type MissionAction = 'accept' | 'decline' | 'complete' | 'approve' | 'reject' | 'cancel';
 
@@ -108,8 +109,8 @@ export function sweepExpired(
     .map((m) => ({ id: m.id, patch: { status: 'failed' as const } }));
 }
 
-/** Quick answers when sending proof back. */
-export const REJECT_REASONS = ['Photo is too dark', 'Not the right place', 'An objective is missing', 'Both of us in the photo'];
+/** Quick answers when sending proof back, in the active language. */
+export const rejectReasons = (): string[] => [...tr().mission.rejectReasons];
 
 /** Why the proof was sent back, while the mission is waiting for another try; otherwise null. */
 export function sentBackReason(m: Mission): string | null {

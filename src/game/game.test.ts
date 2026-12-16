@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { levelInfo, levelThreshold, missionRewards, rankTitle } from './progression';
 import { wantedStars } from './wanted';
-import { allowedActions, applyAction, approverOf, dueForReveal, isLocked, REJECT_REASONS, sentBackReason, sweepExpired } from './missionFlow';
+import { allowedActions, applyAction, approverOf, dueForReveal, isLocked, rejectReasons, sentBackReason, sweepExpired } from './missionFlow';
 import { canAfford, playerTotals, streakFrom, dayKey } from './stats';
 import { achievementsFor } from './achievements';
 import { dailyChallenges } from './daily';
@@ -194,5 +194,12 @@ describe('proof sent back', () => {
     expect(sentBackReason(mkMission({ status: 'active' }))).toBeNull();
     expect(sentBackReason(reviewed())).toBeNull();
   });
-  it('offers ready-made reasons', () => expect(REJECT_REASONS.length).toBeGreaterThanOrEqual(3));
+  it('offers ready-made reasons', () => expect(rejectReasons().length).toBeGreaterThanOrEqual(3));
+  it('offers them in the reader\'s language', async () => {
+    const { setLang } = await import('../i18n');
+    await setLang('ru');
+    expect(rejectReasons()[0]).toBe('Слишком тёмное фото');
+    await setLang('en');
+    expect(rejectReasons()[0]).toBe('Photo is too dark');
+  });
 });
