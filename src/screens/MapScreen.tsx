@@ -17,6 +17,7 @@ import { XpBar } from '../components/XpBar';
 import type { Mission, Place, Profile } from '../game/types';
 import { placeIcon } from '../game/places';
 import { distanceM, formatDistance } from '../lib/geo';
+import { fill, tr, useT } from '../i18n';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -30,6 +31,7 @@ type Blip =
   | { key: string; kind: 'place'; place: Place; owner: Profile | undefined; lat: number; lng: number };
 
 export function MapScreen({ visible }: { visible: boolean }) {
+  const t = useT();
   const s = useStore();
   const { world, session, me, partner, totals, position, pick } = s;
   const box = useRef<HTMLDivElement>(null);
@@ -183,35 +185,35 @@ export function MapScreen({ visible }: { visible: boolean }) {
               </div>
             </button>
             <div className="hud-buttons">
-              <button className="icon-btn safehouse-btn" aria-label="Safehouse" onClick={() => s.openSafehouse(true)}>
+              <button className="icon-btn safehouse-btn" aria-label={t.map.safehouse} onClick={() => s.openSafehouse(true)}>
                 <Icon name="home" />
               </button>
-              <button className="icon-btn" aria-label="Center on me" onClick={() => position ? flyTo(position.lat, position.lng) : s.toast('Waiting for GPS… allow location access')}>
+              <button className="icon-btn" aria-label={t.map.centerMe} onClick={() => position ? flyTo(position.lat, position.lng) : s.toast(t.map.waitingGps)}>
                 <Icon name="locate" />
               </button>
-              <button className={`icon-btn ${showHistory ? 'on' : ''}`} aria-label="Toggle history" onClick={() => setShowHistory((h) => !h)}>
+              <button className={`icon-btn ${showHistory ? 'on' : ''}`} aria-label={t.map.toggleHistory} onClick={() => setShowHistory((h) => !h)}>
                 <Icon name={showHistory ? 'clock' : 'target'} />
               </button>
             </div>
           </div>
-          {showHistory && <div className="map-mode-tag hud">Memory lane: completed missions</div>}
+          {showHistory && <div className="map-mode-tag hud">{t.map.memoryLane}</div>}
 
           {selectedPlace && (
             <div className="place-card panel">
               <span className="place-ico" style={{ ['--c' as string]: selectedOwner?.color ?? '#fff' }}><Icon name={placeIcon(selectedPlace.kind)} size={20} /></span>
               <div className="grow" style={{ minWidth: 0 }}>
                 <div className="display ellipsis" style={{ fontSize: 22 }}>{selectedPlace.name}</div>
-                <div className="hud dim ellipsis" style={{ fontSize: 12 }}>{selectedOwner?.id === uid ? 'Your place' : `${selectedOwner?.name ?? 'Partner'}'s place`}{selectedPlace.address && selectedPlace.address !== selectedPlace.name ? ` · ${selectedPlace.address}` : ''}</div>
-                <button className="btn sm primary" style={{ marginTop: 8 }} onClick={() => { setPlaceId(null); s.openComposer({ lat: selectedPlace.lat, lng: selectedPlace.lng, place_name: selectedPlace.name }); }}>Plan a mission here</button>
+                <div className="hud dim ellipsis" style={{ fontSize: 12 }}>{selectedOwner?.id === uid ? t.map.yourPlace : fill(t.map.theirPlace, { name: selectedOwner?.name ?? t.common.partner })}{selectedPlace.address && selectedPlace.address !== selectedPlace.name ? ` · ${selectedPlace.address}` : ''}</div>
+                <button className="btn sm primary" style={{ marginTop: 8 }} onClick={() => { setPlaceId(null); s.openComposer({ lat: selectedPlace.lat, lng: selectedPlace.lng, place_name: selectedPlace.name }); }}>{t.map.planHere}</button>
               </div>
-              <button className="icon-btn sm" aria-label="Close place" onClick={() => setPlaceId(null)}><Icon name="x" size={16} /></button>
+              <button className="icon-btn sm" aria-label={t.map.closePlace} onClick={() => setPlaceId(null)}><Icon name="x" size={16} /></button>
             </div>
           )}
           <div className="job-strip" style={{ display: selectedPlace ? 'none' : undefined }}>
             {myJobs.length === 0 && (
               <div className="job-card empty panel">
-                <div className="hud dim">No open missions</div>
-                <button className="btn sm primary" onClick={() => s.openComposer()}>Create one</button>
+                <div className="hud dim">{t.map.noOpen}</div>
+                <button className="btn sm primary" onClick={() => s.openComposer()}>{t.map.createOne}</button>
               </div>
             )}
             {myJobs.map((m) => {
@@ -224,11 +226,11 @@ export function MapScreen({ visible }: { visible: boolean }) {
                   onClick={() => { if (m.lat != null) flyTo(m.lat, m.lng!); s.openMission(m.id); }}>
                   <div className="row" style={{ gap: 6 }}>
                     <span className="job-ico"><Icon name={locked ? 'lock' : c.icon} size={14} /></span>
-                    <span className="hud" style={{ fontSize: 12, color: c.color }}>{incoming ? 'Incoming' : m.status === 'review' ? 'In review' : m.created_by === uid && m.assignee ? 'Sent' : c.label}</span>
+                    <span className="hud" style={{ fontSize: 12, color: c.color }}>{incoming ? t.jobs.incoming : m.status === 'review' ? t.jobs.status.review : m.created_by === uid && m.assignee ? t.map.sentTag : c.label}</span>
                     <span className="grow" />
-                    <Stars n={wantedStars(m, now)} size={11} label="Urgency" />
+                    <Stars n={wantedStars(m, now)} size={11} label={t.jobs.urgency} />
                   </div>
-                  <div className="display ellipsis" style={{ fontSize: 22, marginTop: 6 }}>{locked ? 'Classified' : m.title}</div>
+                  <div className="display ellipsis" style={{ fontSize: 22, marginTop: 6 }}>{locked ? t.jobs.classified : m.title}</div>
                   <div className="hud dim row" style={{ fontSize: 12, gap: 8, marginTop: 4 }}>
                     <span>{timeLeftLabel(m.deadline, now)}</span>
                     {dist != null && <span>· {formatDistance(dist)}</span>}
@@ -311,8 +313,8 @@ function PickOverlay({ map }: { map: React.RefObject<maplibregl.Map | null> }) {
       <div className="pick-top">
         <div className="panel pick-search">
           <Icon name="search" size={18} />
-          <input className="grow" placeholder="Search a place…" value={q} onChange={(e) => { setQ(e.target.value); chosenName.current = ''; }} />
-          <button onClick={() => pick.resolve(null)} aria-label="Cancel"><Icon name="x" /></button>
+          <input className="grow" placeholder={tr().map.search} value={q} onChange={(e) => { setQ(e.target.value); chosenName.current = ''; }} />
+          <button onClick={() => pick.resolve(null)} aria-label={tr().common.cancel}><Icon name="x" /></button>
         </div>
         {results.length > 0 && (
           <div className="panel pick-results">
@@ -331,14 +333,14 @@ function PickOverlay({ map }: { map: React.RefObject<maplibregl.Map | null> }) {
       </div>
       <div className="pick-cross"><Icon name="target" size={44} /></div>
       <div className="pick-bottom">
-        <div className="hud dim center" style={{ fontSize: 13, marginBottom: 10 }}>Drag the map to put the marker on the spot</div>
+        <div className="hud dim center" style={{ fontSize: 13, marginBottom: 10 }}>{tr().map.dragHint}</div>
         <div className="row">
           {position && (
             <button className="btn ghost" onClick={() => map.current?.flyTo({ center: [position.lng, position.lat], zoom: 16 })}>
               <Icon name="locate" />
             </button>
           )}
-          <button className="btn primary grow" disabled={busy} onClick={confirm}>{busy ? 'Locating…' : 'Set location here'}</button>
+          <button className="btn primary grow" disabled={busy} onClick={confirm}>{busy ? tr().map.locating : tr().map.setHere}</button>
         </div>
       </div>
     </>

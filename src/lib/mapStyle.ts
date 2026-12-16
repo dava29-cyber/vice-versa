@@ -1,4 +1,5 @@
 import type { StyleSpecification, LayerSpecification } from 'maplibre-gl';
+import { tr } from '../i18n';
 
 /** Free OpenStreetMap vector tiles, no API key. We restyle them into a neon night city. */
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
@@ -96,7 +97,7 @@ export async function searchPlaces(q: string, near?: { lat: number; lng: number 
   if (!res.ok) return [];
   const data = await res.json();
   return (data.features ?? []).map((f: { properties: Record<string, string>; geometry: { coordinates: [number, number] } }) => ({
-    name: f.properties.name ?? f.properties.street ?? 'Unnamed place',
+    name: f.properties.name ?? f.properties.street ?? tr().map.unnamed,
     detail: [f.properties.street, f.properties.city, f.properties.country].filter(Boolean).join(', '),
     lng: f.geometry.coordinates[0],
     lat: f.geometry.coordinates[1],
@@ -108,8 +109,8 @@ export async function reverseName(lat: number, lng: number): Promise<string> {
     const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=1`);
     const data = await res.json();
     const p = data.features?.[0]?.properties;
-    return p ? p.name ?? [p.housenumber, p.street].filter(Boolean).join(' ') ?? 'Dropped pin' : 'Dropped pin';
+    return p ? p.name ?? [p.housenumber, p.street].filter(Boolean).join(' ') ?? tr().composer.droppedPin : tr().composer.droppedPin;
   } catch {
-    return 'Dropped pin';
+    return tr().composer.droppedPin;
   }
 }
