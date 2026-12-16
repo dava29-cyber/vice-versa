@@ -10,3 +10,12 @@ create function storage.foldername(name text) returns text[] language sql immuta
   $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 create publication supabase_realtime;
 grant usage on schema public, auth, storage to authenticated, anon;
+-- Realtime broadcast authorization: policies on realtime.messages, the channel name from realtime.topic()
+create schema realtime;
+create table realtime.messages (id bigserial primary key, topic text, extension text default 'broadcast', payload jsonb);
+create function realtime.topic() returns text language sql stable as
+  $$ select nullif(current_setting('realtime.topic', true), '') $$;
+alter table realtime.messages enable row level security;
+grant usage on schema realtime to authenticated, anon;
+grant select, insert on realtime.messages to authenticated;
+grant usage on sequence realtime.messages_id_seq to authenticated;

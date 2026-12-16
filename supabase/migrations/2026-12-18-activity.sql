@@ -26,7 +26,7 @@ create table if not exists public.activity (
 create index if not exists activity_recipient_idx on public.activity(recipient, updated_at desc);
 create index if not exists activity_group_idx on public.activity(recipient, group_key) where read_at is null and group_key is not null;
 alter table public.activity enable row level security;
-revoke all on public.activity from anon;
+revoke all on public.activity from anon, authenticated;
 grant select, update on public.activity to authenticated;
 drop policy if exists activity_read on public.activity;
 create policy activity_read on public.activity for select using (recipient = auth.uid());

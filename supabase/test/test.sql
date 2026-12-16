@@ -976,7 +976,7 @@ select pg_temp.refused($$insert into public.activity (crew_id, recipient, actor,
 select pg_temp.refused($$update public.activity set kind = 'date.yes' where kind = 'plan.added'$$, 'a client rewrites a feed line');
 update public.activity set read_at = now() where kind = 'plan.added' and data->>'title' = 'Act dinner';
 do $$ begin assert (select read_at is not null from public.activity where kind = 'plan.added' and data->>'title' = 'Act dinner'), 'Sam marks it read'; end $$;
-select pg_temp.untouched($$delete from public.activity$$, 'a client deletes feed lines');
+select pg_temp.refused($$delete from public.activity$$, 'a client deletes feed lines');
 -- answer: once, by the invitee
 update public.events set invite = 'no', invite_note = 'work trip' where title = 'Act date';
 do $$ begin assert (select answered_at is not null from public.events where title = 'Act date'), 'the answer is stamped'; end $$;
@@ -1008,6 +1008,114 @@ delete from public.money_entries where amount = 42 and private;
 delete from public.notification_prefs;
 set role authenticated;
 
+-- ── chat: only the two of you; your own messages are yours to change; one feed line per burst ──
+reset role;
+create temp table ch as select (select id from code_holder) as c,
+  '11111111-1111-1111-1111-111111111111'::uuid as a, '22222222-2222-2222-2222-222222222222'::uuid as b;
+grant select on ch to authenticated;
+create temp table chx (k text primary key, v uuid);
+grant select, insert on chx to authenticated;
+set role authenticated;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+insert into chx select 'ocrew', id from public.create_crew('Other Pair', '2025-05-05');
+insert into public.places (crew_id, user_id, name, lat, lng) select v, auth.uid(), 'CH their place', 1, 1 from chx where k = 'ocrew';
+insert into chx select 'oplace', id from public.places where name = 'CH their place';
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.chat_messages (crew_id, sender, body, client_id) select c, a, 'CH dinner at Carbone?', 'cccccccc-0000-4000-8000-000000000001' from ch;
+insert into chx select 'm1', id from public.chat_messages where body = 'CH dinner at Carbone?';
+insert into public.chat_messages (crew_id, sender, body) select c, a, 'CH 2' from ch;
+insert into public.chat_messages (crew_id, sender, body) select c, a, 'CH 3' from ch;
+select pg_temp.refused($$insert into public.chat_messages (crew_id, sender, body, client_id) select c, a, 'CH again', 'cccccccc-0000-4000-8000-000000000001' from ch$$, 'the same message sent twice');
+do $$ begin assert (select count(*) from public.chat_messages where client_id = 'cccccccc-0000-4000-8000-000000000001') = 1, 'a resend is one message'; end $$;
+select pg_temp.refused($$insert into public.chat_messages (crew_id, sender, body) select c, b, 'CH as Sam' from ch$$, 'writing as my partner');
+select pg_temp.refused($$insert into public.chat_messages (crew_id, sender, body) select v, '11111111-1111-1111-1111-111111111111', 'CH there' from chx where k = 'ocrew'$$, 'writing into another couple');
+select pg_temp.refused($$insert into public.chat_messages (crew_id, sender, body) select c, a, '   ' from ch$$, 'an empty message');
+select pg_temp.refused($$insert into public.chat_messages (crew_id, sender, media, media_kind) select c, a, (select v from chx where k = 'ocrew')::text || '/' || a::text || '/chat/aaaaaaaa-0000-4000-8000-000000000001.jpg', 'photo' from ch$$, 'a photo from another couple''s folder');
+insert into public.chat_messages (crew_id, sender, media, media_kind, media_w, media_h)
+  select c, a, c::text || '/' || a::text || '/chat/aaaaaaaa-0000-4000-8000-000000000002.gif', 'gif', 320, 240 from ch;
+select pg_temp.refused($$insert into public.chat_messages (crew_id, sender, card_type, card_id) select c, a, 'place', v from ch, chx where k = 'oplace'$$, 'a card of another couple''s place');
+insert into public.savings_goals (crew_id, user_id, owner, title, target) select c, a, a, 'CH my own', 100 from ch;
+insert into public.savings_goals (crew_id, user_id, owner, title, target) select c, a, null, 'CH ours', 100 from ch;
+select pg_temp.refused($$insert into public.chat_messages (crew_id, sender, card_type, card_id) select c, a, 'goal', (select id from public.savings_goals where title = 'CH my own') from ch$$, 'a card of my own private goal');
+insert into public.chat_messages (crew_id, sender, body, card_type, card_id) select c, a, 'CH our goal', 'goal', (select id from public.savings_goals where title = 'CH ours') from ch;
+select pg_temp.refused($$insert into public.chat_messages (crew_id, sender, body, system) select c, a, 'CH fake', 'date.yes' from ch$$, 'a client sets system');
+-- edits: my own, the text only
+update public.chat_messages set body = 'CH 2 edited' where body = 'CH 2';
+do $$ begin assert (select edited_at is not null from public.chat_messages where body = 'CH 2 edited'), 'an edit is marked'; end $$;
+select pg_temp.refused($$update public.chat_messages set card_id = gen_random_uuid() where body = 'CH 2 edited'$$, 'changing a card');
+select pg_temp.refused($$update public.chat_messages set created_at = now() - interval '1 day' where body = 'CH 2 edited'$$, 'changing the time');
+update public.chat_messages set deleted_at = now() where body = 'CH 3';
+do $$ begin assert (select count(*) from public.chat_messages where body = 'CH 3') = 0
+  and (select count(*) from public.chat_messages, ch where crew_id = c and deleted_at is not null and body = '' and media is null) = 1, 'deleting clears it for both'; end $$;
+select pg_temp.refused($$update public.chat_messages set body = 'back' where deleted_at is not null$$, 'editing a deleted message');
+select pg_temp.refused($$update public.chat_messages set deleted_at = null where deleted_at is not null$$, 'undeleting');
+
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from public.chat_messages where body like 'CH %') >= 3, 'Sam reads the chat'; end $$;
+do $$ begin assert public.chat_unread() = 5, 'five unread for Sam (the deleted one does not count)'; end $$;
+select pg_temp.untouched($$update public.chat_messages set body = 'mine now' where body = 'CH 2 edited'$$, 'editing my partner''s message');
+select pg_temp.refused($$insert into public.chat_messages (crew_id, sender, body, reply_to) select c, b, 'CH reply out', gen_random_uuid() from ch$$, 'replying to a message that is not ours');
+insert into public.chat_messages (crew_id, sender, body, reply_to) select c, b, 'CH yes!', v from ch, chx where k = 'm1';
+insert into public.chat_reactions (message_id, user_id, emoji) select v, auth.uid(), '❤️' from chx where k = 'm1';
+insert into public.chat_reactions (message_id, user_id, emoji) select v, auth.uid(), '🔥' from chx where k = 'm1'
+  on conflict (message_id, user_id) do update set emoji = excluded.emoji;
+do $$ begin assert (select count(*) || emoji from public.chat_reactions where user_id = auth.uid() group by emoji) = '1🔥', 'one reaction each, the last one counts'; end $$;
+select pg_temp.refused($$insert into public.chat_reactions (message_id, user_id, emoji) select id, auth.uid(), '💩' from public.chat_messages where body = 'CH 2 edited'$$, 'a reaction outside the six');
+select pg_temp.refused($$insert into public.chat_reactions (message_id, user_id, emoji) select id, '11111111-1111-1111-1111-111111111111', '👍' from public.chat_messages where body = 'CH 2 edited'$$, 'reacting as my partner');
+do $$ begin assert (select count from public.activity where kind = 'chat.message' and recipient = auth.uid()) = 5, 'one feed line for the burst (count 5)'; end $$;
+do $$ begin assert (select level from public.activity where kind = 'chat.message' and recipient = auth.uid()) = 'important', 'a message is important'; end $$;
+do $$ begin assert (select count(*) from public.chat_search('carb')) = 1, 'search finds the message'; end $$;
+do $$ begin assert (select count(*) from public.chat_search('%')) = 0, 'a % is just a character'; end $$;
+select public.chat_mark_read(now() + interval '1 day');
+do $$ begin assert (select last_read_at <= now() from public.chat_reads where user_id = auth.uid()), 'read marks never run ahead of now'; end $$;
+select public.chat_mark_read('2000-01-01');
+do $$ begin assert (select last_read_at > '2001-01-01' from public.chat_reads where user_id = auth.uid()), 'read marks never go back'; end $$;
+do $$ begin assert public.chat_unread() = 0, 'nothing unread after reading'; end $$;
+do $$ begin assert (select read_at is not null from public.activity where kind = 'chat.message' and recipient = auth.uid()), 'reading the chat reads its feed line'; end $$;
+select public.chat_active();
+do $$ begin assert (select active_until > now() from public.chat_reads where user_id = auth.uid()), 'the chat is open'; end $$;
+select pg_temp.refused($$insert into public.chat_reads (user_id, crew_id) select b, c from ch$$, 'writing read marks directly');
+-- typing: only on our own couple's channel
+set realtime.topic = 'nope';
+select pg_temp.refused($$insert into realtime.messages (topic, payload) values ('nope', '{}')$$, 'typing into another channel');
+select set_config('realtime.topic', 'chat:' || (select c from ch)::text, false);
+insert into realtime.messages (topic, payload) values (current_setting('realtime.topic'), '{"typing":true}');
+do $$ begin assert (select count(*) from realtime.messages) = 1, 'we hear each other typing'; end $$;
+
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (select count from public.activity where kind = 'chat.message' and recipient = auth.uid()) = 1, 'Alex hears Sam''s reply'; end $$;
+do $$ begin assert (select level from public.activity where kind = 'chat.reacted' and recipient = auth.uid()) = 'minor', 'a reaction is a minor line'; end $$;
+do $$ begin assert (select count(*) from public.chat_messages where sender = auth.uid() and body = 'CH 2 edited') = 1
+  and not exists (select 1 from public.activity where recipient = auth.uid() and kind = 'chat.message' and actor = auth.uid()), 'no line about my own messages'; end $$;
+-- a date invitation shows up in the chat, and so does the answer
+insert into public.events (crew_id, created_by, title, day, invitee) select c, a, 'CH date', current_date + 9, b from ch;
+do $$ begin assert (select sender = a and card_type = 'plan' from public.chat_messages, ch where system = 'date.invited'
+  and card_id = (select id from public.events where title = 'CH date')), 'the invitation is in the chat'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+update public.events set invite = 'no', invite_note = 'CH work' where title = 'CH date';
+do $$ begin assert (select sender = b and body = 'CH work' and reply_to = (select id from public.chat_messages where system = 'date.invited' and card_id = e.id)
+  from public.chat_messages, ch, public.events e where system = 'date.no' and card_id = e.id and e.title = 'CH date'), 'the answer replies to it, with the reason'; end $$;
+do $$ begin assert (select count(*) from public.activity where kind = 'chat.message' and data->>'card_type' = 'plan') = 0, 'automatic date messages make no chat line'; end $$;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.chat_messages) = 0 and (select count(*) from public.chat_reactions) = 0
+  and (select count(*) from public.chat_reads) = 0 and (select count(*) from public.chat_search('CH')) = 0, 'another couple sees nothing'; end $$;
+do $$ begin assert public.chat_unread() = 0, 'and has nothing unread'; end $$;
+set role anon;
+select pg_temp.refused($$select count(*) from public.chat_messages$$, 'anonymous reads the chat');
+reset role;
+set role service_role;
+do $$ begin assert (select count(*) from public.chat_messages) > 0, 'the server reads the chat (push)'; end $$;
+reset role;
+delete from realtime.messages;
+delete from public.chat_messages where body like 'CH %' or system is not null or media like '%/chat/%';
+delete from public.events where title = 'CH date';
+delete from public.savings_goals where title like 'CH %';
+delete from public.activity where category = 'chat';
+delete from public.chat_reads;
+delete from public.crews where id = (select v from chx where k = 'ocrew');
+reset realtime.topic;
+set role authenticated;
+
 -- ── privacy: leaving — your own things go; what you share stays with your partner if you choose so ──
 reset role;
 create temp table lv as select (select id from code_holder) as c,
@@ -1028,7 +1136,10 @@ insert into public.money_entries (crew_id, user_id, day, kind, amount, note, pri
 insert into public.savings_goals (crew_id, user_id, owner, title, target) select c, a, null, 'LV trip', 3000 from lv;
 insert into public.goal_moves (crew_id, goal_id, user_id, day, amount) select c, (select id from public.savings_goals where title = 'LV trip'), a, '2026-12-12', 250 from lv;
 insert into public.savings_goals (crew_id, user_id, owner, title, target) select c, a, a, 'LV own goal', 100 from lv;
+insert into public.chat_messages (crew_id, sender, body, media, media_kind) select c, a, 'LV chat from Alex', c::text || '/' || a::text || '/chat/bbbbbbbb-0000-4000-8000-000000000001.jpg', 'photo' from lv;
+insert into public.chat_messages (crew_id, sender, body, reply_to) select c, b, 'LV chat from Sam', (select id from public.chat_messages where body = 'LV chat from Alex') from lv;
 select set_config('vv.trusted', '', false);
+insert into storage.objects (bucket_id, name, owner) select 'photos', c::text || '/' || a::text || '/chat/bbbbbbbb-0000-4000-8000-000000000001.jpg', a from lv;
 insert into storage.objects (bucket_id, name, owner) select 'photos', c::text || '/' || a::text || '/aaaaaaaa-1111-4000-8000-000000000001.jpg', a from lv;
 insert into storage.objects (bucket_id, name, owner) select 'photos', c::text || '/' || a::text || '/delete-me.jpg', a from lv;
 set role authenticated;
@@ -1036,6 +1147,8 @@ set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 do $$ begin assert (select count(*) from public.my_photo_paths() p where p like '%delete-me.jpg' or p like '%aaaaaaaa-1111%') = 2, 'deleting everywhere: all my photos are listed for removal'; end $$;
 do $$ begin assert exists (select 1 from public.my_photo_paths(true) p where p like '%delete-me.jpg')
   and not exists (select 1 from public.my_photo_paths(true) p where p like '%aaaaaaaa-1111%'), 'keeping for the partner: a photo in what stays is not removed'; end $$;
+do $$ begin assert not exists (select 1 from public.my_photo_paths(true) p where p like '%/chat/bbbbbbbb%')
+  and exists (select 1 from public.my_photo_paths() p where p like '%/chat/bbbbbbbb%'), 'a photo in the chat stays when keeping, goes when not'; end $$;
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 do $$ begin assert (select count(*) from public.my_photo_paths() p where p like '%delete-me.jpg') = 0, 'not my partner''s photos'; end $$;
 reset role;
@@ -1059,6 +1172,8 @@ do $$ begin assert (select created_by = b and day = '2026-11-05' and kind = 'dat
   'a mission I completed stays as my partner''s memory, with its photo and place'; end $$;
 do $$ begin assert (select created_by = b from public.events, lv where title = 'LV dinner') and (select created_by = b from public.memories, lv where title = 'LV memory'), 'plans and memories stay'; end $$;
 do $$ begin assert (select bought_by = b and price = 0 from public.room_items, lv where item_key = 'tree_fig' and crew_id = c), 'furniture stays, at no cost to my partner'; end $$;
+do $$ begin assert (select sender is null from public.chat_messages where body = 'LV chat from Alex')
+  and (select reply_to is not null from public.chat_messages where body = 'LV chat from Sam'), 'my messages stay for my partner, without my name'; end $$;
 do $$ begin assert (select public.cash_balance(b) >= cash from sam_before, lv), 'my partner''s mission cash does not drop'; end $$;
 do $$ begin assert (select user_id = b from public.money_entries, lv where note = 'LV shared'), 'shared money stays the couple''s'; end $$;
 do $$ begin assert (select g.user_id = b and (select sum(amount) from public.goal_moves m where m.goal_id = g.id and m.user_id = b) = 250
@@ -1090,6 +1205,9 @@ insert into public.memories (crew_id, created_by, title, day) values
   ((select id from kc), '77777777-7777-7777-7777-777777777777', 'KC Lee memory', '2026-01-01');
 insert into public.money_entries (crew_id, user_id, day, kind, amount, scope, note) values
   ((select id from kc), '66666666-6666-6666-6666-666666666666', '2026-12-12', 'spent', 60, 'shared', 'KC shared');
+insert into public.chat_messages (crew_id, sender, body) values ((select id from kc), '66666666-6666-6666-6666-666666666666', 'KC chat from Kim');
+insert into public.chat_messages (crew_id, sender, body, reply_to) values ((select id from kc), '77777777-7777-7777-7777-777777777777', 'KC chat from Lee',
+  (select id from public.chat_messages where body = 'KC chat from Kim'));
 select set_config('vv.trusted', '', false);
 set role authenticated;
 set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
@@ -1098,6 +1216,8 @@ reset role;
 do $$ begin assert not exists (select 1 from public.missions where title = 'KC from Kim') and not exists (select 1 from public.memories where title = 'KC Kim memory')
   and not exists (select 1 from public.money_entries where note = 'KC shared'), 'everything I took part in is gone for both'; end $$;
 do $$ begin assert exists (select 1 from public.missions where title = 'KC Lee own') and exists (select 1 from public.memories where title = 'KC Lee memory'), 'my partner''s own things stay'; end $$;
+do $$ begin assert not exists (select 1 from public.chat_messages where body = 'KC chat from Kim')
+  and (select reply_to is null from public.chat_messages where body = 'KC chat from Lee'), 'my messages go, my partner''s stay'; end $$;
 do $$ begin assert exists (select 1 from public.crews where id = (select id from kc)), 'the couple stays with my partner'; end $$;
 set role authenticated;
 set request.jwt.claim.sub = '77777777-7777-7777-7777-777777777777';
@@ -1111,6 +1231,6 @@ select public.delete_my_account();
 reset role;
 do $$ begin assert not exists (select 1 from public.crews where id = (select id from code_holder)), 'the last one out closes the couple'; end $$;
 do $$ begin assert exists (select 1 from auth.users where id = '33333333-3333-3333-3333-333333333333'), 'nobody else touched'; end $$;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 26, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 29, 'realtime tables'; end $$;
 do $$ begin assert (select not pubdelete and pubinsert and pubupdate from pg_publication where pubname = 'supabase_realtime'), 'realtime never broadcasts deletes'; end $$;
 select 'ALL SQL TESTS PASSED' as result;

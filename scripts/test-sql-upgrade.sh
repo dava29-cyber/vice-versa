@@ -14,7 +14,7 @@ as_pg "$PGBIN/pg_ctl -D $DIR/data -o '-k $DIR -p 5498 -c listen_addresses=' -l $
 PSQL="psql -h $DIR -p 5498 -U postgres -q -v ON_ERROR_STOP=1 -d t"
 apply_new() {
   if [ "${MIGRATIONS:-}" = 1 ]; then
-    for f in ${MIGRATION_FILES:-supabase/migrations/2026-12-16-privacy.sql supabase/migrations/2026-12-17-finance.sql supabase/migrations/2026-12-17-planner.sql supabase/migrations/2026-12-17-future.sql supabase/migrations/2026-12-17-decisions.sql supabase/migrations/2026-12-17-memories.sql supabase/migrations/2026-12-17-together.sql supabase/migrations/2026-12-17-leaving.sql supabase/migrations/2026-12-18-activity.sql}; do $PSQL -f "$f"; done
+    for f in ${MIGRATION_FILES:-supabase/migrations/2026-12-16-privacy.sql supabase/migrations/2026-12-17-finance.sql supabase/migrations/2026-12-17-planner.sql supabase/migrations/2026-12-17-future.sql supabase/migrations/2026-12-17-decisions.sql supabase/migrations/2026-12-17-memories.sql supabase/migrations/2026-12-17-together.sql supabase/migrations/2026-12-17-leaving.sql supabase/migrations/2026-12-18-activity.sql supabase/migrations/2026-12-19-chat.sql}; do $PSQL -f "$f"; done
   else
     $PSQL -f supabase/schema.sql
   fi
@@ -51,6 +51,7 @@ do $$ begin
   assert (select location_level = 'city' and not location_chosen from public.profiles where name = 'Sam'), 'someone who did not share stays off and is asked too';
   assert not exists (select 1 from public.money_entries where private), 'old money entries stay visible to the partner';
   assert (select count(*) from public.activity) = 0, 'the upgrade writes no feed lines';
+  assert (select count(*) from public.chat_messages) = 0 and (select count(*) from public.chat_reads) = 0, 'the upgrade writes no chat';
   assert not exists (select 1 from public.events where invite is not null), 'old plans are not invitations';
   assert (select count(*) from public.money_entries) = 2 and (select sum(amount) from public.money_entries) = 2469.12, 'money untouched';
 end $$;

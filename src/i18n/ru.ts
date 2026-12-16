@@ -47,6 +47,10 @@ export const ru: Dict = {
     },
     /** The server's own sentences (supabase/schema.sql `raise exception`), by their exact English text. */
     server: {
+      'Message is empty': 'Сообщение пустое',
+      'Only your own messages change': 'Менять можно только свои сообщения',
+      'That can’t be shared': 'Этим нельзя поделиться',
+      'Not your couple’s message': 'Этого сообщения нет в вашем чате',
       'Only your partner can be invited': 'Пригласить можно только партнёра',
       'Only the invited partner answers, once': 'Отвечает только приглашённый партнёр, один раз',
       'Only read marks change here': 'Здесь можно только отметить прочитанное',

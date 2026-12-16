@@ -51,6 +51,10 @@ export const en = {
     },
     /** The server's own sentences (supabase/schema.sql `raise exception`), by their exact English text. */
     server: {
+      'Message is empty': 'Message is empty',
+      'Only your own messages change': 'Only your own messages can be changed',
+      'That can’t be shared': 'That can’t be shared',
+      'Not your couple’s message': 'That message isn’t in your chat',
       'Only your partner can be invited': 'Only your partner can be invited',
       'Only the invited partner answers, once': 'Only the invited partner answers, once',
       'Only read marks change here': 'Only read marks change here',
