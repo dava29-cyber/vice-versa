@@ -1,12 +1,20 @@
-:root {
+/* Colour tokens. Night is the city's own look and the default; day is the same city in daylight.
+   .night keeps the night tokens inside cutscenes (intro, recap, arcade, safehouse) whatever the theme.
+   --fg / --deep / --sh are RGB triples for translucent layers: rgb(var(--fg) / 0.1) is a faint
+   "ink" overlay (white at night, indigo by day); --deep backs HUD labels; --sh is the shadow colour,
+   scaled by --sh-k so day shadows stay soft. */
+:root, .night, .intro, .boot, .onboard, .ov, .arcade, .arcade-loading, .safehouse, .lightbox, .memory-cap {
   /* Softer "golden hour over the city" palette */
   --bg: #130c26;
   --bg-2: #1b1236;
   --panel: rgba(36, 24, 70, 0.62);
   --panel-solid: #1e1539;
+  --sheet-top: #2a1c4d;
+  --map-bg: #1a1336;
   --line: rgba(255, 255, 255, 0.1);
   --line-2: rgba(255, 255, 255, 0.18);
   --text: #fbf7ff;
+  --text-2: #ddd8f5;
   --dim: #bdb3e0;
   --mute: #857caf;
   --pink: #ff6fb1;
@@ -19,8 +27,59 @@
   --red: #ff7a8a;
   --sunset: linear-gradient(115deg, #ff6fb1 0%, #ff8e9a 38%, #ffb070 72%, #ffd47a 100%);
   --dusk: linear-gradient(180deg, #3a1f6b 0%, #130c26 100%);
+  --sunset-ink: var(--sunset);
   --glow: 0 10px 30px rgba(255, 111, 177, 0.35);
   --shadow: 0 14px 40px rgba(8, 3, 25, 0.45);
+  --fg: 255 255 255;
+  --deep: initial; /* night: each place keeps its own shade (the fallback in var()) */
+  --sh: initial;
+  --sh-k: initial;
+  --avatar-bg: #140f2a;
+  --badge-bg: #07060f;
+  --map-loading-a: #1d1240;
+  --map-loading-b: #07060f;
+  --on-accent: #1a0716;
+  color-scheme: dark;
+}
+/* Day: lavender morning light, indigo ink, the same sunset accents a shade deeper so text stays readable. */
+:root[data-theme="light"] {
+  --bg: #f6f1fb;
+  --bg-2: #ece4f7;
+  --panel: rgba(255, 255, 255, 0.8);
+  --panel-solid: #ffffff;
+  --sheet-top: #fbe9f3;
+  --map-bg: #f1ecf8;
+  --line: rgba(52, 32, 92, 0.12);
+  --line-2: rgba(52, 32, 92, 0.22);
+  --text: #20153d;
+  --text-2: #2c2150;
+  --dim: #514676;
+  --mute: #6c6194;
+  --pink: #d23a82;
+  --orange: #c25a18;
+  --gold: #9a6500;
+  --teal: #0b7f88;
+  --violet: #6646cc;
+  --green: #12805a;
+  --cash: #0f7d48;
+  --red: #c42c45;
+  --dusk: linear-gradient(180deg, #f9dcea 0%, #f6f1fb 100%);
+  --sunset-ink: linear-gradient(115deg, #cf2f7a 0%, #d24a4f 50%, #b85a00 100%);
+  --glow: 0 10px 26px rgba(210, 58, 130, 0.28);
+  --shadow: 0 14px 36px rgba(60, 40, 110, 0.14);
+  --fg: 32 21 61;
+  --deep: 255 255 255;
+  --sh: 60 40 110;
+  --sh-k: 0.3;
+  --avatar-bg: #ffffff;
+  --badge-bg: #ffffff;
+  --map-loading-a: #ece4f7;
+  --map-loading-b: #f6f1fb;
+  --on-accent: #ffffff;
+  color-scheme: light;
+}
+.night, .intro, .boot, .onboard, .ov, .arcade, .arcade-loading, .safehouse, .lightbox, .memory-cap { color: var(--text); }
+:root {
   --display: 'Anton', 'VV Display Cyrillic', 'Impact', 'Haettenschweiler', sans-serif;
   --hud: 'Barlow Condensed', 'VV HUD Cyrillic', 'Arial Narrow', sans-serif;
   --body: 'Barlow', 'VV Body Cyrillic', system-ui, -apple-system, sans-serif;
@@ -29,7 +88,6 @@
   --tabbar-h: 70px;
   --r: 22px;
   --r-sm: 14px;
-  color-scheme: dark;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -53,7 +111,7 @@ img { display: block; max-width: 100%; }
 
 .display { font-family: var(--display); text-transform: uppercase; letter-spacing: 0.02em; font-weight: 400; line-height: 0.95; }
 .hud { font-family: var(--hud); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
-.sunset-text { background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sunset-text { background: var(--sunset-ink); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .dim { color: var(--dim); }
 .mute { color: var(--mute); }
 .cash { color: var(--cash); font-family: var(--hud); font-weight: 700; letter-spacing: 0.02em; }
@@ -74,9 +132,9 @@ img { display: block; max-width: 100%; }
 }
 .card {
   position: relative;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
+  background: linear-gradient(160deg, rgb(var(--fg) / 0.075), rgb(var(--fg) / 0.025));
   border: 1px solid var(--line);
-  box-shadow: 0 8px 28px rgba(8, 3, 25, 0.25);
+  box-shadow: 0 8px 28px rgb(var(--sh, 8 3 25) / calc(0.25 * var(--sh-k, 1)));
   border-radius: var(--r);
   padding: 14px;
 }
@@ -91,7 +149,7 @@ img { display: block; max-width: 100%; }
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 50px; padding: 0 22px; border-radius: 999px;
   font-family: var(--hud); font-weight: 700; font-size: 17px; letter-spacing: 0.1em; text-transform: uppercase;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--fg) / 0.1);
   color: var(--text);
   transition: transform 0.12s ease, filter 0.12s ease, opacity 0.2s;
 }
@@ -119,7 +177,7 @@ img { display: block; max-width: 100%; }
 }
 .input, textarea.input, select.input {
   width: 100%; min-height: 48px; padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line-2); color: var(--text);
+  background: rgb(var(--fg) / 0.05); border: 1px solid var(--line-2); color: var(--text);
   font: 500 16px var(--body); outline: none; border-radius: var(--r-sm);
   -webkit-appearance: none; appearance: none;
 }
@@ -129,10 +187,10 @@ textarea.input { min-height: 96px; resize: none; line-height: 1.45; }
 .chip {
   padding: 8px 12px; min-height: 36px; display: inline-flex; align-items: center; gap: 6px;
   font-family: var(--hud); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 14px;
-  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-radius: 999px; color: var(--dim);
+  background: rgb(var(--fg) / 0.06); border: 1px solid var(--line); border-radius: 999px; color: var(--dim);
 }
-.chip.on { color: var(--text); border-color: rgba(255, 255, 255, 0.5); background: rgba(255, 255, 255, 0.16); }
-.toggle { position: relative; width: 52px; height: 30px; border-radius: 15px; background: rgba(255, 255, 255, 0.12); transition: background 0.2s; flex: none; }
+.chip.on { color: var(--text); border-color: rgb(var(--fg) / 0.5); background: rgb(var(--fg) / 0.16); }
+.toggle { position: relative; width: 52px; height: 30px; border-radius: 15px; background: rgb(var(--fg) / 0.12); transition: background 0.2s; flex: none; }
 .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
 .toggle.on { background: var(--sunset); }
 .toggle.on::after { transform: translateX(22px); }

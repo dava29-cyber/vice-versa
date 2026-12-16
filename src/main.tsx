@@ -10,6 +10,7 @@ import '@fontsource/barlow/latin-600.css';
 import './styles/fonts-cyrillic.css';
 import './styles/base.css';
 import './styles/app.css';
+import './lib/theme';
 import { StoreProvider } from './store';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';

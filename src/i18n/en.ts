@@ -27,6 +27,9 @@ export const en = {
     title: 'Settings',
     language: 'Language',
     languageHint: 'Only the app’s words change. What you two write stays as written.',
+    appearance: 'Appearance',
+    appearanceHint: 'Day or night in the city. Auto follows your phone.',
+    themes: { dark: 'Night', light: 'Day', system: 'Auto' },
   },
   errors: {
     generic: 'Something went wrong. Try again.',

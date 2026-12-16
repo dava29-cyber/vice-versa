@@ -23,6 +23,7 @@ import { placeIcon } from '../game/places';
 import { giftState } from '../game/gifts';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { PrivacySheet } from './PrivacySheet';
+import { setThemePref, THEME_PREFS, useTheme } from '../lib/theme';
 import { levelOf } from '../game/privacy';
 import { RELATIONSHIP_MODES } from '../game/types';
 import { fill, pushText, setLang, tr, useT } from '../i18n';
@@ -36,6 +37,7 @@ export function PhoneScreen() {
   const { world, session, me, partner, totals } = s;
   const [shopTab, setShopTab] = useState<'buy' | 'mine'>('buy');
   const [adding, setAdding] = useState(false);
+  const { pref: themePref, theme } = useTheme();
   const [privacy, setPrivacy] = useState(() => new URLSearchParams(location.search).has('privacy'));
   const [editing, setEditing] = useState(false);
   const [push, setPush] = useState<PushState>('off');
@@ -248,6 +250,19 @@ export function PhoneScreen() {
             <div className="grow"><div style={{ fontWeight: 600 }}>{t.settings.language}</div><div className="dim" style={{ fontSize: 13 }}>{t.settings.languageHint}</div></div>
           </div>
           <LanguagePicker onPick={(code) => { void setLang(code); void s.run(() => backend.updateProfile({ locale: code })); }} />
+        </div>
+        <div className="lang-row">
+          <div className="toggle-row">
+            <Icon name={theme === 'light' ? 'sun' : 'moon'} />
+            <div className="grow"><div style={{ fontWeight: 600 }}>{t.settings.appearance}</div><div className="dim" style={{ fontSize: 13 }}>{t.settings.appearanceHint}</div></div>
+          </div>
+          <div className="chips" role="radiogroup" aria-label={t.settings.appearance}>
+            {THEME_PREFS.map((p) => (
+              <button key={p} role="radio" aria-checked={themePref === p} className={`chip ${themePref === p ? 'on' : ''}`} onClick={() => setThemePref(p)}>
+                <Icon name={p === 'dark' ? 'moon' : p === 'light' ? 'sun' : 'phone'} size={16} /> {t.settings.themes[p]}
+              </button>
+            ))}
+          </div>
         </div>
         <CrewSettings />
         {backend.mode === 'demo' && (

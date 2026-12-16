@@ -19,6 +19,7 @@ import { placeIcon } from '../game/places';
 import { distanceM, formatDistance } from '../lib/geo';
 import { fill, tr, useT } from '../i18n';
 import { levelOf } from '../game/privacy';
+import { currentTheme, useTheme } from '../lib/theme';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -49,7 +50,7 @@ export function MapScreen({ visible }: { visible: boolean }) {
   // create map once
   useEffect(() => {
     let dead = false;
-    loadNeonStyle().then((style) => {
+    loadNeonStyle(currentTheme()).then((style) => {
       if (dead || !box.current) return;
       const start = firstCenter();
       const map = new maplibregl.Map({
@@ -79,6 +80,15 @@ export function MapScreen({ visible }: { visible: boolean }) {
     if (partner?.lat != null) return [partner.lng!, partner.lat];
     return DEFAULT_CENTER;
   }
+
+  // day or night: repaint the same streets when the appearance changes
+  const { theme } = useTheme();
+  const paintedAs = useRef(theme);
+  useEffect(() => {
+    if (!mapRef.current || paintedAs.current === theme) return;
+    paintedAs.current = theme;
+    void loadNeonStyle(theme).then((style) => mapRef.current?.setStyle(style));
+  }, [theme, ready]);
 
   // the first real GPS fix recentres the map once
   const centred = useRef(false);
@@ -177,7 +187,7 @@ export function MapScreen({ visible }: { visible: boolean }) {
               <Avatar p={me} size={50} level={totals?.level.level} />
               <div className="grow">
                 <div className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
-                  <span className="hud ellipsis" style={{ fontSize: 17, color: '#fff' }}>{me?.name}</span>
+                  <span className="hud ellipsis" style={{ fontSize: 17, color: 'var(--text)' }}>{me?.name}</span>
                   <span className="cash" style={{ fontSize: 20 }}>{formatCash(totals?.cash ?? 0)}</span>
                 </div>
                 <div className="hud dim" style={{ fontSize: 12, marginBottom: 5 }}>

@@ -23,6 +23,9 @@ export const uk: Dict = {
     title: 'Налаштування',
     language: 'Мова',
     languageHint: 'Змінюються лише слова застосунку. Те, що пишете ви двоє, лишається як є.',
+    appearance: 'Вигляд',
+    appearanceHint: 'День чи ніч у місті. «Авто» — як у телефоні.',
+    themes: { dark: 'Ніч', light: 'День', system: 'Авто' },
   },
   errors: {
     generic: 'Щось пішло не так. Спробуй ще раз.',

@@ -4,44 +4,64 @@ import { tr } from '../i18n';
 /** Free OpenStreetMap vector tiles, no API key. We restyle them into a neon night city. */
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
-const FALLBACK: StyleSpecification = {
+/** The city by night (default) and by day: same streets, same pink arteries, different light. */
+interface Palette {
+  bg: string; water: string; park: string; building: string; buildingEdge: string; airport: string; ice: string; extrusion: string;
+  waterway: string; boundary: string; rail: string; motorway: string; major: string; secondary: string; minor: string; path: string;
+  label: string; waterLabel: string; roadLabel: string; otherLabel: string; halo: string; iconOpacity: number;
+}
+const NIGHT: Palette = {
+  bg: '#1a1336', water: '#1f2a63', park: '#1b2b45', building: '#2a2150', buildingEdge: '#2a2552', airport: '#211a45', ice: '#262a4a', extrusion: '#2f2558',
+  waterway: '#33508f', boundary: '#6a4a9c', rail: '#3c3466', motorway: '#ff8ec4', major: '#d77bb0', secondary: '#8a6bc0', minor: '#3d3470', path: '#3a3368',
+  label: '#fff4fb', waterLabel: '#8fb6ff', roadLabel: '#b3a8dc', otherLabel: '#c6bce6', halo: '#1a1336', iconOpacity: 0.55,
+};
+const DAY: Palette = {
+  bg: '#f1ecf8', water: '#b9d8f2', park: '#d7ecd9', building: '#e6ddf3', buildingEdge: '#d6c9ea', airport: '#ebe4f5', ice: '#eef2fa', extrusion: '#ddd2ee',
+  waterway: '#8fbde6', boundary: '#a98bd6', rail: '#c9bde0', motorway: '#ff7fb8', major: '#f39bc4', secondary: '#c4a9e6', minor: '#ffffff', path: '#ddd2ee',
+  label: '#2a1f4d', waterLabel: '#3f6fa3', roadLabel: '#5f5486', otherLabel: '#4f4578', halo: '#f8f4fd', iconOpacity: 0.7,
+};
+export type MapLight = 'dark' | 'light';
+const PALETTE: Record<MapLight, Palette> = { dark: NIGHT, light: DAY };
+
+const fallback = (c: Palette): StyleSpecification => ({
   version: 8,
   sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#1a1336' } }],
-};
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': c.bg } }],
+});
 
 const has = (id: string, ...words: string[]) => words.some((w) => id.includes(w));
 
-function fillColor(id: string): string {
-  if (has(id, 'water', 'ocean', 'sea')) return '#1f2a63';
-  if (has(id, 'park', 'wood', 'grass', 'forest', 'landcover', 'garden', 'golf', 'cemetery')) return '#1b2b45';
-  if (has(id, 'building')) return '#2a2150';
-  if (has(id, 'aeroway', 'airport')) return '#211a45';
-  if (has(id, 'ice', 'glacier')) return '#262a4a';
-  return '#1a1336';
+function fillColor(id: string, c: Palette): string {
+  if (has(id, 'water', 'ocean', 'sea')) return c.water;
+  if (has(id, 'park', 'wood', 'grass', 'forest', 'landcover', 'garden', 'golf', 'cemetery')) return c.park;
+  if (has(id, 'building')) return c.building;
+  if (has(id, 'aeroway', 'airport')) return c.airport;
+  if (has(id, 'ice', 'glacier')) return c.ice;
+  return c.bg;
 }
 
-function lineStyle(id: string): { color: string; opacity?: number } {
-  if (has(id, 'waterway', 'river', 'stream')) return { color: '#33508f' };
-  if (has(id, 'boundary', 'admin')) return { color: '#6a4a9c', opacity: 0.6 };
-  if (has(id, 'rail', 'transit')) return { color: '#3c3466', opacity: 0.8 };
-  if (has(id, 'casing')) return { color: '#1a1336' };
-  if (has(id, 'motorway', 'trunk')) return { color: '#ff8ec4', opacity: 0.85 };
-  if (has(id, 'major', 'primary')) return { color: '#d77bb0', opacity: 0.85 };
-  if (has(id, 'secondary', 'tertiary')) return { color: '#8a6bc0', opacity: 0.85 };
-  if (has(id, 'aeroway', 'runway', 'taxiway')) return { color: '#3a3368' };
-  if (has(id, 'path', 'track', 'pedestrian', 'footway', 'cycle')) return { color: '#3a3368', opacity: 0.7 };
-  return { color: '#3d3470' };
+function lineStyle(id: string, c: Palette): { color: string; opacity?: number } {
+  if (has(id, 'waterway', 'river', 'stream')) return { color: c.waterway };
+  if (has(id, 'boundary', 'admin')) return { color: c.boundary, opacity: 0.6 };
+  if (has(id, 'rail', 'transit')) return { color: c.rail, opacity: 0.8 };
+  if (has(id, 'casing')) return { color: c.bg };
+  if (has(id, 'motorway', 'trunk')) return { color: c.motorway, opacity: 0.85 };
+  if (has(id, 'major', 'primary')) return { color: c.major, opacity: 0.85 };
+  if (has(id, 'secondary', 'tertiary')) return { color: c.secondary, opacity: 0.85 };
+  if (has(id, 'aeroway', 'runway', 'taxiway')) return { color: c.path };
+  if (has(id, 'path', 'track', 'pedestrian', 'footway', 'cycle')) return { color: c.path, opacity: 0.7 };
+  return { color: c.minor };
 }
 
-function textColor(id: string): string {
-  if (has(id, 'place', 'city', 'town', 'country', 'state')) return '#fff4fb';
-  if (has(id, 'water')) return '#8fb6ff';
-  if (has(id, 'road', 'highway', 'street', 'transportation')) return '#b3a8dc';
-  return '#c6bce6';
+function textColor(id: string, c: Palette): string {
+  if (has(id, 'place', 'city', 'town', 'country', 'state')) return c.label;
+  if (has(id, 'water')) return c.waterLabel;
+  if (has(id, 'road', 'highway', 'street', 'transportation')) return c.roadLabel;
+  return c.otherLabel;
 }
 
-export function neonify(style: StyleSpecification): StyleSpecification {
+export function neonify(style: StyleSpecification, light: MapLight = 'dark'): StyleSpecification {
+  const c = PALETTE[light];
   const layers = style.layers.map((layer): LayerSpecification => {
     const l = structuredClone(layer) as LayerSpecification & { paint?: Record<string, unknown> };
     const id = l.id.toLowerCase();
@@ -49,28 +69,28 @@ export function neonify(style: StyleSpecification): StyleSpecification {
     const paint = l.paint as Record<string, unknown>;
     switch (l.type) {
       case 'background':
-        paint['background-color'] = '#1a1336';
+        paint['background-color'] = c.bg;
         break;
       case 'fill':
-        paint['fill-color'] = fillColor(id);
+        paint['fill-color'] = fillColor(id, c);
         delete paint['fill-pattern'];
-        if (has(id, 'building')) paint['fill-outline-color'] = '#2a2552';
+        if (has(id, 'building')) paint['fill-outline-color'] = c.buildingEdge;
         else delete paint['fill-outline-color'];
         break;
       case 'fill-extrusion':
-        paint['fill-extrusion-color'] = '#2f2558';
+        paint['fill-extrusion-color'] = c.extrusion;
         break;
       case 'line': {
-        const s = lineStyle(id);
+        const s = lineStyle(id, c);
         paint['line-color'] = s.color;
         if (s.opacity != null) paint['line-opacity'] = s.opacity;
         break;
       }
       case 'symbol':
-        paint['text-color'] = textColor(id);
-        paint['text-halo-color'] = '#1a1336';
+        paint['text-color'] = textColor(id, c);
+        paint['text-halo-color'] = c.halo;
         paint['text-halo-width'] = 1.4;
-        paint['icon-opacity'] = 0.55;
+        paint['icon-opacity'] = c.iconOpacity;
         break;
     }
     return l;
@@ -78,14 +98,13 @@ export function neonify(style: StyleSpecification): StyleSpecification {
   return { ...style, layers };
 }
 
-export async function loadNeonStyle(): Promise<StyleSpecification> {
-  try {
-    const res = await fetch(STYLE_URL);
-    if (!res.ok) throw new Error(String(res.status));
-    return neonify((await res.json()) as StyleSpecification);
-  } catch {
-    return FALLBACK;
-  }
+let base: Promise<StyleSpecification | null> | null = null;
+/** The street data is fetched once; each theme repaints it. */
+export async function loadNeonStyle(light: MapLight = 'dark'): Promise<StyleSpecification> {
+  base ??= fetch(STYLE_URL).then((r) => (r.ok ? (r.json() as Promise<StyleSpecification>) : null)).catch(() => null);
+  const style = await base;
+  if (!style) { base = null; return fallback(PALETTE[light]); }
+  return neonify(style, light);
 }
 
 export interface PlaceResult { name: string; detail: string; lat: number; lng: number }

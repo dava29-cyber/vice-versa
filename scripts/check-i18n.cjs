@@ -5,6 +5,7 @@
 //   LANGS=ru WIDTHS=375 node scripts/check-i18n.cjs
 const { chromium } = require('playwright');
 const OUT = (process.env.OUT || require('os').tmpdir()) + '/';
+const THEME = process.env.THEME || ''; // 'light' walks every screen by day
 const ROOT = process.env.BASE_URL || 'http://localhost:5173/';
 const LANGS = (process.env.LANGS || 'uk,ru,xx').split(',');
 const WIDTHS = (process.env.WIDTHS || '320,375').split(',').map(Number);
@@ -78,7 +79,7 @@ async function audit(p, lang) {
     p.on('dialog', (d) => void d.dismiss());
     const url = `${ROOT}?demo&lang=${lang}`;
     await p.goto(url);
-    await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('vv-intro-seen', '1'); });
+    await p.evaluate((theme) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('vv-intro-seen', '1'); if (theme) localStorage.setItem('vv-theme', theme); }, THEME);
     await p.goto(url);
     await p.waitForSelector('.tabbar', { timeout: 20000 });
     await p.waitForTimeout(900);
@@ -91,7 +92,7 @@ async function audit(p, lang) {
       await p.waitForTimeout(350);
       const a = await audit(p, lang);
       report.push({ lang, width, name, ...a });
-      if (SHOTS) await p.screenshot({ path: `${OUT}i18n-${lang}-${width}-${name}.png`, fullPage: false });
+      if (SHOTS) await p.screenshot({ path: `${OUT}i18n-${THEME ? THEME + '-' : ''}${lang}-${width}-${name}.png`, fullPage: false });
     };
     if (await p.$('.recap')) { await check('recap'); await p.click('.recap .btn.primary'); }
     await check('map');
