@@ -69,6 +69,13 @@ export function exportMine(w: World, me: string, now = new Date()): object {
     room: w.room,
     games: w.games,
     dailies: w.dailies,
+    money_categories: w.categories ?? [],
+    budgets: w.budgets ?? [],
+    recurring: w.recurring ?? [],
+    savings_goals: w.goals ?? [],
+    goal_moves: w.goalMoves ?? [],
+    tasks: w.tasks ?? [],
+    task_lists: w.lists ?? [],
   };
 }
 

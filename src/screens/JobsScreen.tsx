@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CalendarView } from './CalendarView';
+import { CalendarView, focusCalendar } from './CalendarView';
+import { PlanView } from './PlanView';
 import { useStore } from '../store';
 import { CAT } from '../game/categories';
 import { approverOf, isLocked, participantsOf } from '../game/missionFlow';
@@ -13,14 +14,21 @@ import { formatCash } from '../game/progression';
 import { useT } from '../i18n';
 
 type Filter = 'mine' | 'sent' | 'history';
+type JobsView = 'list' | 'plan' | 'calendar';
+const JOBS_VIEWS: JobsView[] = ['list', 'plan', 'calendar'];
+const VIEW_ICON: Record<JobsView, string> = { list: 'jobs', plan: 'list', calendar: 'calendar' };
 
 export function JobsScreen() {
   const t = useT();
   const { world, session, openMission, openComposer } = useStore();
   const [filter, setFilter] = useState<Filter>('mine');
-  const [view, setView] = useState<'list' | 'calendar'>(() =>
-    (/[?&]calendar\b/.test(location.search) || localStorage.getItem('vv-jobs-view') === 'calendar' ? 'calendar' : 'list'));
-  const pickView = (v: 'list' | 'calendar') => { setView(v); localStorage.setItem('vv-jobs-view', v); };
+  const [view, setView] = useState<JobsView>(() => {
+    if (/[?&]calendar\b/.test(location.search)) return 'calendar';
+    if (/[?&]plan\b/.test(location.search)) return 'plan';
+    const saved = localStorage.getItem('vv-jobs-view') as JobsView | null;
+    return saved && JOBS_VIEWS.includes(saved) ? saved : 'list';
+  });
+  const pickView = (v: JobsView) => { setView(v); localStorage.setItem('vv-jobs-view', v); };
   const uid = session?.userId ?? '';
   const now = Date.now();
   const ids = world ? playerIds(world) : [];
@@ -48,10 +56,11 @@ export function JobsScreen() {
         <button className="btn sm primary" onClick={() => openComposer()}><Icon name="plus" size={16} /> {t.jobs.new}</button>
       </div>
       <div className="seg view-switch" role="tablist">
-        <button role="tab" aria-selected={view === 'list'} className={`seg-btn hud ${view === 'list' ? 'on' : ''}`} onClick={() => pickView('list')}><Icon name="jobs" size={16} /> {t.jobs.list}</button>
-        <button role="tab" aria-selected={view === 'calendar'} className={`seg-btn hud ${view === 'calendar' ? 'on' : ''}`} onClick={() => pickView('calendar')}><Icon name="calendar" size={16} /> {t.jobs.calendar}</button>
+        {JOBS_VIEWS.map((v) => (
+          <button key={v} role="tab" aria-selected={view === v} className={`seg-btn hud ${view === v ? 'on' : ''}`} onClick={() => pickView(v)}><Icon name={VIEW_ICON[v]} size={16} /> {t.jobs[v]}</button>
+        ))}
       </div>
-      {view === 'calendar' ? <CalendarView /> : <>
+      {view === 'calendar' ? <CalendarView /> : view === 'plan' ? <PlanView onOpenDay={(day) => { focusCalendar(day); setView('calendar'); }} /> : <>
       <div className="seg">
         {(['mine', 'sent', 'history'] as Filter[]).map((f) => (
           <button key={f} className={`seg-btn hud ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>

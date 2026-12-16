@@ -3,7 +3,7 @@
 //                          and tells each couple what is on their calendar tomorrow
 //   /api/cron?job=monthly  on the 1st: tells everyone their monthly recap is ready
 //   /api/cron?job=hourly   once in every UTC hour: the same two reminders, each by the person's own clock
-//                          (evening in their 20:00 hour, recap on their 1st at 10:00), and bills due today or
+//                          (evening in their 20:00 hour, recap on their 1st at 10:00), to-dos due today and bills due today or
 //                          tomorrow at 9:00; reminder_log stops repeats.
 //                          The two jobs above stay for running by hand.
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -12,6 +12,7 @@ import { cronText, langOf, type Lang } from './_lib/pushText.js';
 import { remindersFor, tomorrowOf, type PlanRow } from './_lib/calendar.js';
 import { dueKinds } from './_lib/schedule.js';
 import { billLines, type BillRow } from './_lib/bills.js';
+import { taskLines, type TaskRow } from './_lib/tasks.js';
 
 type Admin = ReturnType<typeof adminClient>;
 type Member = { id: string; crew_id: string | null; locale?: string | null; time_zone?: string | null };
@@ -101,7 +102,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 }
 
 /** Mark a reminder as sent; false if it already was (Vercel can call a cron twice). */
-async function claim(admin: Admin, uid: string, kind: 'daily' | 'monthly' | 'bills', day: string): Promise<boolean> {
+async function claim(admin: Admin, uid: string, kind: 'daily' | 'monthly' | 'bills' | 'tasks', day: string): Promise<boolean> {
   const { error } = await admin.from('reminder_log').insert({ user_id: uid, kind, day });
   if (!error) return true;
   if (error.code === '23505') return false;
@@ -174,6 +175,24 @@ async function hourly(admin: Admin, players: string[], people: Member[], langFor
       }
     } catch (e) {
       console.error('bill reminders skipped', e);
+    }
+    // and the to-dos due today that have a reminder on
+    try {
+      const { data: rows, error } = await admin.from('tasks')
+        .select('id, crew_id, assignee, title, due_day, at_time, remind, done_at, list_id, mission_id')
+        .eq('remind', true).is('done_at', null).is('list_id', null).not('due_day', 'is', null);
+      if (error) throw error; // before the planner migration there is no such table: nothing to remind
+      for (const d of morning) {
+        const member = byId.get(d.uid);
+        const day = d.bills as string;
+        if (!member?.crew_id) continue;
+        const lang = langFor(d.uid);
+        const lines = taskLines((rows ?? []) as TaskRow[], member, day, lang);
+        if (!lines.length || !(await claim(admin, d.uid, 'tasks', day))) continue;
+        sent += await pushToUser(admin, d.uid, { title: cronText(lang).todos, body: lines.join('\n'), url: '/?tab=jobs&plan', tag: `tasks-${day}` });
+      }
+    } catch (e) {
+      console.error('to-do reminders skipped', e);
     }
   }
   return sent;

@@ -120,7 +120,7 @@ const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
   await D.waitForSelector('.calendar');
   ok(await D.getAttribute('.cal-day.sel', 'data-day') === seeded.day, 'and opens the calendar on that day');
   // the list is one tap away
-  await D.click('.view-switch >> text=List');
+  await D.click('.view-switch >> text=Missions');
   ok(await D.isVisible('.seg-btn >> text=My jobs'), 'List brings the jobs back');
   ok(await D.evaluate(() => localStorage.getItem('vv-jobs-view')) === 'list', 'and the choice is remembered');
 

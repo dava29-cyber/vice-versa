@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useBusy } from '../lib/useBusy';
 import { useStore } from '../store';
 import { backend } from '../backend';
@@ -31,7 +31,8 @@ import { SAVED_COLOR, OVERSPENT_COLOR } from './bank/common';
 type BankTab = 'day' | 'month' | 'bills' | 'goals';
 const BANK_TABS: BankTab[] = ['day', 'month', 'bills', 'goals'];
 const startTab = (): BankTab => {
-  const q = new URLSearchParams(location.search).get('bank') as BankTab | null;
+  // a deep link, or the calendar asking for the Bills tab once
+  const q = (new URLSearchParams(location.search).get('bank') ?? sessionStorage.getItem('vv-bank-focus')) as BankTab | null;
   return q && BANK_TABS.includes(q) ? q : 'day';
 };
 
@@ -58,6 +59,7 @@ export function BankScreen() {
   const [goalOpen, setGoalOpen] = useState(false);
   const [savingsOpen, setSavingsOpen] = useState(false);
   const [tab, setTab] = useState<BankTab>(startTab);
+  useEffect(() => sessionStorage.removeItem('vv-bank-focus'), []); // read once (not in the initializer: it may run twice)
   const [view, setView] = useState<MoneyView>('all');
   const [catsOpen, setCatsOpen] = useState(false);
   const uid = session?.userId ?? '';

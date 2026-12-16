@@ -1,6 +1,6 @@
 import type { GameKind, GameMatch } from '../arcade/types';
 import type { SeaMove, Ship } from '../arcade/sea';
-import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove } from '../game/types';
+import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -20,6 +20,8 @@ export type NewBudget = Pick<Budget, 'owner' | 'category' | 'amount'>;
 export type NewRecurring = Pick<Recurring, 'owner' | 'kind' | 'name' | 'amount' | 'category' | 'cadence' | 'first_due' | 'end_day' | 'remind'>;
 export type NewGoal = Pick<SavingsGoal, 'owner' | 'title' | 'target' | 'target_day' | 'tracks' | 'note'>;
 export type NewGoalMove = Pick<GoalMove, 'goal_id' | 'day' | 'amount' | 'note'>;
+export type NewTask = Pick<Task, 'list_id' | 'title' | 'note' | 'assignee' | 'due_day' | 'at_time' | 'repeat' | 'remind'>;
+export type NewTaskList = Pick<TaskList, 'title' | 'kind'>;
 export type NewPlace = Pick<Place, 'name' | 'kind' | 'lat' | 'lng' | 'address'>;
 export type NewEvent = Pick<CalEvent, 'title' | 'day' | 'at_time' | 'yearly' | 'place_id' | 'note'>;
 export type NewGift = Pick<Gift, 'recipient' | 'achievement_id' | 'text' | 'surprise'>;
@@ -108,6 +110,15 @@ export interface Backend {
   deleteGoal(id: string): Promise<void>;
   addGoalMove(m: NewGoalMove): Promise<void>;
   deleteGoalMove(id: string): Promise<void>;
+  /** Shared Life Planner. Both partners plan everything; who ticked what off is written by the server. */
+  addTask(t: NewTask): Promise<string>;
+  updateTask(id: string, patch: Partial<NewTask & Pick<Task, 'done_at' | 'mission_id'>>): Promise<void>;
+  deleteTasks(ids: string[]): Promise<void>;
+  /** Tick off a chore that comes back: it moves to its next date. `expect` is the date this phone showed. */
+  completeTask(id: string, expect: string, onDay: string): Promise<string>;
+  addList(l: NewTaskList): Promise<string>;
+  updateList(id: string, patch: Partial<NewTaskList & Pick<TaskList, 'archived'>>): Promise<void>;
+  deleteList(id: string): Promise<void>;
 
   /** Challenge the partner. Returns the new game's id. */
   inviteGame(kind: GameKind, start?: object): Promise<string>;

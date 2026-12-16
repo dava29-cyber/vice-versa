@@ -7,7 +7,9 @@ import { confirmAsk } from '../components/Confirm';
 import { CAT } from '../game/categories';
 import { itemsByDay, localDay, missionPreset, monthWeeks, nextUp, whenLabel, type CalItem } from '../game/calendar';
 import { playerIds } from '../game/stats';
-import type { CalEvent } from '../game/types';
+import type { CalEvent, Task } from '../game/types';
+import { TaskSheet } from './PlanView';
+import { formatMoney } from '../game/money';
 import { fill, plural, pushText, useT } from '../i18n';
 import { fmtClock, fmtMonthYear, fmtWeekdays } from '../i18n/format';
 
@@ -29,9 +31,13 @@ export function focusCalendar(day: string) {
 
 type Editing = { day: string; event?: CalEvent } | null;
 
+/** Open the Bank on its Bills tab (a bill in the calendar). */
+export function focusBills() { sessionStorage.setItem('vv-bank-focus', 'bills'); }
+
 export function CalendarView() {
   const t = useT();
-  const { world, openMission } = useStore();
+  const { world, openMission, setTab } = useStore();
+  const [task, setTask] = useState<Task | null>(null);
   const [selected, setSelected] = useState(() => {
     const f = sessionStorage.getItem(FOCUS);
     return f && /^\d{4}-\d\d-\d\d$/.test(f) ? f : today();
@@ -67,7 +73,7 @@ export function CalendarView() {
               <span className="cal-num">{Number(day.slice(8))}</span>
               <span className="cal-dots">
                 {ann && <Icon name="star" size={10} className="cal-star" />}
-                {dots.map((i, k) => <i key={k} style={{ background: i.kind === 'mission' ? CAT[i.mission.category]?.color : undefined }} className={i.kind === 'event' ? 'ev' : ''} />)}
+                {dots.map((i, k) => <i key={k} style={{ background: i.kind === 'mission' ? CAT[i.mission.category]?.color : undefined }} className={i.kind === 'event' ? 'ev' : i.kind === 'task' ? 'todo' : i.kind === 'bill' ? 'bill' : ''} />)}
               </span>
             </button>
           );
@@ -80,9 +86,15 @@ export function CalendarView() {
       </div>
       <div className="col cal-list">
         {items.length === 0 && <div className="card center dim" style={{ padding: 18, fontSize: 14 }}>{t.calendar.empty}</div>}
-        {items.map((it, k) => <Row key={k} it={it} onOpen={() => (it.kind === 'event' ? setEditing({ day: selected, event: it.event }) : it.kind === 'mission' ? openMission(it.mission.id) : undefined)} />)}
+        {items.map((it, k) => <Row key={k} it={it} onOpen={() => {
+          if (it.kind === 'event') setEditing({ day: selected, event: it.event });
+          else if (it.kind === 'mission') openMission(it.mission.id);
+          else if (it.kind === 'task') setTask(it.task);
+          else if (it.kind === 'bill') { focusBills(); setTab('bank'); }
+        }} />)}
       </div>
       {editing && <EventSheet day={editing.day} event={editing.event} onClose={() => setEditing(null)} />}
+      {task && <TaskSheet task={task} onClose={() => setTask(null)} />}
     </div>
   );
 }
@@ -104,6 +116,27 @@ function Row({ it, onOpen }: { it: CalItem; onOpen: () => void }) {
       <button className="card cal-row" style={{ ['--c' as string]: c?.color }} onClick={onOpen}>
         <span className="cal-time hud">{fmtClock(it.time)}</span>
         <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{it.mission.title}</div><div className="dim" style={{ fontSize: 13 }}>{t.calendar.deadline}</div></div>
+        <Icon name="chevron" />
+      </button>
+    );
+  }
+  if (it.kind === 'task') {
+    const x = it.task;
+    const sub = [x.repeat !== 'none' ? t.planner.repeats[x.repeat] : '', x.note].filter(Boolean).join(' · ');
+    return (
+      <button className="card cal-row todo" onClick={onOpen}>
+        <span className="cal-time hud">{it.time ? fmtClock(it.time) : <Icon name={x.repeat === 'none' ? 'circle' : 'repeat'} size={16} />}</span>
+        <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{x.title}</div><div className="dim ellipsis" style={{ fontSize: 13 }}>{sub || t.planner.todo}</div></div>
+        <Icon name="chevron" />
+      </button>
+    );
+  }
+  if (it.kind === 'bill') {
+    const b = it.bill;
+    return (
+      <button className={`card cal-row bill ${b.kind}`} onClick={onOpen}>
+        <span className="cal-time hud"><Icon name={b.kind === 'made' ? 'cash' : 'receipt'} size={16} /></span>
+        <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{b.name}</div><div className="dim" style={{ fontSize: 13 }}>{b.kind === 'made' ? t.planner.income : t.planner.bill} · ≈{formatMoney(b.amount)}</div></div>
         <Icon name="chevron" />
       </button>
     );

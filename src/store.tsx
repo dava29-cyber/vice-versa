@@ -23,7 +23,7 @@ import { fmtMoney } from './i18n/format';
 function holds(w: World | null, id: string): boolean {
   if (!w || !id) return false;
   return [w.missions, w.shop, w.purchases, w.dailies, w.money, w.places, w.gifts, w.savings, w.profiles, w.events, w.room, w.games,
-    w.categories, w.budgets, w.recurring, w.goals, w.goalMoves]
+    w.categories, w.budgets, w.recurring, w.goals, w.goalMoves, w.tasks, w.lists]
     .some((rows) => (rows as { id: string }[] | undefined)?.some((x) => x.id === id));
 }
 
@@ -74,8 +74,9 @@ interface Store {
   setTab: (t: Tab) => void;
   openMissionId: string | null;
   openMission: (id: string | null) => void;
-  composer: { open: boolean; preset?: Partial<NewMission> };
-  openComposer: (preset?: Partial<NewMission>) => void;
+  /** fromTask: a planner to-do this mission is made from; it then points at the mission. */
+  composer: { open: boolean; preset?: Partial<NewMission>; fromTask?: string };
+  openComposer: (preset?: Partial<NewMission>, fromTask?: string) => void;
   closeComposer: () => void;
   /** The couple's safehouse, full screen. */
   safehouse: boolean;
@@ -99,7 +100,7 @@ interface Store {
   refresh: () => Promise<void>;
   act: (m: Mission, action: MissionAction, extra?: ActionExtra) => Promise<void>;
   /** Resolves true once the server has the mission. */
-  createMission: (m: NewMission) => Promise<boolean>;
+  createMission: (m: NewMission, fromTask?: string) => Promise<boolean>;
   toggleObjective: (m: Mission, objectiveId: string) => Promise<void>;
   startLocation: () => void;
   run: <T>(fn: () => Promise<T>, okText?: string) => Promise<T | undefined>;
@@ -126,7 +127,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [myProfile, setMyProfile] = useState<Profile | null>(null);
   const [tab, setTab] = useState<Tab>(() => {
     const t = new URLSearchParams(location.search).get('tab');
-    if (/[?&]calendar\b/.test(location.search)) return 'jobs';
+    if (/[?&](calendar|plan)\b/.test(location.search)) return 'jobs';
     return t === 'jobs' || t === 'bank' || t === 'progress' || t === 'phone' ? t : 'map';
   });
   const [openMissionId, openMission] = useState<string | null>(
@@ -402,9 +403,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (action === 'decline') sfx.failed();
   }, [session, world, me, run, notifyIds, toast]);
 
-  const createMission = useCallback(async (m: NewMission) => {
+  const createMission = useCallback(async (m: NewMission, fromTask?: string) => {
     const created = await run(() => backend.insertMission(m));
     if (!created || !world) return !!created;
+    // the to-do stays one row and follows the mission from now on
+    if (fromTask) await run(() => backend.updateTask(fromTask, { mission_id: created.id }).then(() => true));
     sfx.cash();
     toast(tr().store.sent, 'good');
     const to = created.assignee ? [created.assignee] : playerIds(world);
@@ -478,7 +481,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     tab, setTab: (t) => setTab(t), // silent: switching pages makes no sound
     openMissionId, openMission,
     composer,
-    openComposer: (preset) => { sfx.open(); setComposer({ open: true, preset }); },
+    openComposer: (preset, fromTask) => { sfx.open(); setComposer({ open: true, preset, fromTask }); },
     closeComposer: () => setComposer({ open: false }),
     safehouse, openSafehouse: (open) => { if (open) sfx.open(); setSafehouse(open); },
     arcade, openArcade: (r) => { if (r && !arcade) sfx.open(); setArcade(r); },

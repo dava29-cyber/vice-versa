@@ -1,12 +1,16 @@
 /** The couple's calendar: their events, live mission deadlines and the anniversary, day by day. */
 import type { NewMission } from '../backend/types';
-import type { CalEvent, Mission, Place, World } from './types';
+import type { CalEvent, Mission, Place, Recurring, Task, World } from './types';
 import { capFirst, fmtClock, fmtDate } from '../i18n/format';
+import { unsettled } from './finance';
+import { taskOccursOn, taskState } from './planner';
 
 export type CalItem =
   | { kind: 'event'; event: CalEvent; time: string | null }
   | { kind: 'mission'; mission: Mission; time: string }
-  | { kind: 'anniversary'; years: number };
+  | { kind: 'anniversary'; years: number }
+  | { kind: 'task'; task: Task; time: string | null }
+  | { kind: 'bill'; bill: Recurring };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -49,7 +53,18 @@ export function itemsOn(world: World, day: string): CalItem[] {
   const out: CalItem[] = [];
   const started = world.crew.started_on;
   if (started && started < day && yearlyOn(started, day)) out.push({ kind: 'anniversary', years: Number(day.slice(0, 4)) - Number(started.slice(0, 4)) });
+  // bills and expected income not settled yet, on their due dates
+  for (const r of world.recurring ?? []) {
+    const open = unsettled(r, day);
+    if (open[open.length - 1] === day) out.push({ kind: 'bill', bill: r });
+  }
   const timed: CalItem[] = [];
+  // open to-dos (one that became a mission shows as the mission)
+  for (const t of world.tasks ?? []) {
+    if (!taskOccursOn(t, day) || taskState(t, world.missions) !== 'open') continue;
+    if (t.at_time) timed.push({ kind: 'task', task: t, time: t.at_time });
+    else out.push({ kind: 'task', task: t, time: null });
+  }
   for (const e of world.events ?? []) {
     if (e.yearly ? !yearlyOn(e.day, day) : e.day !== day) continue;
     if (e.at_time) timed.push({ kind: 'event', event: e, time: e.at_time });
@@ -75,7 +90,7 @@ export function nextUp(world: World, today: string, withinDays = 30): { day: str
   const d = parse(today);
   for (let i = 0; i <= withinDays; i++) {
     const day = ymd(d);
-    const item = itemsOn(world, day).find((x) => x.kind !== 'mission');
+    const item = itemsOn(world, day).find((x) => x.kind === 'event' || x.kind === 'anniversary');
     if (item) return { day, item };
     d.setDate(d.getDate() + 1);
   }

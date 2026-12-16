@@ -680,6 +680,76 @@ select pg_temp.refused($$select public.settle_recurring('00000000-0000-0000-0000
 do $$ begin assert (select count(*) from public.money_entries where recurring_id is null and due_day is null) >= (select n from fin_before), 'old entries untouched'; end $$;
 set role authenticated;
 
+-- ── shared life planner: to-dos, chores, lists ──
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.task_lists (crew_id, created_by, title, kind) values ((select id from code_holder), auth.uid(), 'Groceries', 'grocery');
+insert into public.tasks (crew_id, created_by, list_id, title) values
+  ((select id from code_holder), auth.uid(), (select id from public.task_lists where title = 'Groceries'), 'Oat milk'),
+  ((select id from code_holder), auth.uid(), (select id from public.task_lists where title = 'Groceries'), 'Eggs');
+insert into public.tasks (crew_id, created_by, title, assignee, due_day, remind) values
+  ((select id from code_holder), auth.uid(), 'Call the landlord', :S, '2027-01-04', true);
+insert into public.tasks (crew_id, created_by, title, due_day, repeat) values
+  ((select id from code_holder), auth.uid(), 'Pay the cleaner', '2027-01-31', 'monthly'),
+  ((select id from code_holder), auth.uid(), 'Laundry', '2027-01-02', 'weekly');
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, title) values ((select id from code_holder), '22222222-2222-2222-2222-222222222222', 'x')$$, 'a to-do in the partner''s name');
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, title) values ((select id from code_holder), auth.uid(), '  ')$$, 'an empty to-do');
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, title, repeat) values ((select id from code_holder), auth.uid(), 'x', 'weekly')$$, 'a chore with no date');
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, title, at_time) values ((select id from code_holder), auth.uid(), 'x', '09:00')$$, 'a time with no date');
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, title, due_day, repeat) values ((select id from code_holder), auth.uid(), 'x', '2027-01-01', 'hourly')$$, 'unknown repeat');
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, title, assignee) values ((select id from code_holder), auth.uid(), 'x', '33333333-3333-3333-3333-333333333333')$$, 'an outsider takes it on');
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, list_id, title, due_day) values ((select id from code_holder), auth.uid(), (select id from public.task_lists where title = 'Groceries'), 'x', '2027-01-01')$$, 'a list item with a date');
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, title, last_done_by) values ((select id from code_holder), auth.uid(), 'x', auth.uid())$$, 'write who ticked it off');
+select pg_temp.refused($$update public.tasks set repeat_anchor = '2020-01-01' where title = 'Laundry'$$, 'move the anchor by hand');
+do $$ begin assert (select repeat_anchor from public.tasks where title = 'Pay the cleaner') = '2027-01-31', 'repeats count from the date set'; end $$;
+-- the partner ticks a list item; the server writes who and when
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from public.tasks) = 5 and (select count(*) from public.task_lists) = 1, 'the partner sees the whole plan'; end $$;
+update public.tasks set done_at = '2000-01-01' where title = 'Eggs';
+do $$ begin assert (select done_by = auth.uid() and done_at > now() - interval '1 minute' from public.tasks where title = 'Eggs'), 'ticked off now, by Sam'; end $$;
+select pg_temp.refused($$update public.tasks set done_at = now() where title = 'Laundry'$$, 'a chore is ticked off with complete_task');
+-- chores: weekly, early, late, and two phones at once
+do $$ begin assert public.complete_task((select id from public.tasks where title = 'Laundry'), '2027-01-02', current_date) is not null, 'done'; end $$;
+do $$ begin assert (select due_day from public.tasks where title = 'Laundry') = (select '2027-01-02'::date + 7 * (greatest(0, (greatest('2027-01-02'::date, current_date) - '2027-01-02'::date) / 7) + 1)), 'laundry moves to the next week after today or its date';
+  assert (select last_done_by = auth.uid() and last_done_on = current_date and repeat_anchor = '2027-01-02' from public.tasks where title = 'Laundry'), 'noted who did it; the anchor stays'; end $$;
+select pg_temp.refused($$select public.complete_task((select id from public.tasks where title = 'Laundry'), '2027-01-02', current_date)$$, 'the second phone ticks the same date');
+select pg_temp.refused($$select public.complete_task((select id from public.tasks where title = 'Call the landlord'), '2027-01-04', current_date)$$, 'complete_task on a one-off to-do');
+select pg_temp.refused($$select public.complete_task((select id from public.tasks where title = 'Pay the cleaner'), '2027-01-31', current_date + 30)$$, 'a phone a month ahead');
+-- months clamp and come back: Jan 31, Feb 28, Mar 31
+do $$ begin assert public.task_due('2027-01-31', 'monthly', 1) = '2027-02-28' and public.task_due('2027-01-31', 'monthly', 2) = '2027-03-31'
+  and public.task_due('2027-01-02', 'weekly', 2) = '2027-01-16' and public.task_due('2027-01-02', 'daily', 3) = '2027-01-05', 'repeat dates'; end $$;
+-- editing the date restarts the repeats from it
+update public.tasks set due_day = '2027-02-15' where title = 'Pay the cleaner';
+do $$ begin assert (select repeat_anchor from public.tasks where title = 'Pay the cleaner') = '2027-02-15', 'a new date is the new anchor'; end $$;
+update public.tasks set repeat = 'none' where title = 'Pay the cleaner';
+do $$ begin assert (select repeat_anchor is null from public.tasks where title = 'Pay the cleaner'), 'no repeat, no anchor'; end $$;
+-- a to-do becomes a mission: one row pointing at it, only this couple's
+insert into public.missions (crew_id, created_by, assignee, category, title) values ((select id from code_holder), auth.uid(), :A, 'errand', 'Operation Landlord');
+update public.tasks set mission_id = (select id from public.missions where title = 'Operation Landlord') where title = 'Call the landlord';
+select pg_temp.refused($$update public.tasks set mission_id = (select id from public.missions where title = 'Operation Landlord') where title = 'Laundry'$$, 'two to-dos on one mission');
+-- another couple sees and changes nothing, and cannot point at our things
+set request.jwt.claim.sub = '55555555-5555-5555-5555-555555555555';
+do $$ begin assert (select count(*) from public.tasks) + (select count(*) from public.task_lists) = 0, 'another couple sees no plan'; end $$;
+select pg_temp.untouched($$update public.tasks set title = 'x'$$, 'another couple edits our to-dos');
+select pg_temp.untouched($$delete from public.task_lists$$, 'another couple deletes our lists');
+select pg_temp.refused($$select public.complete_task((select id from public.tasks limit 1), '2027-01-02', current_date)$$, 'another couple ticks our chore');
+insert into public.task_lists (crew_id, created_by, title) values ((select id from other_crew), auth.uid(), 'Theirs');
+reset role;
+insert into public.missions (crew_id, created_by, assignee, category, title) values ((select id from other_crew), '55555555-5555-5555-5555-555555555555', null, 'heist', 'Their job');
+create temp table theirs as select (select id from public.task_lists where title = 'Theirs') as list, (select id from public.missions where title = 'Their job') as mission;
+grant select on theirs to authenticated;
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.refused($$insert into public.tasks (crew_id, created_by, list_id, title) values ((select id from code_holder), auth.uid(), (select list from theirs), 'x')$$, 'an item on another couple''s list');
+select pg_temp.refused($$update public.tasks set mission_id = (select mission from theirs) where title = 'Laundry'$$, 'a mission of another couple');
+-- deleting a list takes its items; deleting the mission keeps the to-do
+delete from public.task_lists where title = 'Groceries';
+do $$ begin assert (select count(*) from public.tasks where list_id is not null) = 0 and (select count(*) from public.tasks) = 3, 'list gone with its items, to-dos stay'; end $$;
+reset role;
+delete from public.missions where title = 'Operation Landlord';
+do $$ begin assert (select mission_id is null from public.tasks where title = 'Call the landlord'), 'the to-do outlives its mission'; end $$;
+set role authenticated;
+
 -- ── privacy: delete my account ──
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
@@ -713,6 +783,6 @@ select public.delete_my_account();
 reset role;
 do $$ begin assert not exists (select 1 from public.crews where id = (select id from code_holder)), 'the last one out closes the couple'; end $$;
 do $$ begin assert exists (select 1 from auth.users where id = '33333333-3333-3333-3333-333333333333'), 'nobody else touched'; end $$;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 19, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 21, 'realtime tables'; end $$;
 do $$ begin assert (select not pubdelete and pubinsert and pubupdate from pg_publication where pubname = 'supabase_realtime'), 'realtime never broadcasts deletes'; end $$;
 select 'ALL SQL TESTS PASSED' as result;

@@ -44,7 +44,8 @@ describe('download my data', () => {
     expect(out.partner).toEqual({ id: B, name: 'Sam' });
     expect(JSON.stringify(out)).not.toContain('Kyiv');
     expect((out.missions as { title: string }[])[0].title).toBe('Breakfast');
-    for (const k of ['crew', 'money', 'savings', 'places', 'events', 'gifts', 'shop', 'purchases', 'room', 'games', 'dailies']) {
+    for (const k of ['crew', 'money', 'savings', 'places', 'events', 'gifts', 'shop', 'purchases', 'room', 'games', 'dailies',
+      'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves', 'tasks', 'task_lists']) {
       expect(out).toHaveProperty(k);
     }
   });

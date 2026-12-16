@@ -319,4 +319,49 @@ export interface World {
   recurring: Recurring[];
   goals: SavingsGoal[];
   goalMoves: GoalMove[];
+  /** Shared Life Planner */
+  tasks: Task[];
+  lists: TaskList[];
+}
+
+/** Shared Life Planner: to-dos, chores that come back, and shopping lists. */
+export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly';
+export const REPEATS: Repeat[] = ['none', 'daily', 'weekly', 'monthly'];
+export type ListKind = 'grocery' | 'shopping' | 'other';
+export const LIST_KINDS: ListKind[] = ['grocery', 'shopping', 'other'];
+
+export interface TaskList {
+  id: string;
+  crew_id: string;
+  created_by: string;
+  title: string;
+  kind: ListKind;
+  archived: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Task {
+  id: string;
+  crew_id: string;
+  created_by: string;
+  /** null: a to-do; otherwise an item of that list */
+  list_id: string | null;
+  title: string;
+  note: string;
+  /** who takes care of it; null: either of you */
+  assignee: string | null;
+  due_day: string | null;
+  at_time: string | null;
+  repeat: Repeat;
+  /** the date repeats count from (server-kept) */
+  repeat_anchor: string | null;
+  remind: boolean;
+  done_at: string | null;
+  done_by: string | null;
+  last_done_on: string | null;
+  last_done_by: string | null;
+  mission_id: string | null;
+  created_at: string;
+  updated_at: string;
 }

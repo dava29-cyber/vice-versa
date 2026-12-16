@@ -98,7 +98,15 @@ async function audit(p, lang) {
     await check('map');
     await tab(1); await check('jobs');
     await p.locator('.job-row').first().click().catch(() => {}); await p.waitForTimeout(500); await check('mission');
-    await tab(1); await p.locator('[role=tab]').nth(1).click(); await check('calendar');
+    // the planner: the week, to-dos, lists and their sheets
+    await tab(1); await p.locator('[role=tab]').nth(1).click(); await check('jobs-plan');
+    const planTo = (y) => p.evaluate((y) => { const s = document.querySelector('.screen'); if (s) s.scrollTop = y; }, y);
+    for (let i = 1; i <= 2; i++) { await planTo(Math.round(740 * 0.85 * i)); await check(`jobs-plan-${i}`); }
+    await planTo(0); await p.locator('.todo-body').first().click().catch(() => {}); await p.waitForTimeout(400); await check('plan-todo');
+    await esc(); await p.locator('.list-card').first().click().catch(() => {}); await p.waitForTimeout(400); await check('plan-list');
+    await esc(); await p.locator('.plan .section-title .btn.ghost').last().click().catch(() => {}); await p.waitForTimeout(400); await check('plan-new-list');
+    await esc(); await planTo(0);
+    await p.locator('[role=tab]').nth(2).click(); await check('calendar');
     await p.locator('.cal-day-head .btn').first().click().catch(() => {}); await p.waitForTimeout(400); await check('plan');
     await esc(); await p.locator('.tab-plus').click(); await p.waitForTimeout(500); await check('composer');
     await tab(2); await check('bank');

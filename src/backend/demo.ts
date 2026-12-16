@@ -1,5 +1,6 @@
 import type { Backend } from './types';
-import type { GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, World } from '../game/types';
+import type { GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World } from '../game/types';
+import { nextDueAfter } from '../game/planner';
 import { addDays, nextDue } from '../game/finance';
 import { missionRewards } from '../game/progression';
 import { canAfford, dayKey } from '../game/stats';
@@ -141,6 +142,40 @@ function seedFinance(crew_id: string, now: number): Pick<World, 'categories' | '
   };
 }
 
+/** To-dos, chores and two shopping lists for the demo couple, dated around today. */
+function seedPlanner(crew_id: string, now: number): Pick<World, 'tasks' | 'lists'> {
+  const day = (offsetD: number) => dayKey(now + offsetD * 86_400_000);
+  const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
+  const groceries: TaskList = { id: uuid(), crew_id, created_by: DEMO_P2, title: 'Groceries', kind: 'grocery', archived: false, created_at: iso(-72), updated_at: iso(-72) };
+  const target: TaskList = { id: uuid(), crew_id, created_by: DEMO_P1, title: 'Target run', kind: 'shopping', archived: false, created_at: iso(-48), updated_at: iso(-48) };
+  let k = 0;
+  const task = (p: Partial<Task> & Pick<Task, 'title'>): Task => ({
+    id: uuid(), crew_id, created_by: DEMO_P1, list_id: null, note: '', assignee: null, due_day: null, at_time: null,
+    repeat: 'none', repeat_anchor: null, remind: false, done_at: null, done_by: null, last_done_on: null, last_done_by: null,
+    mission_id: null, created_at: iso(-60 + k++), updated_at: iso(-60), ...p,
+  });
+  const chore = (title: string, due: string, repeat: Task['repeat'], assignee: string | null, p: Partial<Task> = {}) =>
+    task({ title, due_day: due, repeat, repeat_anchor: due, assignee, ...p });
+  const item = (list: TaskList, title: string, done = false, by = DEMO_P2) =>
+    task({ title, list_id: list.id, created_by: by, ...(done ? { done_at: iso(-20), done_by: by } : {}) });
+  return {
+    lists: [groceries, target],
+    tasks: [
+      chore('Take out the recycling', day(0), 'weekly', DEMO_P1),
+      chore('Laundry', day(2), 'weekly', DEMO_P2, { created_by: DEMO_P2 }),
+      chore('Water the plants', day(1), 'weekly', null, { created_by: DEMO_P2, last_done_on: day(-6), last_done_by: DEMO_P2 }),
+      chore('Pay the cleaner', day(5), 'monthly', null),
+      task({ title: 'Call the landlord about the sink', note: 'The kitchen faucet drips.', assignee: DEMO_P1, due_day: day(-1), remind: true, created_by: DEMO_P2 }),
+      task({ title: 'Book the dentist', assignee: DEMO_P2, created_by: DEMO_P2 }),
+      task({ title: 'Plan Mom’s birthday dinner', note: 'Somewhere with a view.', due_day: day(10) }),
+      task({ title: 'Renew passport photos', assignee: DEMO_P1, done_at: iso(-26), done_by: DEMO_P1 }),
+      item(groceries, 'Oat milk'), item(groceries, 'Eggs'), item(groceries, 'Avocados', false, DEMO_P1),
+      item(groceries, 'Paper towels'), item(groceries, 'Coffee beans', true),
+      item(target, 'Shower curtain', false, DEMO_P1), item(target, 'Light bulbs', false, DEMO_P1), item(target, 'Birthday card for Mom', false, DEMO_P1),
+    ],
+  };
+}
+
 function seed(): Db {
   const now = Date.now();
   const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
@@ -216,6 +251,7 @@ function seed(): Db {
     ],
     savings: seedSavings(crew_id, now),
     ...seedFinance(crew_id, now),
+    ...seedPlanner(crew_id, now),
     room: [
       { id: uuid(), crew_id, item_key: 'couch_thrift', bought_by: DEMO_P1, price: 600, placed: true, created_at: iso(-24 * 20) },
       { id: uuid(), crew_id, item_key: 'rug_neon', bought_by: DEMO_P2, price: 400, placed: true, created_at: iso(-24 * 12) },
@@ -230,6 +266,15 @@ function seed(): Db {
   };
 }
 
+/** The checks the server's table makes on a to-do (title, dates, repeats, list items). */
+function checkTask(t: Pick<Task, 'title' | 'note' | 'list_id' | 'due_day' | 'at_time' | 'repeat' | 'remind'> & { mission_id?: string | null }) {
+  const bad = !t.title.trim() || t.title.trim().length > 80 || t.note.length > 300
+    || (t.at_time != null && (!t.due_day || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t.at_time)))
+    || (t.repeat !== 'none' && !t.due_day)
+    || (t.list_id != null && (t.due_day != null || t.repeat !== 'none' || t.mission_id != null || t.remind));
+  if (bad) throw new Error('new row violates check constraint');
+}
+
 export function createDemoBackend(): Backend {
   const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('vv-demo') : null;
   const listeners = new Set<() => void>();
@@ -242,6 +287,11 @@ export function createDemoBackend(): Backend {
       // a demo started before Finance 2.0 gets its budgets, bills and goals once
       if (!db.recurring) {
         Object.assign(db, seedFinance(db.crew.id, Date.now()));
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+      }
+      // and one started before the planner gets its to-dos and lists once
+      if (!db.tasks) {
+        Object.assign(db, seedPlanner(db.crew.id, Date.now()));
         localStorage.setItem(DB_KEY, JSON.stringify(db));
       }
       return db;
@@ -313,7 +363,12 @@ export function createDemoBackend(): Backend {
         if (m) Object.assign(m, patch, { updated_at: nowIso() });
       });
     },
-    async deleteMission(id) { write((db) => { db.missions = db.missions.filter((m) => m.id !== id); }); },
+    async deleteMission(id) {
+      write((db) => {
+        db.missions = db.missions.filter((m) => m.id !== id);
+        for (const t of db.tasks ?? []) if (t.mission_id === id) t.mission_id = null;
+      });
+    },
     async tickObjective(id, objective, done) {
       write((db) => {
         const m = db.missions.find((x) => x.id === id);
@@ -535,6 +590,66 @@ export function createDemoBackend(): Backend {
       const g = (read().goals ?? []).find((x) => x.id === m.goal_id);
       if (!g || (g.owner != null && g.owner !== me())) throw new Error('new row violates row-level security policy');
       write((db) => { (db.goalMoves ??= []).push({ ...m, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
+    },
+    async addTask(t) {
+      checkTask(t);
+      const id = uuid();
+      write((db) => {
+        if (t.list_id && !(db.lists ?? []).some((l) => l.id === t.list_id)) throw Object.assign(new Error('List not found'), { code: '42501' });
+        (db.tasks ??= []).push({
+          ...t, title: t.title.trim(), id, crew_id: db.crew.id, created_by: me(), repeat_anchor: t.repeat === 'none' ? null : t.due_day,
+          done_at: null, done_by: null, last_done_on: null, last_done_by: null, mission_id: null, created_at: nowIso(), updated_at: nowIso(),
+        });
+      });
+      return id;
+    },
+    async updateTask(id, patch) {
+      write((db) => {
+        const x = db.tasks?.find((t) => t.id === id);
+        if (!x) return;
+        const next = { ...x, ...patch };
+        checkTask(next);
+        if (patch.mission_id && patch.mission_id !== x.mission_id) {
+          if (!db.missions.some((m) => m.id === patch.mission_id)) throw Object.assign(new Error('Mission not found'), { code: '42501' });
+          if (db.tasks!.some((t) => t.id !== id && t.mission_id === patch.mission_id)) throw new Error('duplicate key value violates unique constraint');
+        }
+        if (next.repeat !== 'none' && next.done_at) throw new Error('new row violates check constraint');
+        if (next.repeat === 'none') next.repeat_anchor = null;
+        else if (!x.repeat_anchor || next.due_day !== x.due_day || next.repeat !== x.repeat) next.repeat_anchor = next.due_day;
+        if (next.done_at && !x.done_at) { next.done_at = nowIso(); next.done_by = me(); }
+        else if (!next.done_at) next.done_by = null;
+        else { next.done_at = x.done_at; next.done_by = x.done_by; }
+        Object.assign(x, next, { updated_at: nowIso() });
+      });
+    },
+    async deleteTasks(ids) {
+      write((db) => { db.tasks = (db.tasks ?? []).filter((t) => !ids.includes(t.id)); });
+    },
+    async completeTask(id, expect, onDay) {
+      const t = (read().tasks ?? []).find((x) => x.id === id);
+      if (!t) throw Object.assign(new Error('To-do not found'), { code: '42501' });
+      if (t.repeat === 'none' || t.due_day !== expect) throw Object.assign(new Error('Already ticked off on the other phone'), { code: 'P0001' });
+      const next = nextDueAfter(t, onDay);
+      write((db) => {
+        const x = db.tasks!.find((y) => y.id === id)!;
+        Object.assign(x, { due_day: next, last_done_on: onDay, last_done_by: me(), updated_at: nowIso() });
+      });
+      return next;
+    },
+    async addList(l) {
+      if (!l.title.trim() || l.title.trim().length > 40) throw new Error('new row violates check constraint');
+      const id = uuid();
+      write((db) => { (db.lists ??= []).push({ ...l, title: l.title.trim(), id, crew_id: db.crew.id, created_by: me(), archived: false, created_at: nowIso(), updated_at: nowIso() }); });
+      return id;
+    },
+    async updateList(id, patch) {
+      write((db) => { const x = db.lists?.find((l) => l.id === id); if (x) Object.assign(x, patch, { updated_at: nowIso() }); });
+    },
+    async deleteList(id) {
+      write((db) => {
+        db.lists = (db.lists ?? []).filter((l) => l.id !== id);
+        db.tasks = (db.tasks ?? []).filter((t) => t.list_id !== id);
+      });
     },
     async deleteGoalMove(id) { write((db) => { db.goalMoves = (db.goalMoves ?? []).filter((x) => x.id !== id || x.user_id !== me()); }); },
     async inviteGame(kind, start) {

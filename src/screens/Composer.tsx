@@ -111,7 +111,7 @@ export function Composer() {
       unlock_at: secret && secretMode === 'time' ? unlockAt.toISOString() : null,
       requires_proof: proof,
     };
-    const ok = await s.createMission(m);
+    const ok = await s.createMission(m, composer.fromTask);
     setSending(false);
     if (ok) s.closeComposer(); // on failure the draft stays, so nothing typed is lost
   });

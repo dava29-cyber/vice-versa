@@ -58,7 +58,7 @@ export function mkWorld(p: Partial<World> = {}): World {
     gifts: [],
     savings: [],
     room: [], games: [], events: [],
-    categories: [], budgets: [], recurring: [], goals: [], goalMoves: [],
+    categories: [], budgets: [], recurring: [], goals: [], goalMoves: [], tasks: [], lists: [],
     ...p,
   };
 }
