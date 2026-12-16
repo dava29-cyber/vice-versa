@@ -7,6 +7,8 @@ import { Icon, SHOP_ICONS } from '../components/Icon';
 import { Photo } from '../components/Photo';
 import { Sheet } from '../components/Sheet';
 import { RoomPreview } from './Safehouse';
+import { gameThumb } from '../arcade/art';
+import { arcadeNews } from '../arcade/news';
 import { confirmAsk } from '../components/Confirm';
 import { PhotoInput } from '../components/PhotoInput';
 import { canAfford, daysTogether, playerIds } from '../game/stats';
@@ -31,6 +33,14 @@ export function PhoneScreen() {
   const [muted, setMute] = useState(isMuted());
   const [lightbox, setLightbox] = useState<string | null>(null);
   const uid = session?.userId ?? '';
+  const news = useMemo(() => (world ? arcadeNews(world.games, uid, partner?.name ?? 'Your partner') : null), [world, uid, partner]);
+  const arcadeLine = news?.text ?? 'Sea Battle, 8-Ball and Skyline. Play each other.';
+  const ArcadeBadge = () => (
+    <span className="arcade-badge">
+      <img className="room-preview" src={gameThumb('pool')} alt="" />
+      {news && news.count > 0 && <span className="badge">{news.count}</span>}
+    </span>
+  );
 
   useEffect(() => { void pushState().then(setPush); }, []);
 
@@ -99,6 +109,15 @@ export function PhoneScreen() {
         <div className="safehouse-card-text">
           <div className="display" style={{ fontSize: 24 }}>Safehouse</div>
           <div className="dim" style={{ fontSize: 14 }}>Your place together. Decorate it with mission cash.</div>
+        </div>
+        <Icon name="chevron" />
+      </button>
+
+      <button className="card safehouse-card arcade-card-btn rise" onClick={() => s.openArcade({ view: 'hub' })} aria-label="Open the arcade">
+        <ArcadeBadge />
+        <div className="safehouse-card-text">
+          <div className="display" style={{ fontSize: 24 }}>Arcade</div>
+          <div className="dim" style={{ fontSize: 14 }}>{arcadeLine}</div>
         </div>
         <Icon name="chevron" />
       </button>

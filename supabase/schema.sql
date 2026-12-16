@@ -185,6 +185,34 @@ create table if not exists public.room_items (
   unique (crew_id, item_key)
 );
 
+-- Added for the arcade: games the two of you play against each other, and solo runs for a record.
+create table if not exists public.game_matches (
+  id uuid primary key default gen_random_uuid(),
+  crew_id uuid not null references public.crews(id) on delete cascade,
+  game text not null check (game in ('sea', 'pool', 'skyline')),
+  mode text not null default 'duel' check (mode in ('duel', 'solo')),
+  created_by uuid not null references public.profiles(id) on delete cascade,
+  opponent uuid references public.profiles(id) on delete cascade,
+  status text not null default 'invited' check (status in ('invited', 'setup', 'active', 'done', 'declined')),
+  turn uuid,
+  state jsonb not null default '{}'::jsonb,
+  last_move jsonb,
+  seq int not null default 0,
+  winner uuid,
+  score int,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists game_matches_crew on public.game_matches (crew_id, updated_at desc);
+
+-- Where each player's ships are in Sea Battle. Only their owner reads them until the game is over.
+create table if not exists public.game_secrets (
+  match_id uuid not null references public.game_matches(id) on delete cascade,
+  player uuid not null references public.profiles(id) on delete cascade,
+  ships jsonb not null,
+  primary key (match_id, player)
+);
+
 -- The text of a surprise gift. Only the giver can read it until the gift unlocks.
 create table if not exists public.gift_secrets (
   gift_id uuid primary key references public.gifts(id) on delete cascade deferrable initially deferred,
@@ -349,6 +377,17 @@ alter table public.gift_secrets enable row level security;
 alter table public.room_items enable row level security;
 drop policy if exists room_items_read on public.room_items;
 create policy room_items_read on public.room_items for select to authenticated using (crew_id = public.my_crew());
+
+alter table public.game_matches enable row level security;
+alter table public.game_secrets enable row level security;
+drop policy if exists game_matches_read on public.game_matches;
+create policy game_matches_read on public.game_matches for select to authenticated using (crew_id = public.my_crew());
+drop policy if exists game_secrets_read on public.game_secrets;
+create policy game_secrets_read on public.game_secrets for select to authenticated using (
+  player = auth.uid()
+  or exists (select 1 from public.game_matches m where m.id = match_id and m.crew_id = public.my_crew() and m.status = 'done'));
+-- games change only through the game functions below
+revoke insert, update, delete on public.game_matches, public.game_secrets from authenticated, anon;
 
 drop policy if exists crews_read on public.crews;
 create policy crews_read on public.crews for select to authenticated using (id = public.my_crew());
@@ -959,6 +998,200 @@ drop trigger if exists crews_guard_update on public.crews;
 create trigger crews_guard_update before update on public.crews
   for each row execute function public.crews_guard_update();
 
+-- ───────────────────────── arcade ─────────────────────────
+-- A duel is offered to the partner, who accepts or declines. Sea Battle then waits for both fleets.
+-- Pool and Skyline moves are worked out on the phone (physics, timing) and checked here for turn and order;
+-- Sea Battle ships stay on the server and every shot is resolved here.
+
+create or replace function public.game_row(match uuid) returns public.game_matches
+language plpgsql security definer set search_path = public as $$
+declare m game_matches;
+begin
+  select * into m from game_matches where id = match and crew_id = public.my_crew() for update;
+  if m.id is null then raise exception 'That game isn''t here' using errcode = '42501'; end if;
+  if auth.uid() is distinct from m.created_by and auth.uid() is distinct from m.opponent then
+    raise exception 'That isn''t your game' using errcode = '42501';
+  end if;
+  return m;
+end $$;
+
+create or replace function public.game_invite(kind text, start jsonb default '{}'::jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); c uuid := public.my_crew(); opp uuid; id uuid;
+begin
+  if me is null then raise exception 'Not signed in'; end if;
+  if c is null then raise exception 'Join a crew first' using errcode = '42501'; end if;
+  if kind not in ('sea', 'pool', 'skyline') then raise exception 'There''s no such game'; end if;
+  if start is null or jsonb_typeof(start) <> 'object' or octet_length(start::text) > 20000 then raise exception 'That game can''t start like that'; end if;
+  select p.id into opp from profiles p where p.crew_id = c and p.id <> me limit 1;
+  if opp is null then raise exception 'Your partner hasn''t joined yet'; end if;
+  perform pg_advisory_xact_lock(hashtext('game:' || c::text || kind));
+  if exists (select 1 from game_matches where crew_id = c and game = kind and mode = 'duel' and status in ('invited', 'setup', 'active')) then
+    raise exception 'You already have a game of that going';
+  end if;
+  insert into game_matches (crew_id, game, mode, created_by, opponent, status, state)
+    values (c, kind, 'duel', me, opp, 'invited',
+            case when kind = 'sea' then '{"ready": [], "shots": {}, "sunk": {}}'::jsonb else start end)
+    returning game_matches.id into id;
+  return id;
+end $$;
+
+create or replace function public.game_answer(match uuid, accept boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare m game_matches := public.game_row(match);
+begin
+  if m.status <> 'invited' or auth.uid() is distinct from m.opponent then raise exception 'There''s nothing to answer'; end if;
+  if accept then
+    update game_matches set status = case when m.game = 'sea' then 'setup' else 'active' end,
+      turn = m.created_by, updated_at = now() where id = m.id;
+    -- a fleet the challenger already placed counts
+    if m.game = 'sea' then perform public.sea_start(m.id); end if;
+  else
+    update game_matches set status = 'declined', turn = null, updated_at = now() where id = m.id;
+  end if;
+end $$;
+
+-- Cancel an invite, or give up a game (the other player wins).
+create or replace function public.game_leave(match uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare m game_matches := public.game_row(match); me uuid := auth.uid();
+begin
+  if m.status = 'invited' then
+    update game_matches set status = 'declined', turn = null, updated_at = now() where id = m.id;
+  elsif m.status in ('setup', 'active') then
+    update game_matches set status = 'done', turn = null, winner = case when me = m.created_by then m.opponent else m.created_by end,
+      last_move = jsonb_build_object('resign', me), seq = seq + 1, updated_at = now() where id = m.id;
+  else
+    raise exception 'That game is over';
+  end if;
+end $$;
+
+-- A pool shot or a Skyline block: the phone sends the move, the new table and whose turn is next.
+create or replace function public.game_move(match uuid, at_seq int, move jsonb, new_state jsonb, next_turn uuid, won uuid default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare m game_matches := public.game_row(match);
+begin
+  if m.game not in ('pool', 'skyline') then raise exception 'That game moves another way'; end if;
+  if m.status <> 'active' then raise exception 'That game isn''t on'; end if;
+  if m.turn is distinct from auth.uid() then raise exception 'It''s not your turn' using errcode = '42501'; end if;
+  if m.seq <> at_seq then raise exception 'The game moved on. Have a look first.' using errcode = '40001'; end if;
+  if new_state is null or jsonb_typeof(new_state) <> 'object' or octet_length(new_state::text) > 20000
+     or octet_length(coalesce(move, 'null'::jsonb)::text) > 4000 then raise exception 'That move doesn''t fit'; end if;
+  if next_turn is distinct from m.created_by and next_turn is distinct from m.opponent then raise exception 'Next turn must be one of you'; end if;
+  if won is not null and won is distinct from m.created_by and won is distinct from m.opponent then raise exception 'The winner must be one of you'; end if;
+  update game_matches set state = new_state, last_move = move, seq = seq + 1,
+    turn = case when won is null then next_turn end, winner = won,
+    status = case when won is null then 'active' else 'done' end, updated_at = now()
+    where id = m.id;
+end $$;
+
+-- A solo run (Skyline practice) kept for your record.
+create or replace function public.game_solo(kind text, score int) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); c uuid := public.my_crew(); id uuid;
+begin
+  if me is null then raise exception 'Not signed in'; end if;
+  if c is null then raise exception 'Join a crew first' using errcode = '42501'; end if;
+  if kind <> 'skyline' then raise exception 'That game has no solo mode'; end if;
+  if score is null or score < 0 or score > 5000 then raise exception 'That score isn''t possible'; end if;
+  insert into game_matches (crew_id, game, mode, created_by, status, score, winner)
+    values (c, kind, 'solo', me, 'done', score, me) returning game_matches.id into id;
+  return id;
+end $$;
+
+-- The cells of a legal fleet (5, 4, 3, 3 and 2 long, on the board, not overlapping), or null.
+create or replace function public.sea_cells(ships jsonb) returns int[]
+language plpgsql immutable set search_path = public as $$
+declare s jsonb; r int; c int; len int; d text; out int[] := '{}'; i int;
+begin
+  if ships is null or jsonb_typeof(ships) <> 'array' or jsonb_array_length(ships) <> 5 then return null; end if;
+  if exists (select 1 from jsonb_array_elements(ships) x where jsonb_typeof(x) <> 'object'
+             or jsonb_typeof(x->'r') <> 'number' or jsonb_typeof(x->'c') <> 'number' or jsonb_typeof(x->'len') <> 'number') then return null; end if;
+  if (select array_agg((x->>'len')::numeric order by (x->>'len')::numeric desc) from jsonb_array_elements(ships) x) <> array[5, 4, 3, 3, 2]::numeric[] then
+    return null;
+  end if;
+  for s in select * from jsonb_array_elements(ships) loop
+    if (s->>'r')::numeric <> trunc((s->>'r')::numeric) or (s->>'c')::numeric <> trunc((s->>'c')::numeric) then return null; end if;
+    r := (s->>'r')::numeric; c := (s->>'c')::numeric; len := (s->>'len')::numeric; d := s->>'dir';
+    if d is null or d not in ('h', 'v') or r < 0 or c < 0 or r > 9 or c > 9 then return null; end if;
+    if (d = 'h' and c + len > 10) or (d = 'v' and r + len > 10) then return null; end if;
+    for i in 0 .. len - 1 loop
+      out := out || case when d = 'h' then r * 10 + c + i else (r + i) * 10 + c end;
+    end loop;
+  end loop;
+  if (select count(distinct x) from unnest(out) x) <> 17 then return null; end if;
+  return out;
+end $$;
+
+-- Both fleets in the water and the invite accepted: the challenger fires first.
+create or replace function public.sea_start(match uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update game_matches set status = 'active', turn = created_by, updated_at = now()
+    where id = match and status = 'setup' and jsonb_array_length(state->'ready') = 2;
+end $$;
+
+create or replace function public.sea_place(match uuid, ships jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare m game_matches := public.game_row(match); me uuid := auth.uid();
+begin
+  if m.game <> 'sea' then raise exception 'There are no ships in that game'; end if;
+  if m.status not in ('invited', 'setup') then raise exception 'The fleets are already out'; end if;
+  if m.status = 'invited' and me <> m.created_by then raise exception 'Accept the game first'; end if;
+  if (m.state->'ready') ? me::text then raise exception 'Your fleet is already in the water'; end if;
+  if public.sea_cells(ships) is null then raise exception 'That fleet doesn''t fit: five ships, on the board, not overlapping'; end if;
+  insert into game_secrets (match_id, player, ships)
+    select m.id, me, jsonb_agg(jsonb_build_object('r', (x->>'r')::int, 'c', (x->>'c')::int, 'len', (x->>'len')::int, 'dir', x->>'dir'))
+    from jsonb_array_elements(ships) x;
+  update game_matches set state = jsonb_set(state, '{ready}', (state->'ready') || to_jsonb(me::text)), updated_at = now() where id = m.id;
+  perform public.sea_start(m.id);
+end $$;
+
+-- Fire at a cell of the other fleet. Returns what happened: {by, c, hit, sunk (cells or null)}.
+create or replace function public.sea_fire(match uuid, cell int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  m game_matches := public.game_row(match); me uuid := auth.uid(); opp uuid; fleet jsonb; s jsonb;
+  before int[]; after int[]; cells int[]; hit boolean := false; sunk int[]; all_cells int[]; won boolean; mv jsonb; i int;
+begin
+  if m.game <> 'sea' then raise exception 'There are no ships in that game'; end if;
+  if m.status <> 'active' then raise exception 'That game isn''t on'; end if;
+  if m.turn is distinct from me then raise exception 'It''s not your turn' using errcode = '42501'; end if;
+  if cell is null or cell < 0 or cell > 99 then raise exception 'That''s off the map'; end if;
+  opp := case when me = m.created_by then m.opponent else m.created_by end;
+  select array_agg((x->>'c')::int) into before from jsonb_array_elements(coalesce(m.state->'shots'->me::text, '[]'::jsonb)) x;
+  before := coalesce(before, '{}');
+  if cell = any(before) then raise exception 'You already fired there'; end if;
+  after := before || cell;
+  select ships into fleet from game_secrets where match_id = m.id and player = opp;
+  all_cells := public.sea_cells(fleet);
+  for s in select * from jsonb_array_elements(fleet) loop
+    cells := '{}';
+    for i in 0 .. (s->>'len')::int - 1 loop
+      cells := cells || case when s->>'dir' = 'h' then (s->>'r')::int * 10 + (s->>'c')::int + i else ((s->>'r')::int + i) * 10 + (s->>'c')::int end;
+    end loop;
+    if cell = any(cells) then
+      hit := true;
+      if cells <@ after then sunk := cells; end if;
+    end if;
+  end loop;
+  won := all_cells <@ after;
+  mv := jsonb_build_object('by', me, 'c', cell, 'hit', hit, 'sunk', to_jsonb(sunk));
+  update game_matches set
+    state = jsonb_set(
+      jsonb_set(state, array['shots', me::text],
+        coalesce(state->'shots'->me::text, '[]'::jsonb) || jsonb_build_object('c', cell, 'hit', hit, 'sunk', sunk is not null)),
+      array['sunk', me::text],
+      coalesce(state->'sunk'->me::text, '[]'::jsonb) || case when sunk is null then '[]'::jsonb else jsonb_build_array(to_jsonb(sunk)) end),
+    last_move = mv, seq = seq + 1,
+    turn = case when won then null else opp end,
+    winner = case when won then me end,
+    status = case when won then 'done' else 'active' end,
+    updated_at = now()
+    where id = m.id;
+  return mv;
+end $$;
+
 -- Functions are callable by signed-in players only (Postgres lets everyone call them by default).
 do $$
 declare f text;
@@ -968,7 +1201,10 @@ begin
     'public.unlock_gift(uuid, text)', 'public.redeem_gift(uuid)', 'public.buy_item(uuid)', 'public.redeem_purchase(uuid)',
     'public.complete_daily(date, text)', 'public.player_progress(uuid, text)', 'public.achievement_reached(uuid, text, text)',
     'public.cash_balance(uuid)', 'public.tick_objective(uuid, text, boolean)', 'public.new_invite_code()',
-    'public.buy_room_item(text, text)', 'public.place_room_item(text, boolean)'] loop
+    'public.buy_room_item(text, text)', 'public.place_room_item(text, boolean)',
+    'public.game_invite(text, jsonb)', 'public.game_answer(uuid, boolean)', 'public.game_leave(uuid)',
+    'public.game_move(uuid, int, jsonb, jsonb, uuid, uuid)', 'public.game_solo(text, int)',
+    'public.sea_place(uuid, jsonb)', 'public.sea_fire(uuid, int)'] loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
@@ -978,6 +1214,9 @@ revoke execute on function public.player_progress(uuid, text) from authenticated
 revoke execute on function public.achievement_reached(uuid, text, text) from authenticated;
 revoke execute on function public.cash_balance(uuid) from authenticated;
 revoke execute on function public.new_invite_code() from authenticated;
+revoke execute on function public.game_row(uuid) from public, anon, authenticated;
+revoke execute on function public.sea_start(uuid) from public, anon, authenticated;
+revoke execute on function public.sea_cells(jsonb) from public, anon, authenticated;
 
 -- ───────────────────────── storage (photos) ─────────────────────────
 -- Files live at photos/<crew id>/<user id>/<file>.jpg and only your crew can see them.
@@ -1005,7 +1244,7 @@ create policy photos_crew_delete on storage.objects for delete to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots','room_items'] loop
+  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots','room_items','game_matches'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

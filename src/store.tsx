@@ -34,6 +34,18 @@ export type Overlay =
   | { kind: 'month'; month: string }
   | { kind: 'gift'; gift: Gift; achievement: string };
 
+export type ArcadeRoute = { view: 'hub' } | { view: 'match'; id: string } | { view: 'practice'; game: 'skyline' }
+  /** Straight into a game from the safehouse: its live match, or a challenge to the partner. */
+  | { view: 'start'; game: 'sea' | 'pool' | 'skyline' };
+
+function arcadeFromUrl(): ArcadeRoute | null {
+  const q = new URLSearchParams(location.search);
+  const id = q.get('game');
+  if (id) return { view: 'match', id };
+  if (q.get('play') === 'skyline') return { view: 'practice', game: 'skyline' };
+  return q.has('arcade') ? { view: 'hub' } : null;
+}
+
 export interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info' }
 
 /** A place being added or edited in the place sheet. */
@@ -64,6 +76,9 @@ interface Store {
   /** The couple's safehouse, full screen. */
   safehouse: boolean;
   openSafehouse: (open: boolean) => void;
+  /** The arcade: the games menu, one game, or solo practice. Opens over everything (the safehouse too). */
+  arcade: ArcadeRoute | null;
+  openArcade: (r: ArcadeRoute | null) => void;
   pick: PickRequest | null;
   pickLocation: (initial: LatLng | null) => Promise<{ lat: number; lng: number; name: string } | null>;
   placeDraft: PlaceDraft | null;
@@ -110,6 +125,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
   const [composer, setComposer] = useState<Store['composer']>({ open: false });
   const [safehouse, setSafehouse] = useState(() => /[?&]safehouse\b/.test(location.search));
+  const [arcade, setArcade] = useState<ArcadeRoute | null>(arcadeFromUrl);
   const [pick, setPick] = useState<PickRequest | null>(null);
   const [placeDraft, setPlaceDraft] = useState<PlaceDraft | null>(null);
   const [overlays, setOverlays] = useState<Overlay[]>([]);
@@ -433,6 +449,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     openComposer: (preset) => { sfx.open(); setComposer({ open: true, preset }); },
     closeComposer: () => setComposer({ open: false }),
     safehouse, openSafehouse: (open) => { if (open) sfx.open(); setSafehouse(open); },
+    arcade, openArcade: (r) => { if (r && !arcade) sfx.open(); setArcade(r); },
     pick, pickLocation, placeDraft, startAddPlace, editPlace: setPlaceDraft,
     overlays, dismissOverlay: () => setOverlays((o) => o.slice(1)),
     showMonthRecap: (month) => setOverlays((o) => [{ kind: 'month', month }, ...o]),

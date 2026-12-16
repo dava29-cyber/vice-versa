@@ -4,6 +4,8 @@ import { missionRewards } from '../game/progression';
 import { canAfford, dayKey } from '../game/stats';
 import { canBuy, itemByKey } from '../game/room';
 import { dailyChallenges } from '../game/daily';
+import * as rules from '../arcade/matchLogic';
+import type { Ship } from '../arcade/sea';
 
 /**
  * Demo mode: the whole crew lives in this browser's localStorage.
@@ -11,6 +13,8 @@ import { dailyChallenges } from '../game/daily';
  */
 const DB_KEY = 'vv-demo-db-v3';
 const PLAYER_KEY = 'vv-demo-player';
+/** Sea Battle fleets: kept apart from the rest, like the server's hidden table. */
+const FLEET_KEY = 'vv-demo-fleets-v1';
 export const DEMO_P1 = 'demo-david';
 export const DEMO_P2 = 'demo-aislinn';
 
@@ -162,6 +166,7 @@ function seed(): Db {
       { id: uuid(), crew_id, item_key: 'rug_neon', bought_by: DEMO_P2, price: 400, placed: true, created_at: iso(-24 * 12) },
       { id: uuid(), crew_id, item_key: 'plant_monstera', bought_by: DEMO_P2, price: 250, placed: true, created_at: iso(-24 * 5) },
     ],
+    games: [],
   };
 }
 
@@ -190,6 +195,14 @@ export function createDemoBackend(): Backend {
   });
 
   const me = () => sessionStorage.getItem(PLAYER_KEY) ?? DEMO_P1;
+  const fleets = (): Record<string, Ship[]> => JSON.parse(localStorage.getItem(FLEET_KEY) ?? '{}');
+  /** Change one game by the server's rules; a refused move changes nothing. */
+  const game = (id: string, fn: (m: NonNullable<Db['games']>[number]) => void) => {
+    const m = structuredClone((read().games ?? []).find((g) => g.id === id));
+    if (!m) throw new Error('That game isn’t here');
+    fn(m);
+    write((db) => { db.games = (db.games ?? []).map((g) => (g.id === id ? m : g)); });
+  };
   const session = () => ({ userId: me(), email: me() + '@demo' });
   const nowIso = () => new Date().toISOString();
 
@@ -201,6 +214,7 @@ export function createDemoBackend(): Backend {
     async signUp() { return { needsConfirm: false }; },
     async signOut() {
       localStorage.removeItem(DB_KEY);
+      localStorage.removeItem(FLEET_KEY);
       sessionStorage.removeItem(PLAYER_KEY);
       location.reload();
     },
@@ -209,7 +223,7 @@ export function createDemoBackend(): Backend {
     async joinCrew() {},
     async load() {
       const db = structuredClone(read());
-      return { ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [] };
+      return { ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [], games: db.games ?? [] };
     },
     subscribe(_cid, cb) { listeners.add(cb); return () => listeners.delete(cb); },
 
@@ -355,6 +369,43 @@ export function createDemoBackend(): Backend {
       });
     },
     async deleteSavings(id) { write((db) => { db.savings = (db.savings ?? []).filter((x) => x.id !== id); }); },
+    async inviteGame(kind, start) {
+      const db0 = read();
+      const opp = db0.profiles.find((p) => p.id !== me())?.id ?? null;
+      const m = rules.newDuel(kind, db0.crew.id, me(), opp, db0.games ?? [], start);
+      write((db) => { (db.games ??= []).unshift(m); });
+      return m.id;
+    },
+    async answerGame(id, accept) { game(id, (m) => rules.answer(m, me(), accept)); },
+    async leaveGame(id) { game(id, (m) => rules.leave(m, me())); },
+    async gameMove(id, atSeq, mv, state, nextTurn, winner) { game(id, (m) => rules.move(m, me(), atSeq, mv, state, nextTurn, winner ?? null)); },
+    async soloScore(kind, score) {
+      if (kind !== 'skyline') throw new Error('That game has no solo mode');
+      write((db) => {
+        (db.games ??= []).unshift({ id: uuid(), crew_id: db.crew.id, game: kind, mode: 'solo', created_by: me(), opponent: null, status: 'done',
+          turn: null, state: {}, last_move: null, seq: 0, winner: me(), score, created_at: nowIso(), updated_at: nowIso() });
+      });
+    },
+    async seaPlace(id, ships) {
+      const f = fleets();
+      game(id, (m) => rules.seaPlace(m, me(), ships, f));
+      localStorage.setItem(FLEET_KEY, JSON.stringify(f));
+    },
+    async seaFire(id, cell) {
+      let out: ReturnType<typeof rules.seaFire> | null = null;
+      game(id, (m) => { out = rules.seaFire(m, me(), cell, fleets()); });
+      return out!;
+    },
+    async seaFleets(id) {
+      const m = (read().games ?? []).find((g) => g.id === id);
+      return m ? rules.visibleFleets(m, me(), fleets()) : [];
+    },
+    async getGame(id) { return structuredClone((read().games ?? []).find((g) => g.id === id) ?? null); },
+    watchGame(id, _me, cb) {
+      const l = () => { const m = (read().games ?? []).find((g) => g.id === id); if (m) cb(structuredClone(m)); };
+      listeners.add(l);
+      return { stop: () => { listeners.delete(l); }, here: () => false };
+    },
     async savePushSubscription() {},
     async notify() {},
     switchPlayer() {

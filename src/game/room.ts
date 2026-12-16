@@ -88,7 +88,7 @@ export const ROOM_ITEMS: RoomItemDef[] = [
   I('ping_pong', 'games', 'Ping-pong table', 'First to eleven does the dishes.', 1800),
   I('pool_table', 'games', 'Pool table', 'Green felt, low lamp, big talk.', 4500, { level: 6 }),
   I('pinball', 'arcade', 'Pinball machine', 'Tilt at your own risk.', 3500, { level: 7 }),
-  I('arcade', 'arcade', 'Arcade cabinet', 'Out of order. Games are coming.', 5000, { level: 10 }),
+  I('arcade', 'arcade', 'Arcade cabinet', 'Sea Battle, 8-Ball and Skyline. Tap to play.', 5000, { level: 10 }),
   I('record_player', 'music', 'Record player', 'Tap it for a song.', 900, { achievement: 'streak3' }),
   I('jukebox', 'music', 'Jukebox', 'Bubbles, chrome and one more song.', 3000, { level: 8 }),
   I('bar_cart', 'bar', 'Bar cart', 'Two glasses and something golden.', 800),

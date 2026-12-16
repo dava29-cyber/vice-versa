@@ -645,3 +645,9 @@
 .safehouse-card { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 14px; padding: 10px 14px 10px 10px; text-align: left; }
 .safehouse-card-text { flex: 1; min-width: 0; }
 .room-preview { width: 108px; height: 76px; flex: none; border-radius: 12px; display: block; object-fit: contain; image-rendering: pixelated; background: radial-gradient(circle at 50% 50%, #3b2a5c, #1a1030); }
+
+/* ───── the arcade's card on the Phone screen ───── */
+.arcade-badge { position: relative; flex: none; display: inline-flex; }
+.arcade-badge .room-preview { object-fit: contain; background: radial-gradient(circle at 50% 60%, rgba(255, 111, 177, 0.18), transparent 70%); }
+.arcade-badge .badge { position: absolute; top: -4px; right: -4px; }
+.arcade-loading { position: fixed; inset: 0; z-index: 38; background: #120b22; }
