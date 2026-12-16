@@ -12,6 +12,7 @@ import {
 } from './game/missionFlow';
 import { partnerOf, playerIds, playerTotals, type PlayerTotals } from './game/stats';
 import { distanceM, type LatLng } from './lib/geo';
+import { deviceTimeZone, levelOf, roundApprox } from './game/privacy';
 import { sfx } from './lib/sound';
 import { monthKey, prevMonth } from './game/money';
 import { markBusy } from './lib/updateGate';
@@ -327,6 +328,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (takePendingLang()) { if ((me.locale ?? 'en') !== lang()) void backend.updateProfile({ locale: lang() }).catch(() => {}); return; }
     if ((me.locale ?? 'en') !== lang()) void setLang(me.locale ?? 'en');
   }, [me?.id, me?.locale]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Reminders follow this phone's clock: keep the profile's time zone in step (travel included).
+  // Skipped while the database has no such column yet (the field is then missing from the profile).
+  useEffect(() => {
+    if (!me || !('time_zone' in me)) return;
+    const z = deviceTimeZone();
+    if (z && z !== me.time_zone) void backend.updateProfile({ time_zone: z }).catch(() => {});
+  }, [me?.id, me?.time_zone]); // eslint-disable-line react-hooks/exhaustive-deps
   const partner = world && session ? partnerOf(world, session.userId) : null;
   const totals = useMemo(() => (world && session ? playerTotals(world, session.userId) : null), [world, session]);
 
@@ -424,12 +432,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!position || !me || !world || !session) return;
-    if (me.share_location) {
+    const level = levelOf(me);
+    if (level !== 'city') {
+      // approx: the phone rounds before anything leaves it (the server rounds again)
+      const share = level === 'approx' ? roundApprox(position) : position;
       const last = lastSentPos.current;
-      if (!last || Date.now() - last.t > 60_000 || distanceM(last.p, position) > 75) {
-        lastSentPos.current = { p: position, t: Date.now() };
+      if (!last || Date.now() - last.t > 60_000 || distanceM(last.p, share) > 75) {
+        lastSentPos.current = { p: share, t: Date.now() };
         locationSentAt.current = Date.now();
-        void backend.updateProfile({ lat: position.lat, lng: position.lng, location_at: new Date().toISOString() });
+        void backend.updateProfile({ lat: share.lat, lng: share.lng, location_at: new Date().toISOString() });
       }
     }
     for (const m of world.missions) {

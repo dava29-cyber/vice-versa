@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Upgrade test: the schema as it is on main (production) with some data in it, then this branch's schema
+# on top. Checks that nothing existing changes except what the migration means to change.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PGBIN=$(ls -d /usr/lib/postgresql/*/bin | tail -1)
+DIR=$(mktemp -d)
+trap '"$PGBIN/pg_ctl" -D "$DIR/data" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$DIR"' EXIT
+chown -R postgres "$DIR" 2>/dev/null || true
+as_pg() { if [ "$(id -u)" = 0 ]; then su postgres -c "$*"; else bash -c "$*"; fi; }
+as_pg "$PGBIN/initdb -D $DIR/data -A trust -U postgres >/dev/null"
+as_pg "$PGBIN/pg_ctl -D $DIR/data -o '-k $DIR -p 5498 -c listen_addresses=' -l $DIR/log start -w >/dev/null"
+PSQL="psql -h $DIR -p 5498 -U postgres -q -v ON_ERROR_STOP=1 -d t"
+psql -h $DIR -p 5498 -U postgres -q -c 'create database t'
+git show "${BASE_REF:-origin/main}:supabase/schema.sql" > "$DIR/old.sql"
+$PSQL -f supabase/test/stubs.sql
+$PSQL -f "$DIR/old.sql"
+$PSQL <<'SQL'
+insert into auth.users values ('11111111-1111-1111-1111-111111111111', '{"name":"Alex"}'), ('22222222-2222-2222-2222-222222222222', '{"name":"Sam"}');
+insert into public.crews (id, name, invite_code) values ('cccccccc-0000-0000-0000-000000000001', 'Love City', 'ABCDEFGH');
+update public.profiles set crew_id = 'cccccccc-0000-0000-0000-000000000001';
+update public.profiles set share_location = true, lat = 40.74113, lng = -73.98972 where name = 'Alex';
+insert into public.money_entries (crew_id, user_id, kind, amount, day, note)
+  select 'cccccccc-0000-0000-0000-000000000001', id, 'made', 1234.56, '2026-12-01', 'pay' from public.profiles;
+insert into public.places (crew_id, user_id, name, kind, lat, lng)
+  values ('cccccccc-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Gym', 'gym', 40.7, -74);
+create table fp_before as
+  select 'money' t, md5(string_agg(m::text, '|' order by id)) h from public.money_entries m
+  union all select 'places', md5(string_agg(p::text, '|' order by id)) from public.places p
+  union all select 'crews', md5(string_agg(c::text, '|' order by id)) from public.crews c;
+SQL
+$PSQL -f supabase/schema.sql
+$PSQL <<'SQL'
+do $$ begin
+  assert (select location_level from public.profiles where name = 'Alex') = 'precise', 'someone who shared keeps sharing precisely';
+  assert (select lat from public.profiles where name = 'Alex') = 40.74113, 'and their last point is untouched';
+  assert (select location_level from public.profiles where name = 'Sam') = 'city', 'someone who did not share stays private';
+  assert (select count(*) from public.money_entries) = 2 and (select sum(amount) from public.money_entries) = 2469.12, 'money untouched';
+end $$;
+create temp table fp_after as
+  select 'money' t, md5(string_agg(m::text, '|' order by id)) h from public.money_entries m
+  union all select 'places', md5(string_agg(p::text, '|' order by id)) from public.places p;
+do $$ begin
+  assert (select count(*) from fp_after a join fp_before b using (t) where a.h = b.h) = 2, 'money and places identical byte for byte';
+end $$;
+select 'UPGRADE TEST PASSED' as result;
+SQL

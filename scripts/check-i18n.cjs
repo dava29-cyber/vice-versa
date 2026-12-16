@@ -108,6 +108,11 @@ async function audit(p, lang) {
     const scrollTo = (y) => p.evaluate((y) => { const s = document.querySelector('.screen'); if (s) s.scrollTop = y; scrollTo(0, y); }, y);
     for (let i = 1; i <= 4; i++) { await scrollTo(Math.round(740 * 0.85 * i)); await check(`phone-${i}`); }
     await scrollTo(0);
+    await p.locator('.privacy-row').click(); await p.waitForTimeout(500); await check('privacy');
+    const sheetTo = (y) => p.evaluate((y) => { const el = document.querySelector('.privacy')?.closest('.sheet'); if (el) el.scrollTop = y; document.querySelector('.privacy')?.parentElement?.scrollTo?.(0, y); }, y);
+    for (let i = 1; i <= 2; i++) { await sheetTo(Math.round(740 * 0.8 * i)); await check(`privacy-${i}`); }
+    await esc();
+    await scrollTo(0);
     await p.locator('.safehouse-card').first().click(); await p.waitForTimeout(1200); await check('safehouse');
     await esc(); await tab(4);
     await p.locator('.arcade-card-btn').first().click(); await p.waitForTimeout(1200); await check('arcade');
@@ -115,6 +120,7 @@ async function audit(p, lang) {
       await p.locator(`.cabinet-${g} .btn.primary`).first().click(); await p.waitForTimeout(1000); await check(`game-${g}`);
       await p.locator('.arcade-top .icon-btn').first().click(); await p.waitForTimeout(500);
     }
+    await esc();
     await esc();
     report.push({ lang, width, name: 'errors', page: 0, off: [], cut: [], raw: errs });
     await p.close();

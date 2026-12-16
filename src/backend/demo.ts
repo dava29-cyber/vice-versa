@@ -7,6 +7,7 @@ import { dailyChallenges } from '../game/daily';
 import * as rules from '../arcade/matchLogic';
 import type { Ship } from '../arcade/sea';
 import { startLang } from '../i18n';
+import { guardLocation } from '../game/privacy';
 
 /**
  * Demo mode: the whole crew lives in this browser's localStorage.
@@ -117,8 +118,8 @@ function seed(): Db {
   return {
     crew: { id: crew_id, name: 'Empire City', invite_code: 'NYC423', started_on: day(-612), monthly_goal: 1500, savings_goal: 20000, savings_goal_label: 'Japan trip', created_at: iso(-24 * 90) },
     profiles: [
-      { id: DEMO_P1, crew_id, name: 'David', title: 'The Getaway Driver', color: '#5ec8ff', avatar_path: null, share_location: true, lat: 40.7411, lng: -73.9897, location_at: iso(-0.1), locale: startLang(), created_at: iso(-2000) },
-      { id: DEMO_P2, crew_id, name: 'Aislinn', title: 'The Mastermind', color: '#ff7eb6', avatar_path: null, share_location: true, lat: 40.7265, lng: -73.9815, location_at: iso(-0.3), locale: startLang(), created_at: iso(-2000) },
+      { id: DEMO_P1, crew_id, name: 'David', title: 'The Getaway Driver', color: '#5ec8ff', avatar_path: null, share_location: true, location_level: 'precise', city: 'New York', city_lat: 40.71, city_lng: -74.01, time_zone: 'America/New_York', lat: 40.7411, lng: -73.9897, location_at: iso(-0.1), locale: startLang(), created_at: iso(-2000) },
+      { id: DEMO_P2, crew_id, name: 'Aislinn', title: 'The Mastermind', color: '#ff7eb6', avatar_path: null, share_location: true, location_level: 'approx', city: 'New York', city_lat: 40.71, city_lng: -74.01, time_zone: 'America/New_York', lat: 40.72, lng: -73.98, location_at: iso(-0.3), locale: startLang(), created_at: iso(-2000) },
     ],
     missions: [
       base({ category: 'romance', title: 'Breakfast Ambush', briefing: 'Strike at dawn. Breakfast in bed before I wake up. Bagels from the good place, not the corner one.', difficulty: 3, objectives: obj('Wake up first', 'Bagel run', 'Serve it in bed'), deadline: iso(16), requires_proof: true, reward_text: 'I do the dishes all weekend' }),
@@ -261,9 +262,13 @@ export function createDemoBackend(): Backend {
       write((db) => { const m = db.missions.find((x) => x.id === id); if (m && !m.unlocked_at) m.unlocked_at = nowIso(); });
     },
     async updateProfile(patch) {
-      write((db) => { const p = db.profiles.find((x) => x.id === me()); if (p) Object.assign(p, patch); });
+      write((db) => {
+        const i = db.profiles.findIndex((x) => x.id === me());
+        if (i >= 0) db.profiles[i] = guardLocation({ ...db.profiles[i], ...patch }, db.profiles[i]);
+      });
     },
     async updateCrew(patch) { write((db) => Object.assign(db.crew, patch)); },
+    async deleteAccount() { await this.signOut(); }, // the demo couple lives only in this browser
 
     async uploadPhoto(blob) {
       const dataUrl = await new Promise<string>((res, rej) => {

@@ -22,6 +22,9 @@ import type { ShopItem } from '../game/types';
 import { placeIcon } from '../game/places';
 import { giftState } from '../game/gifts';
 import { LanguagePicker } from '../components/LanguagePicker';
+import { PrivacySheet } from './PrivacySheet';
+import { levelOf } from '../game/privacy';
+import { RELATIONSHIP_MODES } from '../game/types';
 import { fill, pushText, setLang, tr, useT } from '../i18n';
 import { fmtDate, fmtNum, fmtShortDay } from '../i18n/format';
 
@@ -33,6 +36,7 @@ export function PhoneScreen() {
   const { world, session, me, partner, totals } = s;
   const [shopTab, setShopTab] = useState<'buy' | 'mine'>('buy');
   const [adding, setAdding] = useState(false);
+  const [privacy, setPrivacy] = useState(() => new URLSearchParams(location.search).has('privacy'));
   const [editing, setEditing] = useState(false);
   const [push, setPush] = useState<PushState>('off');
   const [muted, setMute] = useState(isMuted());
@@ -228,11 +232,11 @@ export function PhoneScreen() {
           {push === 'off' && <button className="btn sm primary" onClick={async () => setPush(await enablePush(backend))}>{t.phone.enable}</button>}
           {push === 'on' && <span className="toggle on" />}
         </div>
-        <div className="toggle-row" onClick={() => s.run(() => backend.updateProfile({ share_location: !me.share_location, ...(me.share_location ? { lat: null, lng: null } : {}) }))}>
-          <Icon name="pin" />
-          <div className="grow"><div style={{ fontWeight: 600 }}>{t.phone.shareLoc}</div><div className="dim" style={{ fontSize: 13 }}>{fill(t.phone.shareHint, { name: partner?.name ?? t.common.partner })}</div></div>
-          <span className={`toggle ${me.share_location ? 'on' : ''}`} />
-        </div>
+        <button className="toggle-row privacy-row" onClick={() => setPrivacy(true)}>
+          <Icon name="shield" />
+          <div className="grow"><div style={{ fontWeight: 600 }}>{t.privacy.title}</div><div className="dim" style={{ fontSize: 13 }}>{fill(t.privacy.rowHint, { level: t.privacy.levels[levelOf(me)] })}</div></div>
+          <Icon name="chevron" />
+        </button>
         <div className="toggle-row" onClick={() => { setMuted(!muted); setMute(!muted); if (muted) sfx.cash(); }}>
           <Icon name={muted ? 'mute' : 'sound'} />
           <div className="grow"><div style={{ fontWeight: 600 }}>{t.phone.sound}</div></div>
@@ -256,6 +260,7 @@ export function PhoneScreen() {
       </div>
 
       {adding && <AddItem onClose={() => setAdding(false)} />}
+      {privacy && <PrivacySheet onClose={() => setPrivacy(false)} />}
       {editing && <EditProfile onClose={() => setEditing(false)} />}
       {lightbox && (() => {
         const m = world.missions.find((x) => x.id === lightbox)!;
@@ -298,6 +303,18 @@ function CrewSettings() {
         <div className="field grow" style={{ minWidth: 140 }}><label>{t.phone.togetherSince}</label><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
       </div>
       {dirty && <button className="btn sm primary" onClick={() => s.run(() => backend.updateCrew({ name: name.trim() || t.phone.defaultCrew, started_on: date || null }), t.calendar.saved)}>{t.common.save}</button>}
+      <div className="field">
+        <label id="mode-label">{t.privacy.modeTitle}</label>
+        <div className="chips" role="radiogroup" aria-labelledby="mode-label">
+          {RELATIONSHIP_MODES.map((m) => (
+            <button key={m} role="radio" aria-checked={crew.mode === m} className={`chip ${crew.mode === m ? 'on' : ''}`}
+              onClick={() => { if (crew.mode !== m) void s.run(() => backend.updateCrew({ mode: m }), t.calendar.saved); }}>
+              {t.privacy.modes[m]}
+            </button>
+          ))}
+        </div>
+        <div className="dim" style={{ fontSize: 13 }}>{t.privacy.modeHint}</div>
+      </div>
     </div>
   );
 }

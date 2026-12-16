@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { A, B, mkMission, mkWorld } from './fixtures';
+import { exportMine, guardLocation, isTimeZone, levelOf, roundApprox, roundCity } from './privacy';
+
+describe('location levels', () => {
+  it('reads the level, and falls back to the old switch for older data', () => {
+    expect(levelOf({ location_level: 'approx', share_location: true })).toBe('approx');
+    expect(levelOf({ share_location: true })).toBe('precise');
+    expect(levelOf({ share_location: false })).toBe('city');
+  });
+
+  it('rounds an approximate point to the ~2 km grid the server uses', () => {
+    expect(roundApprox({ lat: 40.74113, lng: -73.98972 })).toEqual({ lat: 40.74, lng: -73.98 });
+    expect(roundApprox({ lat: 40.759, lng: -73.971 })).toEqual({ lat: 40.76, lng: -73.98 });
+    const once = roundApprox({ lat: 50.4501, lng: 30.5234 });
+    expect(roundApprox(once)).toEqual(once);
+  });
+
+  it('rounds a city point to ~1 km', () => {
+    expect(roundCity({ lat: 50.4501234, lng: 30.5234567 })).toEqual({ lat: 50.45, lng: 30.52 });
+  });
+});
+
+describe('time zones', () => {
+  it('accepts IANA names and refuses junk', () => {
+    expect(isTimeZone('America/New_York')).toBe(true);
+    expect(isTimeZone('America/Argentina/Buenos_Aires')).toBe(true);
+    expect(isTimeZone('Etc/GMT+5')).toBe(true);
+    expect(isTimeZone('not a zone; drop')).toBe(false);
+    expect(isTimeZone('Mars/Olympus_Mons')).toBe(false); // well-formed but unknown
+    expect(isTimeZone('')).toBe(false);
+  });
+});
+
+describe('download my data', () => {
+  it('holds my full profile and the couple\'s shared records, but only the name of my partner', () => {
+    const w = mkWorld({ missions: [mkMission({ title: 'Breakfast' })] });
+    w.profiles[0] = { ...w.profiles[0], lat: 40.7, lng: -74, city: 'New York' };
+    w.profiles[1] = { ...w.profiles[1], lat: 50.45, lng: 30.52, city: 'Kyiv' };
+    const out = exportMine(w, A, new Date('2026-12-16T12:00:00Z')) as Record<string, unknown>;
+    expect(out.exported_at).toBe('2026-12-16T12:00:00.000Z');
+    expect((out.me as { id: string; lat: number }).id).toBe(A);
+    expect((out.me as { lat: number }).lat).toBe(40.7);
+    expect(out.partner).toEqual({ id: B, name: 'Sam' });
+    expect(JSON.stringify(out)).not.toContain('Kyiv');
+    expect((out.missions as { title: string }[])[0].title).toBe('Breakfast');
+    for (const k of ['crew', 'money', 'savings', 'places', 'events', 'gifts', 'shop', 'purchases', 'room', 'games', 'dailies']) {
+      expect(out).toHaveProperty(k);
+    }
+  });
+});
+
+describe('the same location rules the server applies', () => {
+  const base = { share_location: false, location_level: 'city' as const, lat: null, lng: null, location_at: null };
+  it('city keeps no point, approx is rounded, precise is kept', () => {
+    expect(guardLocation({ ...base, lat: 40.7411, lng: -73.9897, location_at: 'x' }, base)).toMatchObject({ lat: null, lng: null, location_at: null, share_location: false });
+    expect(guardLocation({ ...base, location_level: 'approx', lat: 40.74113, lng: -73.98972 }, base)).toMatchObject({ lat: 40.74, lng: -73.98, share_location: true });
+    expect(guardLocation({ ...base, location_level: 'precise', lat: 40.74113, lng: -73.98972 }, base)).toMatchObject({ lat: 40.74113, share_location: true });
+  });
+  it('an old app flipping only the switch picks precise or city', () => {
+    expect(guardLocation({ ...base, share_location: true }, base).location_level).toBe('precise');
+    const on = { ...base, share_location: true, location_level: 'precise' as const };
+    expect(guardLocation({ ...on, share_location: false }, on).location_level).toBe('city');
+  });
+});

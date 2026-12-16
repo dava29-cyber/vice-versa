@@ -45,7 +45,7 @@
 
 ### Task 3: City and time zone
 **Files:** schema/test, `types.ts`, `src/store.tsx`, `src/lib/mapStyle.ts` (reuse `searchPlaces`), demo
-**Produces:** `profiles.city text not null default ''` (≤ 80), `city_lat/city_lng double precision` (rounded 0.01), `tz text` (null or `^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$`, ≤ 64). Store syncs `tz` to `Intl.DateTimeFormat().resolvedOptions().timeZone` after load when it differs.
+**Produces:** `profiles.city text not null default ''` (≤ 80), `city_lat/city_lng double precision` (rounded 0.01), `time_zone text` (null or `^[A-Za-z_]+(/[A-Za-z0-9_+-]+)*$`, ≤ 64). Store syncs `time_zone` to `Intl.DateTimeFormat().resolvedOptions().timeZone` after load when it differs. (Named `time_zone`, not `tz`: existing SQL functions have a `tz` parameter that would become ambiguous.)
 - [ ] SQL: bad tz rejected; city too long rejected.
 - [ ] Store sync (only when changed; never in a loop).
 
@@ -79,3 +79,9 @@
 - [ ] Preview deploy (non-prod) for the demo; screenshots.
 
 ## Progress ledger
+- Tasks 1–7: complete — SQL (deleted_rows + triggers, publication without DELETE, location guard, city/time_zone, crews.mode, reminder_log, my_photo_paths, delete_my_account), client (realtime notes, levels, approx area on the map, time zone sync, Privacy sheet, crew mode), cron `hourly` + 24 daily crons, EN/UK/RU. Checks: test-sql ALL PASSED, test-sql-upgrade PASSED (main schema + data → this branch), vitest 199/199, tsc + api tsc, build, 13 e2e scripts exit 0 (check-privacy new), check-i18n en/ru/uk/xx 320/375 clean on privacy.
+- Ruling: column is `time_zone`, not `tz` — existing SQL functions take a `tz` parameter that would turn ambiguous — cost if wrong: none (naming only).
+- Ruling: the realtime publication stops sending DELETE events altogether (`publish = 'insert, update'`) — server-side guarantee that even an old cached app can't receive other couples' ids — cost if wrong: a future feature that wants DELETE events must use deleted_rows instead.
+- Ruling: at the `city` level no point is stored, so the secret-mission "impossible jump" check has nothing to compare with (same as before for people with sharing off) — cost if wrong: slightly easier to fake arriving at a secret marker.
+- Ruling: the demo hides "Delete my account" (the demo has no account; Reset demo does it) — cost if wrong: none.
+- Ruling: reminder_log insert errors other than a duplicate still send (a rare repeat beats a silent evening).

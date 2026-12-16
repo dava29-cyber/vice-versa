@@ -2,16 +2,22 @@
 //   /api/cron?job=daily    every evening: reminds players who haven't logged today's money yet,
 //                          and tells each couple what is on their calendar tomorrow
 //   /api/cron?job=monthly  on the 1st: tells everyone their monthly recap is ready
+//   /api/cron?job=hourly   once in every UTC hour: the same two reminders, each by the person's own clock
+//                          (evening in their 20:00 hour, recap on their 1st at 10:00); reminder_log stops repeats.
+//                          The two jobs above stay for running by hand.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminClient, nyDay, pushToUser, serverConfigError } from './_lib/push.js';
 import { cronText, langOf, type Lang } from './_lib/pushText.js';
 import { remindersFor, tomorrowOf, type PlanRow } from './_lib/calendar.js';
+import { dueKinds } from './_lib/schedule.js';
 
 type Admin = ReturnType<typeof adminClient>;
-type Member = { id: string; crew_id: string | null; locale?: string | null };
+type Member = { id: string; crew_id: string | null; locale?: string | null; time_zone?: string | null };
 
 /** Every player with a crew, and the language each one reads. Before the locale column exists, everyone reads English. */
 async function members(admin: Admin): Promise<Member[]> {
+  const withZone = await admin.from('profiles').select('id, crew_id, locale, time_zone');
+  if (!withZone.error) return (withZone.data ?? []) as Member[];
   const withLocale = await admin.from('profiles').select('id, crew_id, locale');
   if (!withLocale.error) return (withLocale.data ?? []) as Member[];
   const plain = await admin.from('profiles').select('id, crew_id');
@@ -84,8 +90,67 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         tag: 'monthly-recap',
       });
     }
+  } else if (job === 'hourly') {
+    sent = await hourly(admin, players, people, langFor);
   } else {
     return send(res, 400, { error: 'Unknown job' });
   }
   return send(res, 200, { job, sent });
+}
+
+/** Mark a reminder as sent; false if it already was (Vercel can call a cron twice). */
+async function claim(admin: Admin, uid: string, kind: 'daily' | 'monthly', day: string): Promise<boolean> {
+  const { error } = await admin.from('reminder_log').insert({ user_id: uid, kind, day });
+  if (!error) return true;
+  if (error.code === '23505') return false;
+  console.error('reminder_log', error.message); // better a rare repeat than a silent evening
+  return true;
+}
+
+async function hourly(admin: Admin, players: string[], people: Member[], langFor: (uid: string) => Lang): Promise<number> {
+  const now = new Date();
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const due = players.map((uid) => ({ uid, ...dueKinds(now, byId.get(uid)?.time_zone) }));
+  let sent = 0;
+
+  const evening = due.filter((d) => d.daily);
+  if (evening.length) {
+    const days = [...new Set(evening.map((d) => d.daily as string))];
+    const tomorrows = [...new Set(days.map(tomorrowOf))];
+    const [{ data: logged }, { data: crews }, { data: plans }] = await Promise.all([
+      admin.from('money_entries').select('user_id, day').in('day', days),
+      admin.from('crews').select('id, started_on'),
+      admin.from('events').select('crew_id, title, day, at_time, yearly').or(`day.in.(${tomorrows.join(',')}),yearly.is.true`),
+    ]);
+    const done = new Set((logged ?? []).map((e) => `${e.user_id}|${e.day}`));
+    const startedOn = new Map((crews ?? []).map((c) => [c.id as string, c.started_on as string | null]));
+    for (const d of evening) {
+      const day = d.daily as string;
+      if (!(await claim(admin, d.uid, 'daily', day))) continue;
+      const lang = langFor(d.uid);
+      if (!done.has(`${d.uid}|${day}`)) {
+        sent += await pushToUser(admin, d.uid, { ...cronText(lang).daily, url: '/?tab=bank', tag: 'daily-money' });
+      }
+      try { // the calendar must never stop the money reminder
+        const crew = byId.get(d.uid)?.crew_id;
+        if (!crew) continue;
+        const tomorrow = tomorrowOf(day);
+        const ours = ((plans ?? []) as (PlanRow & { crew_id: string })[]).filter((p) => p.crew_id === crew);
+        const lines = remindersFor(ours, startedOn.get(crew) ?? null, tomorrow, lang);
+        if (lines.length) {
+          sent += await pushToUser(admin, d.uid, { title: cronText(lang).tomorrow, body: lines.join('\n'), url: '/?calendar', tag: `calendar-${tomorrow}` });
+        }
+      } catch (e) {
+        console.error('calendar reminder failed', e);
+      }
+    }
+  }
+
+  for (const d of due.filter((x) => x.monthly)) {
+    const day = d.monthly as string;
+    if (!(await claim(admin, d.uid, 'monthly', day))) continue;
+    // noon UTC of the person's 1st names the month that just ended, wherever they are
+    sent += await pushToUser(admin, d.uid, { ...cronText(langFor(d.uid)).monthly(new Date(`${day}T12:00:00Z`)), url: '/?tab=bank', tag: 'monthly-recap' });
+  }
+  return sent;
 }

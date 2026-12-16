@@ -24,6 +24,8 @@ export interface Crew {
   monthly_goal: number | null; // real-money savings goal per month
   savings_goal: number | null; // total savings target, e.g. 20000
   savings_goal_label: string; // what it is for, e.g. "Japan trip"
+  /** How the couple lives: apart, together, or both. Null until someone picks. Older data may lack it. */
+  mode?: RelationshipMode | null;
   created_at: string;
 }
 
@@ -40,8 +42,22 @@ export interface Profile {
   location_at: string | null;
   /** App language code (en, uk, ru). Older demo data may lack it: treat missing as 'en'. */
   locale: string;
+  /** How precisely this person shares where they are. Older data lacks it: read it through levelOf(). */
+  location_level?: LocationLevel;
+  /** Picked by hand (shown to the partner); '' when not set. */
+  city?: string;
+  city_lat?: number | null;
+  city_lng?: number | null;
+  /** IANA zone of this person's phone, e.g. Europe/Kyiv. Reminders follow it. */
+  time_zone?: string | null;
   created_at: string;
 }
+
+/** city: nothing from GPS leaves the phone · approx: a ~2 km grid · precise: the exact last point. */
+export type LocationLevel = 'city' | 'approx' | 'precise';
+export const LOCATION_LEVELS: LocationLevel[] = ['city', 'approx', 'precise'];
+export type RelationshipMode = 'long_distance' | 'together' | 'hybrid';
+export const RELATIONSHIP_MODES: RelationshipMode[] = ['long_distance', 'together', 'hybrid'];
 
 export interface Mission {
   id: string;

@@ -46,7 +46,9 @@ export interface Backend {
   /** Tick or untick one objective on the mission as it is now (two phones never undo each other). */
   tickObjective(id: string, objective: string, done: boolean): Promise<void>;
   updateProfile(patch: Partial<Profile>): Promise<void>;
-  updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal' | 'savings_goal' | 'savings_goal_label'>>): Promise<void>;
+  updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal' | 'savings_goal' | 'savings_goal_label' | 'mode'>>): Promise<void>;
+  /** Remove my photos, then my account and everything I took part in; the couple stays with my partner. Signs out. */
+  deleteAccount(): Promise<void>;
 
   uploadPhoto(blob: Blob): Promise<string>;
   photoUrl(path: string): Promise<string>;

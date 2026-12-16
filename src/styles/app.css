@@ -86,6 +86,10 @@
 .player-blip .blip-pulse { position: absolute; width: 40px; height: 40px; border-radius: 50%; background: var(--c); opacity: 0.3; animation: pulse-ring 2.4s ease-out infinite; }
 .player-blip .blip-label { top: 50%; transform: translateY(-50%); left: 44px; }
 .player-blip.self .avatar { box-shadow: 0 0 0 3px #fff, 0 0 20px var(--c); }
+/* a partner sharing only roughly: a soft neighbourhood, never a pin-point */
+.player-blip .blip-area { position: absolute; width: 132px; height: 132px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent) 0%, color-mix(in srgb, var(--c) 12%, transparent) 62%, transparent 72%); border: 1.5px dashed color-mix(in srgb, var(--c) 70%, transparent); pointer-events: none; }
+.player-blip.approx .blip-label { left: 72px; }
+.player-blip.approx .avatar { opacity: 0.85; }
 
 /* job strip */
 .job-strip {
@@ -697,3 +701,18 @@
 .lang-row { display: flex; flex-direction: column; gap: 8px; }
 .lang-seg .seg-btn { font-weight: 600; color: var(--text); opacity: 0.7; }
 .lang-seg .seg-btn.on { opacity: 1; }
+
+/* ───── privacy ───── */
+.privacy-row { width: 100%; text-align: left; }
+.privacy .level-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; }
+.privacy .level-card.on { border-color: rgba(255, 111, 177, 0.55); background: linear-gradient(160deg, rgba(255, 111, 177, 0.16), rgba(255, 255, 255, 0.03)); }
+.privacy .level-card .grow { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.privacy .level-name { font-family: var(--hud); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 16px; }
+.privacy .level-hint { font-size: 13px; line-height: 1.35; }
+.privacy .radio { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-2); }
+.privacy .radio.on { border-color: var(--pink); background: radial-gradient(circle, var(--pink) 0 45%, transparent 50%); }
+.privacy-note { font-size: 12.5px; line-height: 1.4; margin: 8px 2px 0; }
+.privacy-list { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 8px; color: var(--dim); font-size: 14px; line-height: 1.4; }
+.privacy-list li::marker { color: var(--pink); }
+.city-result { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border-radius: var(--r-sm); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.city-result .dim { font-size: 12.5px; }

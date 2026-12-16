@@ -132,10 +132,10 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         for (const event of ['INSERT', 'UPDATE'] as const) {
           ch.on('postgres_changes', { event, schema: 'public', table, filter: `crew_id=eq.${cid}` }, (p) => cb(undefined, { table, id: String((p.new as { id?: string })?.id ?? '') }));
         }
-        // A deleted row carries only its id, so a crew filter can never match it: listen unfiltered
-        // and let the store check whether the id is one of ours.
-        ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, (p) => cb(String((p.old as { id?: string })?.id ?? '')));
       }
+      // Supabase sends DELETE events to everyone without checking row rules, so we never listen for them.
+      // Each delete leaves a note in deleted_rows instead, and only our couple can read those notes.
+      ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'deleted_rows', filter: `crew_id=eq.${cid}` }, (p) => cb(String((p.new as { row_id?: string })?.row_id ?? '')));
       ch.on('postgres_changes', { event: '*', schema: 'public', table: 'crews', filter: `id=eq.${cid}` }, () => cb());
       // After a dropped connection (phone asleep, tunnel), catch up on whatever was missed.
       let joined = false;
@@ -172,6 +172,16 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async updateCrew(patch) {
       check(await sb.from('crews').update(patch).eq('id', await crewId()));
+    },
+    async deleteAccount() {
+      // my photos first (the storage API must remove the files; the database can't), then the account
+      const paths = check(await sb.rpc('my_photo_paths')) as string[] | null;
+      for (let i = 0; i < (paths ?? []).length; i += 100) {
+        const { error } = await sb.storage.from('photos').remove((paths as string[]).slice(i, i + 100));
+        if (error) throw error;
+      }
+      check(await sb.rpc('delete_my_account'));
+      await sb.auth.signOut().catch(() => {}); // the session is already gone with the account
     },
 
     async uploadPhoto(blob) {

@@ -18,6 +18,7 @@ import type { Mission, Place, Profile } from '../game/types';
 import { placeIcon } from '../game/places';
 import { distanceM, formatDistance } from '../lib/geo';
 import { fill, tr, useT } from '../i18n';
+import { levelOf } from '../game/privacy';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -268,11 +269,14 @@ function PlaceBlip({ place, owner, onClick }: { place: Place; owner: Profile | u
 }
 
 function PlayerBlip({ p, self }: { p: Profile; self: boolean }) {
+  const t = useT();
+  // a partner who shares only an approximate point is a neighbourhood, not a dot
+  const approx = !self && levelOf(p) === 'approx';
   return (
-    <div className={`player-blip ${self ? 'self' : ''}`} style={{ ['--c' as string]: p.color }}>
-      <span className="blip-pulse" />
+    <div className={`player-blip ${self ? 'self' : ''} ${approx ? 'approx' : ''}`} style={{ ['--c' as string]: p.color }}>
+      {approx ? <span className="blip-area" aria-hidden="true" /> : <span className="blip-pulse" />}
       <Avatar p={p} size={self ? 30 : 36} />
-      {!self && <span className="blip-label hud">{p.name}</span>}
+      {!self && <span className="blip-label hud">{approx ? fill(t.map.approxLabel, { name: p.name }) : p.name}</span>}
     </div>
   );
 }

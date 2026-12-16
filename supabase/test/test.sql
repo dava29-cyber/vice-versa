@@ -138,6 +138,7 @@ select pg_temp.refused($$select public.reveal_mission((select id from public.mis
 select pg_temp.refused($$update public.missions set unlocked_at = now() where is_secret$$, 'set unlocked_at directly');
 select pg_temp.refused($$update public.missions set status = 'completed' where lat is not null and is_secret$$, 'complete while still classified');
 -- the phone said Miami a moment ago: being at the Plaza now doesn't add up
+update public.profiles set location_level = 'precise' where id = auth.uid(); -- the check needs a shared point
 update public.profiles set lat = 25.7617, lng = -80.1918, location_at = now() - interval '5 hours' where id = auth.uid();
 do $$ begin assert (select location_at from public.profiles where id = auth.uid()) > now() - interval '1 minute', 'the server stamps when a location was sent'; end $$;
 select pg_temp.refused($$select public.reveal_mission((select id from public.missions where lat is not null and is_secret), 40.7646, -73.9747)$$, 'reveal after an impossible jump');
@@ -542,5 +543,99 @@ select pg_temp.refused($$select * from public.game_secrets$$, 'anonymous reads f
 select pg_temp.refused($$select * from public.missions$$, 'anonymous reads');
 select pg_temp.refused($$select * from public.events$$, 'anonymous reads the calendar');
 reset role;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 13, 'realtime tables'; end $$;
+-- ── privacy: deletes reach only the couple they belong to ──
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'Tombstone test', 'work', 40.7, -74.0);
+create temp table gone_place as select id from public.places where name = 'Tombstone test';
+grant select on gone_place to authenticated;
+delete from public.places where name = 'Tombstone test';
+do $$ begin assert (select count(*) from public.deleted_rows where tbl = 'places' and row_id = (select id::text from gone_place)) = 1, 'our couple hears about the delete'; end $$;
+select pg_temp.refused($$insert into public.deleted_rows (crew_id, tbl, row_id) values ((select id from code_holder), 'places', 'x')$$, 'a phone forges a delete');
+select pg_temp.refused($$update public.deleted_rows set row_id = 'x'$$, 'a phone edits a delete note');
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.deleted_rows) = 0, 'another couple hears nothing'; end $$;
+
+-- ── privacy: how precisely each person shares where they are ──
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+reset role;
+do $$ begin assert (select location_level from public.profiles where id = '44444444-4444-4444-4444-444444444444') = 'city', 'city only by default'; end $$;
+set role authenticated;
+update public.profiles set location_level = 'city' where id = auth.uid();
+update public.profiles set lat = 40.74113, lng = -73.98972 where id = auth.uid();
+do $$ begin assert (select lat is null and lng is null from public.profiles where id = auth.uid()), 'city level keeps no coordinates'; end $$;
+update public.profiles set location_level = 'approx', lat = 40.74113, lng = -73.98972 where id = auth.uid();
+do $$ begin assert (select lat = 40.74 and lng = -73.98 and share_location from public.profiles where id = auth.uid()), 'approx is rounded by the server too'; end $$;
+update public.profiles set location_level = 'precise', lat = 40.74113, lng = -73.98972 where id = auth.uid();
+do $$ begin assert (select lat = 40.74113 from public.profiles where id = auth.uid()), 'precise kept as is'; end $$;
+update public.profiles set location_level = 'city' where id = auth.uid();
+do $$ begin assert (select lat is null and location_at is null and not share_location from public.profiles where id = auth.uid()), 'back to city wipes the last point'; end $$;
+-- an old app version only knows the share switch
+update public.profiles set share_location = true where id = auth.uid();
+do $$ begin assert (select location_level from public.profiles where id = auth.uid()) = 'precise', 'old switch on = precise'; end $$;
+update public.profiles set share_location = false where id = auth.uid();
+do $$ begin assert (select location_level from public.profiles where id = auth.uid()) = 'city', 'old switch off = city'; end $$;
+select pg_temp.refused($$update public.profiles set location_level = 'everywhere' where id = auth.uid()$$, 'an unknown level');
+
+-- ── privacy: city and time zone ──
+update public.profiles set city = 'Kyiv', city_lat = 50.4501234, city_lng = 30.5234567, time_zone = 'Europe/Kyiv' where id = auth.uid();
+do $$ begin assert (select city_lat = 50.45 and city_lng = 30.52 from public.profiles where id = auth.uid()), 'city point rounded to ~1 km'; end $$;
+update public.profiles set time_zone = 'America/Argentina/Buenos_Aires' where id = auth.uid();
+update public.profiles set time_zone = 'Etc/GMT+5' where id = auth.uid();
+select pg_temp.refused($$update public.profiles set time_zone = 'not a zone; drop' where id = auth.uid()$$, 'a junk time zone');
+select pg_temp.refused($$update public.profiles set city = repeat('x', 81) where id = auth.uid()$$, 'a very long city');
+
+-- ── privacy: the couple's way of life ──
+update public.crews set mode = 'long_distance' where id = (select id from code_holder);
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+update public.crews set mode = 'hybrid' where id = (select id from code_holder);
+do $$ begin assert (select mode from public.crews where id = (select id from code_holder)) = 'hybrid', 'either partner changes the mode'; end $$;
+select pg_temp.refused($$update public.crews set mode = 'complicated' where id = (select id from code_holder)$$, 'an unknown mode');
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select pg_temp.untouched($$update public.crews set mode = 'together' where id = (select id from code_holder)$$, 'another couple sets our mode');
+
+-- ── privacy: reminder log is server-only ──
+select pg_temp.refused($$select * from public.reminder_log$$, 'a phone reads the reminder log');
+reset role;
+insert into public.reminder_log (user_id, kind, day) values ('11111111-1111-1111-1111-111111111111', 'daily', '2026-12-16');
+do $$ declare n int; begin
+  insert into public.reminder_log (user_id, kind, day) values ('11111111-1111-1111-1111-111111111111', 'daily', '2026-12-16') on conflict do nothing;
+  get diagnostics n = row_count; assert n = 0, 'the same reminder twice is skipped';
+end $$;
+
+-- ── privacy: delete my account ──
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into storage.objects (bucket_id, name, owner) values ('photos', (select id from code_holder)::text || '/11111111-1111-1111-1111-111111111111/delete-me.jpg', auth.uid());
+do $$ begin assert (select count(*) from public.my_photo_paths() p where p like '%delete-me.jpg') = 1, 'my photos are listed for removal'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from public.my_photo_paths() p where p like '%delete-me.jpg') = 0, 'not my partner''s photos'; end $$;
+reset role;
+create temp table sam_before as select
+  (select count(*) from public.money_entries where user_id = '22222222-2222-2222-2222-222222222222') as money,
+  (select count(*) from public.places where user_id = '22222222-2222-2222-2222-222222222222') as places,
+  (select count(*) from public.savings_snapshots where user_id = '22222222-2222-2222-2222-222222222222') as savings;
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select public.delete_my_account();
+reset role;
+do $$ begin assert not exists (select 1 from auth.users where id = '11111111-1111-1111-1111-111111111111'), 'my account is gone'; end $$;
+do $$ begin assert not exists (select 1 from public.profiles where id = '11111111-1111-1111-1111-111111111111'), 'my profile is gone'; end $$;
+do $$ begin assert (select count(*) from public.money_entries where user_id = '11111111-1111-1111-1111-111111111111')
+  + (select count(*) from public.places where user_id = '11111111-1111-1111-1111-111111111111') = 0, 'my records are gone'; end $$;
+do $$ begin assert (select (select count(*) from public.money_entries where user_id = '22222222-2222-2222-2222-222222222222') = money
+  and (select count(*) from public.places where user_id = '22222222-2222-2222-2222-222222222222') = places
+  and (select count(*) from public.savings_snapshots where user_id = '22222222-2222-2222-2222-222222222222') = savings from sam_before), 'my partner keeps everything of theirs'; end $$;
+do $$ begin assert exists (select 1 from public.crews where id = (select id from code_holder)), 'the couple stays with my partner'; end $$;
+do $$ begin assert exists (select 1 from public.profiles where id = '22222222-2222-2222-2222-222222222222' and crew_id = (select id from code_holder)), 'partner still in it'; end $$;
+set role anon;
+select pg_temp.refused($$select public.delete_my_account()$$, 'anonymous deletes an account');
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select public.delete_my_account();
+reset role;
+do $$ begin assert not exists (select 1 from public.crews where id = (select id from code_holder)), 'the last one out closes the couple'; end $$;
+do $$ begin assert exists (select 1 from auth.users where id = '33333333-3333-3333-3333-333333333333'), 'nobody else touched'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 14, 'realtime tables'; end $$;
+do $$ begin assert (select not pubdelete and pubinsert and pubupdate from pg_publication where pubname = 'supabase_realtime'), 'realtime never broadcasts deletes'; end $$;
 select 'ALL SQL TESTS PASSED' as result;
