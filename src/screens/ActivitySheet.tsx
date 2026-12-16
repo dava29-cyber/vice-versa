@@ -66,7 +66,8 @@ export function ActivitySheet() {
   const s = useStore();
   const w = s.world;
   const [settings, setSettings] = useState(false);
-  const lines = useMemo(() => w?.activity ?? [], [w?.activity]);
+  // chat lines send the push; the chat has its own badge, so they never show here
+  const lines = useMemo(() => (w?.activity ?? []).filter((a) => a.category !== 'chat'), [w?.activity]);
   // what was new when the sheet opened stays under "New" while it is open
   const [fresh] = useState(() => new Set(lines.filter((a) => !a.read_at).map((a) => a.id)));
   const now = Date.now();

@@ -64,6 +64,36 @@ describe('the feed', () => {
     expect(list).toHaveLength(2);
   });
 
+  it('three chat messages are one line, counted three times', () => {
+    let list: Activity[] = [];
+    for (let i = 0; i < 3; i++) {
+      const m = { id: `c${i}`, crew_id: 'c1', sender: A, body: `hi ${i}`, media_kind: null, card_type: null, system: null };
+      for (const l of activityFromChange('chat_messages', null, m, ctx())) list = addActivity(list, l, new Date(now.getTime() + i * 1000));
+    }
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ kind: 'chat.message', category: 'chat', level: 'important', recipient: S, count: 3, group_key: 'chat' });
+    expect(list[0].data).toEqual({ text: 'hi 2', media_kind: null, card_type: null });
+  });
+
+  it('an invitation card in the chat leaves no chat line (the invitation has its own)', () => {
+    const m = { id: 'c9', crew_id: 'c1', sender: A, body: '', media_kind: null, card_type: 'plan', system: 'date.invited' };
+    expect(activityFromChange('chat_messages', null, m, ctx())).toEqual([]);
+  });
+
+  it('a reaction tells the one who wrote the message, quietly', () => {
+    const out = activityFromChange('chat_reactions', null, { id: 'r1', message_id: 'c1', user_id: S, emoji: '❤️' }, ctx({ actor: S, message: { id: 'c1', sender: A, body: 'see you' } }));
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: 'chat.reacted', level: 'minor', recipient: A, group_key: 'react:c1', data: { emoji: '❤️', text: 'see you' } });
+    expect(activityFromChange('chat_reactions', null, { id: 'r2', message_id: 'c1', user_id: A, emoji: '❤️' }, ctx({ message: { id: 'c1', sender: A, body: 'x' } }))).toEqual([]);
+  });
+
+  it('the bell does not count chat lines', () => {
+    const chat = activityFromChange('chat_messages', null, { id: 'c1', crew_id: 'c1', sender: A, body: 'hi', media_kind: null, card_type: null, system: null }, ctx())[0];
+    const list = addActivity(addActivity([], base(), now), chat, now);
+    expect(list).toHaveLength(2);
+    expect(unreadCount(list)).toBe(1);
+  });
+
   it('read lines do not count', () => {
     let list = addActivity([], base(), now);
     list = addActivity(list, activityFromChange('events', null, ev({ id: 'e2' }), ctx())[0], now);

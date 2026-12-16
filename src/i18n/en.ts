@@ -1600,6 +1600,8 @@ export const en = {
       'safehouse.added': '{name}: something new in the Safehouse',
       'mission.new': '{name}: a new mission for you — “{title}”',
       'game.invited': '{name} challenges you: {game}',
+      'chat.message': '{name} wrote to you',
+      'chat.reacted': '{name} reacted to your message',
     },
     delta: '({delta} since last time)',
     yes: 'I’m in',

@@ -1,6 +1,7 @@
 import type { Backend } from './types';
-import type { Decision, DecisionAnswer, DecisionOption, FutureGoal, Memory, GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World, NotificationPrefs } from '../game/types';
-import { DEFAULT_PREFS, MAX_MEMORY_PHOTOS, MEMORY_KINDS } from '../game/types';
+import type { Decision, DecisionAnswer, DecisionOption, FutureGoal, Memory, GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World, NotificationPrefs, ChatMessage, ChatReaction, ChatRead } from '../game/types';
+import { CHAT_MAX, DEFAULT_PREFS, MAX_MEMORY_PHOTOS, MEMORY_KINDS, REACTIONS } from '../game/types';
+import { cardTarget, unreadCount as chatUnreadCount } from '../game/chat';
 import { activityFromChange, addActivity } from '../game/activity';
 import { nextDueAfter } from '../game/planner';
 import { addDays, nextDue } from '../game/finance';
@@ -24,13 +25,18 @@ const FLEET_KEY = 'vv-demo-fleets-v1';
 export const DEMO_P1 = 'demo-david';
 export const DEMO_P2 = 'demo-aislinn';
 
-type Db = World & { prefs?: Record<string, NotificationPrefs> };
+type DemoChat = { messages: ChatMessage[]; reactions: ChatReaction[]; reads: ChatRead[] };
+type Db = World & { prefs?: Record<string, NotificationPrefs>; chat?: DemoChat };
 
 /** Demo tables the feed watches, and their names on the server (see src/game/activity.ts). */
-const FEED_TABLES: [keyof World, string][] = [
-  ['events', 'events'], ['savings', 'savings_snapshots'], ['goals', 'savings_goals'], ['goalMoves', 'goal_moves'],
-  ['recurring', 'recurring'], ['futures', 'future_goals'], ['decisions', 'decisions'], ['tasks', 'tasks'],
-  ['memories', 'memories'], ['room', 'room_items'], ['missions', 'missions'], ['games', 'game_matches'],
+const FEED_TABLES: [(db: Db) => unknown[] | undefined, string][] = [
+  ...([
+    ['events', 'events'], ['savings', 'savings_snapshots'], ['goals', 'savings_goals'], ['goalMoves', 'goal_moves'],
+    ['recurring', 'recurring'], ['futures', 'future_goals'], ['decisions', 'decisions'], ['tasks', 'tasks'],
+    ['memories', 'memories'], ['room', 'room_items'], ['missions', 'missions'], ['games', 'game_matches'],
+  ] as [keyof World, string][]).map(([key, table]): [(db: Db) => unknown[] | undefined, string] => [(db) => db[key] as unknown[] | undefined, table]),
+  [(db) => db.chat?.messages, 'chat_messages'],
+  [(db) => db.chat?.reactions, 'chat_reactions'],
 ];
 
 const uuid = () =>
@@ -282,6 +288,35 @@ function seedDecisions(crew_id: string, now: number): Pick<World, 'decisions' | 
   };
 }
 
+/** A short conversation over two days: text, a photo, a reply, a reaction, Aislinn's invitation, one unread. */
+function seedChat(crew_id: string, now: number, carbone: string | undefined): DemoChat {
+  const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
+  const m = (sender: string, h: number, p: Partial<ChatMessage>): ChatMessage => ({
+    id: uuid(), crew_id, sender, body: '', media: null, media_kind: null, media_w: null, media_h: null, reply_to: null,
+    card_type: null, card_id: null, system: null, client_id: null, created_at: iso(h), edited_at: null, deleted_at: null, ...p,
+  });
+  const photo = m(DEMO_P2, -26.85, { media: 'demo:2:Rooftop', media_kind: 'photo', media_w: 600, media_h: 800 });
+  const messages = [
+    ...(carbone ? [m(DEMO_P2, -30, { card_type: 'plan', card_id: carbone, system: 'date.invited' })] : []),
+    m(DEMO_P1, -27, { body: 'Did you see the rooftop place on 3rd Ave?' }),
+    m(DEMO_P2, -26.9, { body: 'The one with the string lights? Yes!!' }),
+    photo,
+    m(DEMO_P1, -26.5, { body: 'Saving it for Friday', reply_to: photo.id }),
+    m(DEMO_P2, -26.4, { body: 'Deal 🔥' }),
+    m(DEMO_P1, -3, { body: 'Groceries done, got the good coffee' }),
+    m(DEMO_P2, -0.5, { body: 'Leaving work now' }),
+    m(DEMO_P2, -0.2, { body: 'Want me to pick anything up?' }),
+  ];
+  return {
+    messages,
+    reactions: [{ id: uuid(), message_id: photo.id, user_id: DEMO_P1, crew_id, emoji: '❤️', created_at: iso(-26.6) }],
+    reads: [
+      { user_id: DEMO_P1, crew_id, last_read_at: iso(-0.4), active_until: null },
+      { user_id: DEMO_P2, crew_id, last_read_at: iso(-2), active_until: null },
+    ],
+  };
+}
+
 function seed(): Db {
   const now = Date.now();
   const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
@@ -372,6 +407,7 @@ function seed(): Db {
       { id: uuid(), crew_id, item_key: 'plant_monstera', bought_by: DEMO_P2, price: 250, placed: true, created_at: iso(-24 * 5) },
     ],
     games: [],
+    chat: seedChat(crew_id, now, carbone),
     // the feed starts with Aislinn's date invitation waiting for David, and the rug she bought, already seen
     activity: [
       { id: uuid(), crew_id, recipient: DEMO_P1, actor: DEMO_P2, kind: 'date.invited', category: 'plans', level: 'important', ref_table: 'events', ref_id: carbone, data: { title: 'Dinner at Carbone', day: day(2), at_time: '20:00' }, group_key: null, count: 1, created_at: iso(-30), updated_at: iso(-30), read_at: null },
@@ -448,6 +484,11 @@ export function createDemoBackend(): Backend {
         db.memories = seedMemories(db.crew.id, Date.now(), db.crew.started_on ?? dayKey(Date.now() - 400 * 86_400_000));
         localStorage.setItem(DB_KEY, JSON.stringify(db));
       }
+      // and one started before the chat gets the short conversation once
+      if (!db.chat) {
+        db.chat = seedChat(db.crew.id, Date.now(), db.events?.find((e) => e.title === 'Dinner at Carbone' && e.invite === 'pending')?.id);
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+      }
       // and one started before Future Together gets two goals once
       if (!db.futures) {
         const f = seedFuture(db.crew.id, Date.now(), db.goals ?? []);
@@ -479,9 +520,9 @@ export function createDemoBackend(): Backend {
   // Like the database triggers: each change to a shared table may leave a line in the partner's feed.
   const feed = (before: Db, after: Db) => {
     const now = new Date();
-    for (const [key, table] of FEED_TABLES) {
-      const was = new Map(((before[key] ?? []) as { id: string }[]).map((r) => [r.id, r]));
-      const is = new Map(((after[key] ?? []) as { id: string }[]).map((r) => [r.id, r]));
+    for (const [rows, table] of FEED_TABLES) {
+      const was = new Map(((rows(before) ?? []) as { id: string }[]).map((r) => [r.id, r]));
+      const is = new Map(((rows(after) ?? []) as { id: string }[]).map((r) => [r.id, r]));
       const changes: [Record<string, unknown> | null, Record<string, unknown> | null][] = [];
       for (const [id, row] of is) {
         const old = was.get(id);
@@ -491,9 +532,11 @@ export function createDemoBackend(): Backend {
       for (const [id, row] of was) if (!is.has(id)) changes.push([row as never, null]);
       for (const [b, a] of changes) {
         const moveGoal = table === 'goal_moves' ? after.goals?.find((g) => g.id === (a ?? b)?.goal_id) : undefined;
+        const msg = table === 'chat_reactions' ? after.chat?.messages.find((x) => x.id === (a ?? b)?.message_id) : undefined;
         const lines = activityFromChange(table, b, a, {
           crew: after.crew, profiles: after.profiles, actor: me(), now,
           savings: before.savings, goal: moveGoal ? { id: moveGoal.id, owner: moveGoal.owner, title: moveGoal.title } : undefined,
+          message: msg ? { id: msg.id, sender: msg.sender, body: msg.body } : undefined,
         });
         for (const l of lines) after.activity = addActivity(after.activity ?? [], l, now, uuid());
       }
@@ -510,6 +553,15 @@ export function createDemoBackend(): Backend {
   };
   const session = () => ({ userId: me(), email: me() + '@demo' });
   const nowIso = () => new Date().toISOString();
+  const chatOf = (db: Db): DemoChat => (db.chat ??= { messages: [], reactions: [], reads: [] });
+  /** What the server's triggers write when a date is asked or answered (as chat_from_invite does). */
+  const inviteMessage = (db: Db, p: Partial<ChatMessage> & Pick<ChatMessage, 'sender' | 'card_id' | 'system'>) => {
+    chatOf(db).messages.push({
+      id: uuid(), crew_id: db.crew.id, body: '', media: null, media_kind: null, media_w: null, media_h: null, reply_to: null,
+      card_type: 'plan', client_id: null, created_at: nowIso(), edited_at: null, deleted_at: null, ...p,
+    });
+  };
+  const typing = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('vv-demo-typing') : null;
 
   return {
     mode: 'demo',
@@ -527,7 +579,8 @@ export function createDemoBackend(): Backend {
     async createCrew() {},
     async joinCrew() {},
     async load() {
-      const db = structuredClone(read());
+      // like the server: the chat is loaded on its own, page by page
+      const { chat: _chat, ...db } = structuredClone(read());
       return {
         ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [], games: db.games ?? [], events: db.events ?? [],
         categories: db.categories ?? [], budgets: db.budgets ?? [], recurring: db.recurring ?? [], goals: db.goals ?? [], goalMoves: db.goalMoves ?? [],
@@ -651,6 +704,7 @@ export function createDemoBackend(): Backend {
         // like the server: only the partner can be invited, and a new invitation is always waiting for an answer
         const invitee = e.invitee && e.invitee !== me() && db.profiles.some((p) => p.id === e.invitee) ? e.invitee : null;
         (db.events ??= []).push({ ...e, invitee, invite: invitee ? 'pending' : null, invite_note: '', answered_at: null, id, crew_id: db.crew.id, created_by: me(), created_at: nowIso() });
+        if (invitee) inviteMessage(db, { sender: me(), card_id: id, system: 'date.invited' });
       });
       return id;
     },
@@ -663,6 +717,8 @@ export function createDemoBackend(): Backend {
         const x = db.events?.find((v) => v.id === id);
         if (!x || x.invite !== 'pending' || x.invitee !== me()) throw new Error('Only the invited partner answers, once');
         Object.assign(x, { invite: yes ? 'yes' : 'no', invite_note: (note ?? '').slice(0, 140), answered_at: nowIso() });
+        const asked = [...chatOf(db).messages].reverse().find((m) => m.card_id === id && m.system === 'date.invited');
+        inviteMessage(db, { sender: me(), card_id: id, system: yes ? 'date.yes' : 'date.no', body: x.invite_note ?? '', reply_to: asked?.id ?? null });
       });
     },
     async cancelInvite(id) {
@@ -671,6 +727,110 @@ export function createDemoBackend(): Backend {
         if (!x || x.invite !== 'pending' || x.created_by !== me()) throw new Error('Only the invited partner answers, once');
         Object.assign(x, { invite: null, invitee: null });
       });
+    },
+    async chatPage(before, limit = 50) {
+      const c = chatOf(read());
+      const older = c.messages
+        .filter((m) => !before || Date.parse(m.created_at) < Date.parse(before))
+        .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+      const messages = structuredClone(older.slice(-limit));
+      const ids = new Set(messages.map((m) => m.id));
+      return { messages, reactions: structuredClone(c.reactions.filter((r) => ids.has(r.message_id))), reads: structuredClone(c.reads) };
+    },
+    async sendChat(m) {
+      let out: ChatMessage | null = null;
+      write((db) => {
+        const c = chatOf(db);
+        // the same message sent again (no answer the first time) lands once
+        const had = c.messages.find((x) => x.sender === me() && x.client_id === m.client_id);
+        if (had) { out = had; return; }
+        const body = m.body ?? '';
+        if (body.length > CHAT_MAX) throw new Error('Message is empty');
+        if (!body.trim() && !m.media && !m.card_type) throw new Error('Message is empty');
+        if (m.reply_to && !c.messages.some((x) => x.id === m.reply_to)) throw refused('Not your couple’s message');
+        if (m.card_type && (!m.card_id || !cardTarget(m.card_type, m.card_id, db))) throw refused('That can’t be shared');
+        const row: ChatMessage = {
+          id: uuid(), crew_id: db.crew.id, sender: me(), body, media: m.media ?? null, media_kind: m.media_kind ?? null,
+          media_w: m.media_w ?? null, media_h: m.media_h ?? null, reply_to: m.reply_to ?? null, card_type: m.card_type ?? null,
+          card_id: m.card_id ?? null, system: null, client_id: m.client_id, created_at: nowIso(), edited_at: null, deleted_at: null,
+        };
+        c.messages.push(row);
+        out = row;
+      });
+      return structuredClone(out as unknown as ChatMessage);
+    },
+    async editChat(id, body) {
+      write((db) => {
+        const m = chatOf(db).messages.find((x) => x.id === id);
+        if (!m || m.sender !== me() || m.deleted_at) throw refused('Only your own messages change');
+        if (body.length > CHAT_MAX) throw new Error('Message is empty');
+        if (!body.trim() && !m.media && !m.card_type) throw new Error('Message is empty');
+        if (m.body !== body) Object.assign(m, { body, edited_at: nowIso() });
+      });
+    },
+    async deleteChat(id) {
+      write((db) => {
+        const m = chatOf(db).messages.find((x) => x.id === id);
+        if (!m || m.sender !== me()) throw refused('Only your own messages change');
+        if (m.media?.startsWith('local:')) localStorage.removeItem('vv-photo-' + m.media);
+        Object.assign(m, { body: '', media: null, media_kind: null, media_w: null, media_h: null, card_type: null, card_id: null, deleted_at: m.deleted_at ?? nowIso() });
+      });
+    },
+    async reactChat(id, emoji) {
+      write((db) => {
+        const c = chatOf(db);
+        const m = c.messages.find((x) => x.id === id);
+        if (!m || m.deleted_at) throw refused('Not your couple’s message');
+        const mine = c.reactions.find((r) => r.message_id === id && r.user_id === me());
+        if (!emoji) { c.reactions = c.reactions.filter((r) => r !== mine); return; }
+        if (!(REACTIONS as readonly string[]).includes(emoji)) throw refused('Not your couple’s message');
+        if (mine) mine.emoji = emoji;
+        else c.reactions.push({ id: uuid(), message_id: id, user_id: me(), crew_id: db.crew.id, emoji, created_at: nowIso() });
+      });
+    },
+    async markChatRead(at) {
+      write((db) => {
+        const c = chatOf(db);
+        const t = new Date(Math.min(Date.parse(at) || Date.now(), Date.now())).toISOString();
+        const r = c.reads.find((x) => x.user_id === me());
+        if (!r) c.reads.push({ user_id: me(), crew_id: db.crew.id, last_read_at: t, active_until: null });
+        else if (Date.parse(t) > Date.parse(r.last_read_at)) r.last_read_at = t;
+        for (const a of db.activity ?? []) if (a.recipient === me() && a.category === 'chat' && !a.read_at && Date.parse(a.created_at) <= Date.parse(t) + 1000) a.read_at = nowIso();
+      });
+    },
+    async chatActive() {
+      write((db) => {
+        const c = chatOf(db);
+        const until = new Date(Date.now() + 45_000).toISOString();
+        const r = c.reads.find((x) => x.user_id === me());
+        if (r) r.active_until = until;
+        else c.reads.push({ user_id: me(), crew_id: db.crew.id, last_read_at: new Date(0).toISOString(), active_until: until });
+      });
+    },
+    async chatUnread() {
+      const c = chatOf(read());
+      return chatUnreadCount(c.messages, me(), c.reads.find((r) => r.user_id === me())?.last_read_at ?? new Date(0).toISOString());
+    },
+    async searchChat(q) {
+      const needle = q.trim().toLowerCase();
+      if (!needle || needle.length > 100) return [];
+      return structuredClone(chatOf(read()).messages
+        .filter((m) => !m.deleted_at && m.body.toLowerCase().includes(needle))
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+        .slice(0, 50));
+    },
+    async uploadChatMedia(blob) {
+      return this.uploadPhoto(blob);
+    },
+    subscribeChat(_cid, on) {
+      const change = () => on({ type: 'change' });
+      listeners.add(change);
+      const heard = (e: MessageEvent) => { const user = (e.data as { user?: string })?.user; if (user && user !== me()) on({ type: 'typing', user }); };
+      typing?.addEventListener('message', heard);
+      return {
+        typing() { typing?.postMessage({ user: me() }); },
+        off() { listeners.delete(change); typing?.removeEventListener('message', heard); },
+      };
     },
     async markActivityRead(ids) {
       const at = nowIso();

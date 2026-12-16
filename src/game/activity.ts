@@ -29,6 +29,9 @@ export const KIND_META: Record<ActivityKind, { category: ActivityCategory; level
   'safehouse.added': { category: 'play', level: 'regular' },
   'mission.new': { category: 'play', level: 'important' },
   'game.invited': { category: 'play', level: 'regular' },
+  // the chat has its own badge: these lines send the push and never show under the bell
+  'chat.message': { category: 'chat', level: 'important' },
+  'chat.reacted': { category: 'chat', level: 'minor' },
 };
 
 export const CATEGORIES: ActivityCategory[] = ['plans', 'money', 'life', 'memories', 'play', 'chat'];
@@ -44,6 +47,8 @@ export interface ActivityCtx {
   savings?: { id: string; owner: string | null; balance: number; day: string; created_at?: string }[];
   /** the savings goal a move goes to */
   goal?: { id: string; owner: string | null; title: string };
+  /** the chat message a reaction is on */
+  message?: { id: string; sender: string | null; body: string };
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -160,6 +165,21 @@ export function activityFromChange(table: string, before: Row | null, after: Row
     case 'game_matches':
       if (!before && after && after.mode !== 'solo') add(them, 'game.invited', 'game_matches', r.id, { game: after.game });
       break;
+    case 'chat_messages':
+      // the invitation card and its answer already have their own lines
+      if (!before && after && !after.system && after.sender) {
+        add(partnerOf(ctx, after.sender), 'chat.message', 'chat_messages', r.id,
+          { text: String(after.body ?? '').slice(0, 100), media_kind: after.media_kind ?? null, card_type: after.card_type ?? null }, 'chat');
+      }
+      break;
+    case 'chat_reactions': {
+      const m = ctx.message;
+      if (!after || !m || m.id !== after.message_id || (before && before.emoji === after.emoji)) break;
+      if (m.sender && m.sender !== after.user_id) {
+        add(m.sender, 'chat.reacted', 'chat_messages', m.id, { emoji: after.emoji, text: m.body.slice(0, 60) }, `react:${m.id}`);
+      }
+      break;
+    }
   }
   return out;
 }
@@ -178,4 +198,5 @@ export function addActivity(list: Activity[], a: NewActivity, now: Date, id?: st
   return [line, ...list];
 }
 
-export const unreadCount = (list: Activity[] | undefined) => (list ?? []).filter((a) => !a.read_at).length;
+/** The bell's count: chat lines have the chat's own badge. */
+export const unreadCount = (list: Activity[] | undefined) => (list ?? []).filter((a) => !a.read_at && a.category !== 'chat').length;

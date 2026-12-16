@@ -1,6 +1,6 @@
 import type { GameKind, GameMatch } from '../arcade/types';
 import type { SeaMove, Ship } from '../arcade/sea';
-import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, NotificationPrefs } from '../game/types';
+import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, NotificationPrefs, CardType, ChatMessage, ChatReaction, ChatRead } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -31,6 +31,13 @@ export type NewPlace = Pick<Place, 'name' | 'kind' | 'lat' | 'lng' | 'address'>;
 export type NewEvent = Pick<CalEvent, 'title' | 'day' | 'at_time' | 'yearly' | 'place_id' | 'note'> & { invitee?: string | null };
 export type NewGift = Pick<Gift, 'recipient' | 'achievement_id' | 'text' | 'surprise'>;
 export type NewSavings = Pick<SavingsSnapshot, 'owner' | 'day' | 'balance' | 'note'>;
+/** A chat message as the phone sends it; `client_id` makes a resend after a lost connection land once. */
+export type NewChat = {
+  body?: string; media?: string; media_kind?: 'photo' | 'gif'; media_w?: number; media_h?: number;
+  reply_to?: string | null; card_type?: CardType; card_id?: string; client_id: string;
+};
+export type ChatPage = { messages: ChatMessage[]; reactions: ChatReaction[]; reads: ChatRead[] };
+export type ChatEvent = { type: 'change'; table?: string } | { type: 'typing'; user: string };
 
 export interface Backend {
   mode: 'demo' | 'live';
@@ -171,6 +178,30 @@ export interface Backend {
   answerInvite(eventId: string, yes: boolean, note?: string): Promise<void>;
   /** Take back my own invitation while it has no answer (the plan stays). */
   cancelInvite(eventId: string): Promise<void>;
+
+  /** The chat, apart from the world: the 50 messages before `before` (the newest without it), with their
+   *  reactions and both read marks. */
+  chatPage(before?: string, limit?: number): Promise<ChatPage>;
+  /** Send a message. Sent twice with the same client_id, it lands once (the second call returns the first). */
+  sendChat(m: NewChat): Promise<ChatMessage>;
+  /** Change the text of my own message (it shows "edited"). */
+  editChat(id: string, body: string): Promise<void>;
+  /** Delete my own message for both of us ("Message deleted" stays); its photo goes from the storage first. */
+  deleteChat(id: string): Promise<void>;
+  /** My reaction on a message: one of REACTIONS, or null to take it back. */
+  reactChat(id: string, emoji: string | null): Promise<void>;
+  /** I have read up to `at` (never moves back); my chat lines in the feed are read too. */
+  markChatRead(at: string): Promise<void>;
+  /** The chat is open on this phone for the next 45 s: no push for new messages meanwhile. */
+  chatActive(): Promise<void>;
+  /** The partner's messages I have not read. */
+  chatUnread(): Promise<number>;
+  searchChat(q: string): Promise<ChatMessage[]>;
+  /** Upload a chat photo (already compressed) or GIF (as it is). Returns the storage path. */
+  uploadChatMedia(blob: Blob, kind: 'photo' | 'gif'): Promise<string>;
+  /** Live chat: `change` when a message, reaction or read mark changes; `typing` when the partner types.
+   *  `typing()` tells the partner I am typing. */
+  subscribeChat(crewId: string, on: (e: ChatEvent) => void): { typing(): void; off(): void };
 
   savePushSubscription(sub: PushSubscriptionJSON): Promise<void>;
   /** Push notification to another player. Never throws. */

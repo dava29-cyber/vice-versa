@@ -1594,6 +1594,8 @@ export const uk: Dict = {
       'safehouse.added': '{name}: у сховку щось нове',
       'mission.new': '{name}: нова місія для тебе — «{title}»',
       'game.invited': '{name} кличе в гру: {game}',
+      'chat.message': '{name} пише тобі',
+      'chat.reacted': '{name}: реакція на твоє повідомлення',
     },
     delta: '({delta} від минулого разу)',
     yes: 'Я за',

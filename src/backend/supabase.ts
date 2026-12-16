@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
 import type { GameMatch } from '../arcade/types';
-import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, World, Activity, NotificationPrefs } from '../game/types';
+import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, World, Activity, NotificationPrefs, ChatMessage, ChatReaction, ChatRead } from '../game/types';
 import { DEFAULT_PREFS } from '../game/types';
 
 const CREW_TABLES = [
@@ -514,6 +514,98 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async cancelInvite(eventId) {
       check(await sb.from('events').update({ invite: null, invitee: null }).eq('id', eventId));
+    },
+    async chatPage(before, limit = 50) {
+      let q = sb.from('chat_messages').select('*').order('created_at', { ascending: false }).limit(limit);
+      if (before) q = q.lt('created_at', before);
+      const messages = (check(await q) as ChatMessage[]).reverse();
+      const ids = messages.map((m) => m.id);
+      const [reactions, reads] = await Promise.all([
+        ids.length ? sb.from('chat_reactions').select('*').in('message_id', ids) : Promise.resolve({ data: [], error: null }),
+        sb.from('chat_reads').select('*'),
+      ]);
+      return { messages, reactions: (check(reactions) ?? []) as ChatReaction[], reads: (check(reads) ?? []) as ChatRead[] };
+    },
+    async sendChat(m) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      const res = await sb.from('chat_messages').insert({ ...m, body: m.body ?? '', crew_id: cid, sender: id }).select().single();
+      // sent before and the answer got lost: that message is the one
+      if (res.error?.code === '23505') {
+        return check(await sb.from('chat_messages').select('*').eq('sender', id).eq('client_id', m.client_id).single()) as ChatMessage;
+      }
+      return check(res) as ChatMessage;
+    },
+    async editChat(id, body) {
+      check(await sb.from('chat_messages').update({ body }).eq('id', id));
+    },
+    async deleteChat(id) {
+      const me = await uid();
+      const row = check(await sb.from('chat_messages').select('media, sender').eq('id', id).maybeSingle()) as { media: string | null; sender: string | null } | null;
+      if (row?.media && row.sender === me) {
+        const { error } = await sb.storage.from('photos').remove([row.media]);
+        if (error) throw fail(error);
+      }
+      check(await sb.from('chat_messages').update({ deleted_at: new Date().toISOString() }).eq('id', id));
+    },
+    async reactChat(id, emoji) {
+      const me = await uid();
+      if (!emoji) { check(await sb.from('chat_reactions').delete().eq('message_id', id).eq('user_id', me)); return; }
+      // change the one I have, or add one (an upsert would also rewrite columns that are not mine to change)
+      const changed = check(await sb.from('chat_reactions').update({ emoji }).eq('message_id', id).eq('user_id', me).select('id')) as unknown[];
+      if (changed.length) return;
+      const res = await sb.from('chat_reactions').insert({ message_id: id, user_id: me, crew_id: await crewId(), emoji });
+      if (res.error?.code === '23505') check(await sb.from('chat_reactions').update({ emoji }).eq('message_id', id).eq('user_id', me));
+      else check(res);
+    },
+    async markChatRead(at) {
+      check(await sb.rpc('chat_mark_read', { at }));
+    },
+    async chatActive() {
+      check(await sb.rpc('chat_active'));
+    },
+    async chatUnread() {
+      return Number(check(await sb.rpc('chat_unread')) ?? 0);
+    },
+    async searchChat(q) {
+      return (check(await sb.rpc('chat_search', { q, lim: 50 })) ?? []) as ChatMessage[];
+    },
+    async uploadChatMedia(blob, kind) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      const path = `${cid}/${id}/chat/${crypto.randomUUID()}.${kind === 'gif' ? 'gif' : 'jpg'}`;
+      const { error } = await sb.storage.from('photos').upload(path, blob, {
+        contentType: kind === 'gif' ? 'image/gif' : 'image/jpeg',
+        cacheControl: '31536000',
+      });
+      if (error) throw fail(error);
+      return path;
+    },
+    subscribeChat(cid, on) {
+      const db = sb.channel('chat-db-' + cid);
+      for (const table of ['chat_messages', 'chat_reactions', 'chat_reads']) {
+        for (const event of ['INSERT', 'UPDATE'] as const) {
+          db.on('postgres_changes', { event, schema: 'public', table, filter: `crew_id=eq.${cid}` }, () => on({ type: 'change', table }));
+        }
+      }
+      // a reaction taken back leaves a note (delete events are never listened to, see subscribe)
+      db.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'deleted_rows', filter: `crew_id=eq.${cid}` }, (p) => {
+        const tbl = String((p.new as { tbl?: string })?.tbl ?? '');
+        if (tbl.startsWith('chat_')) on({ type: 'change', table: tbl });
+      });
+      let joined = false;
+      db.subscribe((status) => { if (status === 'SUBSCRIBED') { if (joined) on({ type: 'change' }); joined = true; } });
+      // "typing": a broadcast on the couple's private channel, which only the two of you may join (realtime.messages rules)
+      const live = sb.channel('chat:' + cid, { config: { private: true, broadcast: { self: false } } });
+      live.on('broadcast', { event: 'typing' }, (p) => {
+        const user = String((p.payload as { user?: string })?.user ?? '');
+        if (user) on({ type: 'typing', user });
+      });
+      live.subscribe();
+      let me = '';
+      void uid().then((id) => { me = id; }).catch(() => {});
+      return {
+        typing() { if (me) void live.send({ type: 'broadcast', event: 'typing', payload: { user: me } }); },
+        off() { sb.removeChannel(db); sb.removeChannel(live); },
+      };
     },
     async notify(to, title, body, url, tag) {
       try {

@@ -321,7 +321,8 @@ export type ActivityKind =
   | 'decision.added' | 'decision.answered' | 'decision.revealed' | 'decision.made'
   | 'task.assigned' | 'task.done'
   | 'memory.added' | 'memory.edited'
-  | 'safehouse.added' | 'mission.new' | 'game.invited';
+  | 'safehouse.added' | 'mission.new' | 'game.invited'
+  | 'chat.message' | 'chat.reacted';
 export interface Activity {
   id: string;
   crew_id: string;
@@ -338,6 +339,47 @@ export interface Activity {
   created_at: string;
   updated_at: string;
   read_at: string | null;
+}
+/** The couple's chat. Loaded page by page, apart from the world. */
+export type CardType = 'plan' | 'mission' | 'place' | 'memory' | 'game' | 'gift' | 'goal' | 'decision' | 'future';
+export const CARD_TYPES: CardType[] = ['plan', 'mission', 'place', 'memory', 'game', 'gift', 'goal', 'decision', 'future'];
+export const REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+export const CHAT_MAX = 4000;
+export interface ChatMessage {
+  id: string;
+  crew_id: string;
+  /** null once the person who wrote it has left (their words stay with the partner) */
+  sender: string | null;
+  body: string;
+  media: string | null;
+  media_kind: 'photo' | 'gif' | null;
+  media_w: number | null;
+  media_h: number | null;
+  reply_to: string | null;
+  card_type: CardType | null;
+  card_id: string | null;
+  /** written by the server for a date invitation and its answer */
+  system: 'date.invited' | 'date.yes' | 'date.no' | null;
+  client_id: string | null;
+  created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
+}
+export interface ChatReaction {
+  id: string;
+  message_id: string;
+  user_id: string;
+  crew_id: string;
+  emoji: string;
+  created_at: string;
+}
+export interface ChatRead {
+  user_id: string;
+  crew_id: string;
+  last_read_at: string;
+  /** the chat is open on that phone until then (no push meanwhile) */
+  active_until: string | null;
 }
 export type Preview = 'full' | 'safe' | 'hidden';
 export interface NotificationPrefs {
