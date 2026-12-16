@@ -167,6 +167,11 @@ function seed(): Db {
       { id: uuid(), crew_id, item_key: 'plant_monstera', bought_by: DEMO_P2, price: 250, placed: true, created_at: iso(-24 * 5) },
     ],
     games: [],
+    events: [
+      { id: uuid(), crew_id, created_by: DEMO_P2, title: 'Dinner at Carbone', day: day(2), at_time: '20:00', yearly: false, place_id: null, note: 'Table for two, ask for the spicy rigatoni.', created_at: iso(-30) },
+      { id: uuid(), crew_id, created_by: DEMO_P1, title: 'Knicks game', day: day(9), at_time: '19:30', yearly: false, place_id: null, note: '', created_at: iso(-50) },
+      { id: uuid(), crew_id, created_by: DEMO_P1, title: 'Aislinn’s birthday', day: day(16 - 365 * 29), yearly: true, at_time: null, place_id: null, note: '', created_at: iso(-200) },
+    ],
   };
 }
 
@@ -223,7 +228,7 @@ export function createDemoBackend(): Backend {
     async joinCrew() {},
     async load() {
       const db = structuredClone(read());
-      return { ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [], games: db.games ?? [] };
+      return { ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [], games: db.games ?? [], events: db.events ?? [] };
     },
     subscribe(_cid, cb) { listeners.add(cb); return () => listeners.delete(cb); },
 
@@ -319,6 +324,15 @@ export function createDemoBackend(): Backend {
       write((db) => { const x = db.places?.find((p) => p.id === id); if (x) Object.assign(x, patch); });
     },
     async deletePlace(id) { write((db) => { db.places = (db.places ?? []).filter((p) => p.id !== id); }); },
+    async addEvent(e) {
+      const id = uuid();
+      write((db) => { (db.events ??= []).push({ ...e, id, crew_id: db.crew.id, created_by: me(), created_at: nowIso() }); });
+      return id;
+    },
+    async updateEvent(id, patch) {
+      write((db) => { const x = db.events?.find((v) => v.id === id); if (x) Object.assign(x, patch); });
+    },
+    async deleteEvent(id) { write((db) => { db.events = (db.events ?? []).filter((v) => v.id !== id); }); },
     async setGift(g) {
       write((db) => {
         const cur = (db.gifts ??= []).find((x) => x.recipient === g.recipient && x.achievement_id === g.achievement_id);

@@ -1,11 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
 import type { GameMatch } from '../arcade/types';
-import type { Crew, Gift, Mission, MoneyEntry, Profile, SavingsSnapshot, World } from '../game/types';
+import type { CalEvent, Crew, Gift, Mission, MoneyEntry, Profile, SavingsSnapshot, World } from '../game/types';
 
 const CREW_TABLES = [
   'missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles', 'places', 'gifts', 'savings_snapshots',
-  'room_items', 'game_matches',
+  'room_items', 'game_matches', 'events',
 ] as const;
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
@@ -80,7 +80,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const cid = me.crew_id;
       // one round trip for everything, including the sealed content the server lets only its author read
       // (my own secret missions and surprise gifts)
-      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, games, missionSecrets, giftSecrets] = await Promise.all([
+      const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, games, events, missionSecrets, giftSecrets] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
@@ -93,6 +93,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         sb.from('savings_snapshots').select('*').eq('crew_id', cid).order('day'),
         sb.from('room_items').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('game_matches').select('*').eq('crew_id', cid).order('updated_at', { ascending: false }).limit(80),
+        sb.from('events').select('*').eq('crew_id', cid).order('day'),
         sb.from('mission_secrets').select('*').eq('crew_id', cid),
         sb.from('gift_secrets').select('*').eq('crew_id', cid),
       ]);
@@ -122,6 +123,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         savings: (check(savings) as SavingsSnapshot[]).map((x) => ({ ...x, balance: Number(x.balance) })),
         room: check(room),
         games: games.error ? [] : (games.data as GameMatch[]), // the arcade must never keep the rest of the app from loading
+        events: events.error ? [] : (events.data as CalEvent[]), // nor the calendar
       } as World;
     },
     subscribe(cid, cb) {
@@ -228,6 +230,17 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     },
     async deletePlace(id) {
       check(await sb.from('places').delete().eq('id', id));
+    },
+    async addEvent(e) {
+      const [id, cid] = await Promise.all([uid(), crewId()]);
+      const row = check(await sb.from('events').insert({ ...e, crew_id: cid, created_by: id }).select('id').single()) as { id: string };
+      return row.id;
+    },
+    async updateEvent(id, patch) {
+      check(await sb.from('events').update(patch).eq('id', id));
+    },
+    async deleteEvent(id) {
+      check(await sb.from('events').delete().eq('id', id));
     },
     async setGift(g) {
       check(await sb.rpc('set_gift', { recipient: g.recipient, achievement: g.achievement_id, gift_text: g.text, surprise: g.surprise }));
