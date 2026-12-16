@@ -5,7 +5,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { adminClient, pushToUser, serverConfigError, safeTag } from './_lib/push.js';
-import { activityPushText, activityUrl, DEFAULT_PREFS, langOf, shouldPush, type Level, type Prefs } from './_lib/activityPush.js';
+import { activityPushText, activityUrl, chatMuted, DEFAULT_PREFS, langOf, shouldPush, type Level, type Prefs } from './_lib/activityPush.js';
 
 type Req = IncomingMessage & { body?: unknown };
 
@@ -50,6 +50,12 @@ export default async function handler(req: Req, res: ServerResponse) {
   if (!to) return send(res, 200, { sent: 0, why: 'no recipient' });
   const prefs: Prefs = { ...DEFAULT_PREFS, ...(prefRow ?? {}) };
   if (!shouldPush(prefs, line.level as Level, line.category, new Date(), to.time_zone)) return send(res, 200, { sent: 0, why: 'settings' });
+
+  // the chat is open on their phone: they are reading it already
+  if (String(line.kind).startsWith('chat.')) {
+    const { data: reads } = await admin.from('chat_reads').select('active_until').eq('user_id', line.recipient).maybeSingle();
+    if (chatMuted(reads?.active_until ?? null, new Date())) return send(res, 200, { sent: 0, why: 'in chat' });
+  }
 
   const text = activityPushText(langOf(to.locale), prefs.preview, { kind: line.kind, data: line.data ?? {}, actorName: actor?.name ?? '', count: line.count });
   const sent = await pushToUser(admin, line.recipient, {

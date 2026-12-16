@@ -149,11 +149,57 @@ const TEXT: Record<Lang, { hidden: string; say: Record<string, Say> }> = {
   },
 };
 
+/** The chat is open on the recipient's phone right now (it says so every 20 s for 45 s): no push. */
+export function chatMuted(activeUntil: string | null | undefined, now: Date): boolean {
+  return !!activeUntil && Date.parse(activeUntil) > now.getTime();
+}
+
+const CHAT: Record<Lang, { photo: string; card: Record<string, string>; count: (n: number) => string }> = {
+  en: {
+    photo: '📷 Photo',
+    card: { plan: '📅 Plan', mission: '🎯 Mission', place: '📍 Place', memory: '📸 Memory', game: '🎮 Game', gift: '🎁 Gift', goal: '💰 Savings goal', decision: '🤔 Decision', future: '✨ Dream' },
+    count: (n) => (n === 1 ? 'New message' : `${n} new messages`),
+  },
+  uk: {
+    photo: '📷 Фото',
+    card: { plan: '📅 План', mission: '🎯 Місія', place: '📍 Місце', memory: '📸 Спогад', game: '🎮 Гра', gift: '🎁 Подарунок', goal: '💰 Ціль', decision: '🤔 Рішення', future: '✨ Мрія' },
+    count: (n) => {
+      if (n === 1) return 'Нове повідомлення';
+      const f = new Intl.PluralRules('uk').select(n);
+      return `${n} ${f === 'one' ? 'нове повідомлення' : f === 'few' ? 'нові повідомлення' : 'нових повідомлень'}`;
+    },
+  },
+  ru: {
+    photo: '📷 Фото',
+    card: { plan: '📅 План', mission: '🎯 Миссия', place: '📍 Место', memory: '📸 Воспоминание', game: '🎮 Игра', gift: '🎁 Подарок', goal: '💰 Цель', decision: '🤔 Решение', future: '✨ Мечта' },
+    count: (n) => {
+      if (n === 1) return 'Новое сообщение';
+      const f = new Intl.PluralRules('ru').select(n);
+      return `${n} ${f === 'one' ? 'новое сообщение' : f === 'few' ? 'новых сообщения' : 'новых сообщений'}`;
+    },
+  },
+};
+
+/** A chat push: in "full" the last message itself (or what it carries), otherwise only how many there are. */
+function chatPushBody(lang: Lang, preview: Preview, d: Record<string, unknown>, count: number): string {
+  const C = CHAT[lang];
+  const n = Math.max(1, count);
+  if (preview !== 'full') return C.count(n);
+  const text = String(d.text ?? '').trim();
+  const what = text ? text.slice(0, 100)
+    : d.media_kind === 'gif' ? 'GIF'
+    : d.media_kind === 'photo' ? C.photo
+    : typeof d.card_type === 'string' && C.card[d.card_type] ? C.card[d.card_type]
+    : C.count(1);
+  return n > 1 ? `${C.count(n)}: ${what}` : what;
+}
+
 /** The push for one feed line: the partner's name as the title, what happened as the text. */
 export function activityPushText(lang: Lang, preview: Preview, a: Line): { title: string; body: string } {
   const L = TEXT[lang];
   if (preview === 'hidden') return { title: 'VICE VERSA', body: L.hidden };
   const d = a.data ?? {};
+  if (a.kind === 'chat.message') return { title: a.actorName || 'VICE VERSA', body: chatPushBody(lang, preview, d, a.count) };
   const say = L.say[a.kind];
   const body = say
     ? say({
@@ -172,6 +218,7 @@ export function activityUrl(refTable: string, refId: string | null): string {
     case 'savings_snapshots': case 'savings_goals': case 'recurring': return '/?tab=bank';
     case 'missions': return `/?mission=${id}`;
     case 'game_matches': return `/?game=${id}`;
+    case 'chat_messages': return '/?chat';
     default: return '/?activity=1';
   }
 }

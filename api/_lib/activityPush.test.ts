@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityPushText, isQuiet, shouldPush, type Prefs } from './activityPush';
+import { activityPushText, activityUrl, chatMuted, isQuiet, shouldPush, type Prefs } from './activityPush';
 
 const P: Prefs = { off: [], quiet: true, quiet_from: 23, quiet_to: 8, quiet_important: false, preview: 'safe' };
 // 2026-12-16 at 23:00, 07:59 and 08:00 in Tokyo (UTC+9)
@@ -65,5 +65,58 @@ describe('the lock screen', () => {
   });
   it('repeats say how many', () => {
     expect(activityPushText('en', 'full', { kind: 'plan.edited', data: { title: 'Dinner' }, actorName: 'Sam', count: 3 }).body).toContain('3');
+  });
+});
+
+describe('chat push', () => {
+  const now = new Date('2026-12-16T15:00:00Z');
+  const line = (count: number, data: Record<string, unknown>) => ({ kind: 'chat.message', data, actorName: 'Aislinn', count });
+  const long = 'x'.repeat(150);
+
+  it('stays quiet while the chat is open on the recipient’s phone', () => {
+    expect(chatMuted('2026-12-16T15:00:30Z', now)).toBe(true);
+    expect(chatMuted('2026-12-16T14:59:59Z', now)).toBe(false);
+    expect(chatMuted(null, now)).toBe(false);
+  });
+
+  it('safe never shows what was written', () => {
+    for (const lang of ['en', 'uk', 'ru'] as const) {
+      for (const n of [1, 3]) {
+        const t = activityPushText(lang, 'safe', line(n, { text: 'meet me at the secret bar', media_kind: null, card_type: null }));
+        expect(t.title).toBe('Aislinn');
+        expect(t.body).not.toContain('secret');
+      }
+    }
+    expect(activityPushText('en', 'safe', line(1, { text: 'hi' })).body).toBe('New message');
+    expect(activityPushText('en', 'safe', line(3, { text: 'hi' })).body).toBe('3 new messages');
+    expect(activityPushText('uk', 'safe', line(1, { text: 'hi' })).body).toBe('Нове повідомлення');
+  });
+
+  it('full shows the text, cut at 100 characters', () => {
+    const t = activityPushText('en', 'full', line(1, { text: long, media_kind: null, card_type: null }));
+    expect(t.body).toBe('x'.repeat(100));
+    expect(activityPushText('en', 'full', line(3, { text: 'see you' })).body).toBe('3 new messages: see you');
+  });
+
+  it('full names a photo, a GIF or a card when there is no text', () => {
+    expect(activityPushText('en', 'full', line(1, { text: '', media_kind: 'photo' })).body).toBe('📷 Photo');
+    expect(activityPushText('ru', 'full', line(1, { text: '', media_kind: 'gif' })).body).toBe('GIF');
+    expect(activityPushText('ru', 'full', line(1, { text: '', card_type: 'plan' })).body).toBe('📅 План');
+  });
+
+  it('counts in Russian and Ukrainian plurals', () => {
+    expect(activityPushText('ru', 'safe', line(5, {})).body).toBe('5 новых сообщений');
+    expect(activityPushText('ru', 'safe', line(3, {})).body).toBe('3 новых сообщения');
+    expect(activityPushText('ru', 'safe', line(21, {})).body).toBe('21 новое сообщение');
+    expect(activityPushText('uk', 'safe', line(5, {})).body).toBe('5 нових повідомлень');
+    expect(activityPushText('uk', 'safe', line(2, {})).body).toBe('2 нові повідомлення');
+  });
+
+  it('hidden is hidden for the chat too', () => {
+    expect(activityPushText('en', 'hidden', line(2, { text: 'hi' }))).toEqual({ title: 'VICE VERSA', body: 'Something new' });
+  });
+
+  it('opens the chat', () => {
+    expect(activityUrl('chat_messages', 'abc')).toBe('/?chat');
   });
 });
