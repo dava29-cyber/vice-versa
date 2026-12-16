@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sfx } from '../lib/sound';
 import { haptic } from '../lib/haptics';
 import type { GameApi } from './Arcade';
-import { L, MAX_SPEED, POCKETS, POCKET_NAMES, R, W, aimLine, freeSpot, round, simulate, type Ball, type ShotResult, type Vec } from './pool';
+import { poolNote, pocketName } from './poolText';
+import { L, MAX_SPEED, POCKETS, R, W, aimLine, freeSpot, round, simulate, type Ball, type ShotResult, type Vec } from './pool';
 import { groupOf, judge, leftIn, onEight, type Group, type PoolMove, type PoolState } from './poolRules';
+import { fill, intl, tr, useT } from '../i18n';
 
 const RAIL = 120; // mm of wooden rail drawn around the cloth
 const COLORS: Record<number, string> = {
@@ -14,6 +16,7 @@ const colorOf = (n: number) => COLORS[n > 8 ? n - 8 : n];
 interface Anim { res: ShotResult; t0: number; done: () => void; fired: number }
 
 export function PoolGame({ api }: { api: GameApi }) {
+  const t = useT();
   const { match, me, partner, myTurn } = api;
   const st = match.state as PoolState;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -189,7 +192,8 @@ export function PoolGame({ api }: { api: GameApi }) {
       sfx.cue(Math.min(1, Math.hypot(mv.vx, mv.vy) / MAX_SPEED));
       play(simulate(start, { vx: mv.vx, vy: mv.vy, spin: mv.spin }), () => {
         setShown(next);
-        setNote(next.state.ballInHand && match.turn === me.id ? `${partner.name} fouled: ${mv.note.toLowerCase()}. Ball in hand.` : `${partner.name}: ${mv.note}`);
+        const pt = tr().arcade.pool;
+        setNote(next.state.ballInHand && match.turn === me.id ? fill(pt.partnerFouled, { name: partner.name, foul: poolNote(mv.note).toLocaleLowerCase(intl()) }) : fill(pt.partnerNote, { name: partner.name, note: poolNote(mv.note) }));
       });
     } else if (!anim.current) {
       setShown(next);
@@ -249,7 +253,7 @@ export function PoolGame({ api }: { api: GameApi }) {
   // power: pull down on the bar, let go to shoot
   const pull = useRef<{ y: number; h: number } | null>(null);
   const onPowerDown = (e: React.PointerEvent) => {
-    if (!canShoot || (needCall && call === null)) { if (needCall && call === null) setNote('Call a pocket for the 8 first: tap one.'); return; }
+    if (!canShoot || (needCall && call === null)) { if (needCall && call === null) setNote(tr().arcade.pool.callFirst); return; }
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     pull.current = { y: r.top, h: r.height };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -282,7 +286,8 @@ export function PoolGame({ api }: { api: GameApi }) {
     sfx.cue(pw);
     haptic('medium');
     play(res, async () => {
-      setNote(j.foul ? `Foul: ${j.foul}. Ball in hand for ${partner.name}.` : j.winner ? '' : j.next === me.id ? `${j.note}. Shoot again.` : j.note);
+      const pt = tr().arcade.pool;
+      setNote(j.foul ? fill(pt.foulYou, { foul: poolNote(j.foul), name: partner.name }) : j.winner ? '' : j.next === me.id ? fill(pt.shootAgain, { note: poolNote(j.note) }) : poolNote(j.note));
       setShown({ seq: before.seq, state: j.state });
       const ok = await api.move(mv, j.state, j.next, j.winner);
       setShown(ok ? { seq: before.seq + 1, state: j.state } : before);
@@ -301,25 +306,26 @@ export function PoolGame({ api }: { api: GameApi }) {
     return (
       <div className={`pool-chip ${active ? 'on' : ''}`} data-player={uid === me.id ? 'me' : 'them'}>
         <span className="hud pool-chip-name">{name}</span>
-        <span className="pool-chip-balls" aria-label={grp ? `${grp}, ${left} left` : 'open table'}>
+        <span className="pool-chip-balls" aria-label={grp ? fill(t.arcade.pool.groupLeft, { group: t.arcade.pool.groups[grp], n: left ?? 0 }) : t.arcade.pool.openTable}>
           {grp ? Array.from({ length: 7 }, (_, i) => {
             const n = grp === 'solids' ? i + 1 : i + 9;
             const down = shown.state.balls.find((b) => b.n === n)?.in;
             return <i key={n} className={`pb ${grp} ${down ? 'down' : ''}`} style={{ '--c': colorOf(n) } as React.CSSProperties} />;
-          }) : <span className="dim">{shown.state.broken ? 'open table' : 'to break'}</span>}
+          }) : <span className="dim">{shown.state.broken ? t.arcade.pool.openTable : t.arcade.pool.toBreak}</span>}
         </span>
       </div>
     );
   };
-  const prompt = !match.status || match.status !== 'active' ? '' : animating ? '' : !myTurn ? `${partner.name} is lining up…`
-    : needCall && call === null ? 'On the 8: tap the pocket you’re calling'
-    : ballInHand && !cuePos ? 'Ball in hand: drag the white ball, then aim'
-    : !shown.state.broken ? 'Break: aim, then pull the bar down and let go'
-    : needCall ? `Calling the ${POCKET_NAMES[call!]} pocket` : 'Aim with your finger. Pull the bar to shoot.';
+  const pt = t.arcade.pool;
+  const prompt = !match.status || match.status !== 'active' ? '' : animating ? '' : !myTurn ? fill(pt.lining, { name: partner.name })
+    : needCall && call === null ? pt.onEight
+    : ballInHand && !cuePos ? pt.ballInHand
+    : !shown.state.broken ? pt.breakHint
+    : needCall ? fill(pt.calling, { pocket: pocketName(call!) }) : pt.aimHint;
 
   return (
     <div className="pool-wrap">
-      <div className="pool-hud">{chip(me.id, 'You')}{chip(partner.id, partner.name)}</div>
+      <div className="pool-hud">{chip(me.id, t.common.you)}{chip(partner.id, partner.name)}</div>
       <div className={`pool-note hud ${note ? 'on' : ''}`} role="status" aria-live="polite">{note ?? prompt}</div>
       <div className="pool-main">
         <div className="pool-table" ref={box}>
@@ -327,24 +333,24 @@ export function PoolGame({ api }: { api: GameApi }) {
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} />
         </div>
         <div className={`pool-power ${canShoot ? '' : 'off'}`} onPointerDown={onPowerDown} onPointerMove={onPowerMove} onPointerUp={onPowerUp} onPointerCancel={onPowerUp}
-          role="slider" aria-label="Shot power: pull down and let go" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(power * 100)} tabIndex={0}
+          role="slider" aria-label={pt.powerAria} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(power * 100)} tabIndex={0}
           onKeyDown={(e) => { if (!canShoot) return; if (e.key === 'ArrowDown') setPower((p) => Math.min(1, p + 0.05)); if (e.key === 'ArrowUp') setPower((p) => Math.max(0, p - 0.05)); if (e.key === 'Enter' && power > 0.04) void shoot(power); }}>
           <div className="pool-power-fill" style={{ height: `${power * 100}%` }} />
           <div className="pool-power-cue" style={{ transform: `translateY(${power * 100}%)` }} />
-          <span className="hud pool-power-label">{power > 0 ? `${Math.round(power * 100)}` : 'Pull'}</span>
+          <span className="hud pool-power-label">{power > 0 ? `${Math.round(power * 100)}` : pt.pull}</span>
         </div>
       </div>
       <div className="pool-tools">
         <button className="pool-spin" disabled={!canShoot} onClick={() => { setSpin((x) => (x === 0 ? 1 : x === 1 ? -1 : 0)); sfx.click(); }}
-          aria-label={`Spin: ${spin === 0 ? 'centre' : spin > 0 ? 'follow' : 'draw'}`}>
+          aria-label={fill(pt.spinAria, { spin: (spin === 0 ? pt.centre : spin > 0 ? pt.follow : pt.draw).toLocaleLowerCase(intl()) })}>
           <span className="pool-spin-ball"><i style={{ top: `${50 - spin * 30}%` }} /></span>
-          <span className="hud">{spin === 0 ? 'Centre' : spin > 0 ? 'Follow' : 'Draw'}</span>
+          <span className="hud">{spin === 0 ? pt.centre : spin > 0 ? pt.follow : pt.draw}</span>
         </button>
-        <div className={`pool-fine ${canShoot ? '' : 'off'}`} aria-label="Fine aim: slide left or right"
+        <div className={`pool-fine ${canShoot ? '' : 'off'}`} aria-label={pt.fineAria}
           onPointerDown={(e) => { if (!canShoot) return; fine.current = { x: e.clientX }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
           onPointerMove={(e) => { if (!fine.current) return; const dx = e.clientX - fine.current.x; fine.current.x = e.clientX; turn(dx * 0.0018); }}
           onPointerUp={() => { fine.current = null; }} onPointerCancel={() => { fine.current = null; }}>
-          <span className="hud">Fine aim</span>
+          <span className="hud">{pt.fine}</span>
           <div className="pool-fine-ticks" style={{ backgroundPositionX: `${Math.atan2(aim.y, aim.x) * 300}px` }} />
         </div>
       </div>

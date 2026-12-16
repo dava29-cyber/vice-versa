@@ -6,6 +6,8 @@ import { haptic } from '../lib/haptics';
 import { SkylineView, type DropEvent } from './skylineView';
 import { startTower, type Floor, type SkylineMove, type SkylineState } from './skyline';
 import { ArcadeTop, type GameApi } from './Arcade';
+import { GAME_NAMES } from './types';
+import { fill, plural, tr, useT } from '../i18n';
 
 /** The canvas and the tap that drops a floor. */
 function useSkyline(onDrop: (e: DropEvent) => void) {
@@ -32,7 +34,7 @@ function Stage({ canvas, onTap, children }: { canvas: React.RefObject<HTMLCanvas
   return (
     <div className="sky-stage" data-testid="skyline-stage"
       onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button')) return; e.preventDefault(); onTap(); }}
-      onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onTap(); } }} tabIndex={0} aria-label="Tap to drop the floor">
+      onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onTap(); } }} tabIndex={0} aria-label={tr().arcade.sky.tapDrop}>
       <canvas ref={canvas} className="sky-canvas" />
       {children}
     </div>
@@ -42,6 +44,7 @@ function Stage({ canvas, onTap, children }: { canvas: React.RefObject<HTMLCanvas
 // ─── two players, one tower ───
 
 export function SkylineGame({ api }: { api: GameApi }) {
+  const t = useT();
   const { match, me, partner, myTurn } = api;
   const state = match.state as SkylineState;
   const shownSeq = useRef(match.seq);
@@ -102,15 +105,15 @@ export function SkylineGame({ api }: { api: GameApi }) {
   useEffect(() => { if (match.status === 'done') view.current?.showAll(); }, [match.status, view]);
 
   const height = Math.max(0, state.floors.length - 1);
-  const loser = match.status === 'done' && match.winner ? (match.winner === me.id ? partner.name : 'You') : null;
+  const loser = match.status === 'done' && match.winner ? (match.winner === me.id ? fill(t.arcade.sky.nameMissed, { name: partner.name }) : t.arcade.sky.youMissed) : null;
   return (
     <Stage canvas={canvas} onTap={() => { if (myTurn && !busy) view.current?.tap(); }}>
       <div className="sky-hud">
-        <div className="display sky-score" aria-label={`Tower height ${height}`}>{height}</div>
+        <div className="display sky-score" aria-label={fill(t.arcade.sky.towerHeight, { n: height })}>{height}</div>
         <div className="hud sky-sub">
-          {match.status !== 'active' ? (loser ? `${loser} missed` : '') : replaying ? `${partner.name} drops…` : myTurn ? (busy ? 'Sending…' : 'Your floor: tap to drop') : `${partner.name}’s floor`}
+          {match.status !== 'active' ? (loser ?? '') : replaying ? fill(t.arcade.sky.drops, { name: partner.name }) : myTurn ? (busy ? t.composer.sending : t.arcade.sky.yourFloor) : fill(t.arcade.sky.theirFloor, { name: partner.name })}
         </div>
-        {streak > 1 && match.status === 'active' && <div className="hud sky-streak">Perfect ×{streak}</div>}
+        {streak > 1 && match.status === 'active' && <div className="hud sky-streak">{fill(t.arcade.sky.perfect, { n: streak })}</div>}
       </div>
     </Stage>
   );
@@ -119,6 +122,7 @@ export function SkylineGame({ api }: { api: GameApi }) {
 // ─── practice ───
 
 export function SkylinePractice({ onBack }: { onBack: () => void }) {
+  const t = useT();
   const s = useStore();
   const uid = s.me!.id;
   const best0 = Math.max(0, ...(s.world?.games ?? []).filter((g) => g.game === 'skyline' && g.mode === 'solo' && g.created_by === uid).map((g) => g.score ?? 0));
@@ -161,22 +165,22 @@ export function SkylinePractice({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <div className="arcade arcade-game game-skyline" role="dialog" aria-label="Skyline practice">
-      <ArcadeTop title="Skyline" sub="Practice" onBack={onBack} right={<span className="turn-pill hud">Best {best}</span>} />
+    <div className="arcade arcade-game game-skyline" role="dialog" aria-label={`${GAME_NAMES.skyline} · ${t.arcade.practice}`}>
+      <ArcadeTop title={GAME_NAMES.skyline} sub={t.arcade.practice} onBack={onBack} right={<span className="turn-pill hud">{fill(t.arcade.bestPill, { n: best })}</span>} />
       <div className="arcade-stage">
         <Stage canvas={canvas} onTap={() => { if (phase === 'play') view.current?.tap(); else if (phase === 'ready') start(); }}>
           <div className="sky-hud">
-            <div className="display sky-score" aria-label={`Tower height ${height}`}>{height}</div>
-            {phase === 'play' && streak > 1 && <div className="hud sky-streak">Perfect ×{streak}</div>}
-            {phase === 'ready' && <div className="hud sky-sub">Tap to start. Tap again to drop each floor.</div>}
+            <div className="display sky-score" aria-label={fill(t.arcade.sky.towerHeight, { n: height })}>{height}</div>
+            {phase === 'play' && streak > 1 && <div className="hud sky-streak">{fill(t.arcade.sky.perfect, { n: streak })}</div>}
+            {phase === 'ready' && <div className="hud sky-sub">{t.arcade.sky.tapStart}</div>}
           </div>
           {phase === 'over' && (
             <div className="arcade-result" role="status">
-              <div className="display arcade-result-title">{height} {height === 1 ? 'floor' : 'floors'}</div>
-              <div className="dim">{record ? 'New record.' : `Your record is ${best}.`}</div>
+              <div className="display arcade-result-title">{plural(t.arcade.sky.floors, height)}</div>
+              <div className="dim">{record ? t.arcade.sky.newRecord : fill(t.arcade.sky.yourRecord, { n: best })}</div>
               <div className="row" style={{ gap: 10 }}>
-                <button className="btn ghost" onClick={onBack}>Arcade</button>
-                <button className="btn primary" onClick={start}>Play again</button>
+                <button className="btn ghost" onClick={onBack}>{t.phone.arcade}</button>
+                <button className="btn primary" onClick={start}>{t.arcade.sky.playAgain}</button>
               </div>
             </div>
           )}

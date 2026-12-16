@@ -4,7 +4,9 @@ import { sfx } from '../lib/sound';
 import { haptic } from '../lib/haptics';
 import { friendlyError } from '../lib/errors';
 import type { GameApi } from './Arcade';
-import { FLEET, SHIP_NAMES, SIZE, canPlace, randomFleet, shipCells, type SeaMove, type SeaState, type Ship } from './sea';
+import { FLEET, shipNames, SIZE, canPlace, randomFleet, shipCells, type SeaMove, type SeaState, type Ship } from './sea';
+import { fill, plural, tr, useT } from '../i18n';
+import { fmtNum } from '../i18n/format';
 
 const COLS = 'ABCDEFGHIJ';
 export const cellName = (c: number) => `${COLS[c % SIZE]}${Math.floor(c / SIZE) + 1}`;
@@ -13,9 +15,10 @@ export const cellName = (c: number) => `${COLS[c % SIZE]}${Math.floor(c / SIZE) 
 function nameFor(cells: number[], fleet: Ship[] | null): string {
   if (fleet) {
     const i = fleet.findIndex((s) => shipCells(s).includes(cells[0]));
-    if (i >= 0) return SHIP_NAMES[FLEET.indexOf(fleet[i].len) + (fleet[i].len === 3 && fleet.findIndex((s) => s.len === 3) !== i ? 1 : 0)];
+    if (i >= 0) return shipNames()[FLEET.indexOf(fleet[i].len) + (fleet[i].len === 3 && fleet.findIndex((s) => s.len === 3) !== i ? 1 : 0)];
   }
-  return { 5: 'Carrier', 4: 'Battleship', 3: 'ship', 2: 'Destroyer' }[cells.length] ?? 'ship';
+  const n = shipNames();
+  return ({ 5: n[0], 4: n[1], 2: n[4] } as Record<number, string>)[cells.length] ?? tr().arcade.sea.ship;
 }
 
 const shipFromCells = (cells: number[]): Ship => {
@@ -26,6 +29,7 @@ const shipFromCells = (cells: number[]): Ship => {
 interface Fx { cell: number; kind: 'hit' | 'miss' | 'sunk'; n: number; board: 'them' | 'me' }
 
 export function SeaGame({ api }: { api: GameApi }) {
+  const t = useT();
   const { match, me, partner } = api;
   const st = match.state as SeaState;
   const [fleets, setFleets] = useState<{ player: string; ships: Ship[] }[] | null>(null);
@@ -41,12 +45,12 @@ export function SeaGame({ api }: { api: GameApi }) {
 
   const placing = !ready && (match.status === 'setup' || (match.status === 'invited' && match.created_by === me.id));
   if (placing) return <Harbor api={api} onPlaced={(ships) => setFleets([{ player: me.id, ships }])} />;
-  if ((match.status === 'invited' && !ready) || match.status === 'declined') return <div className="sea-wrap"><Board label="Their waters" shots={[]} sunk={[]} /></div>;
+  if ((match.status === 'invited' && !ready) || match.status === 'declined') return <div className="sea-wrap"><Board label={t.arcade.sea.theirWaters} shots={[]} sunk={[]} /></div>;
   if (match.status === 'setup' || match.status === 'invited') {
     return (
       <div className="sea-wrap">
-        <div className="sea-note hud" role="status">Fleet in the water. {match.status === 'invited' ? `Waiting for ${partner.name} to accept…` : `Waiting for ${partner.name}’s fleet…`}</div>
-        <Board label="Your fleet" ships={mine ?? []} shots={st.shots?.[partner.id] ?? []} sunk={[]} />
+        <div className="sea-note hud" role="status">{t.arcade.sea.fleetIn} {fill(match.status === 'invited' ? t.arcade.sea.waitAccept : t.arcade.sea.waitFleet, { name: partner.name })}</div>
+        <Board label={t.arcade.sea.yourFleet} ships={mine ?? []} shots={st.shots?.[partner.id] ?? []} sunk={[]} />
       </div>
     );
   }
@@ -56,6 +60,7 @@ export function SeaGame({ api }: { api: GameApi }) {
 // ─── the battle ───
 
 function Battle({ api, mine, theirs }: { api: GameApi; mine: Ship[] | null; theirs: Ship[] | null }) {
+  const t = useT();
   const { match, me, partner, myTurn } = api;
   const st = match.state as SeaState;
   const myShots = st.shots?.[me.id] ?? [];
@@ -79,8 +84,9 @@ function Battle({ api, mine, theirs }: { api: GameApi; mine: Ship[] | null; thei
     const mv = match.last_move as SeaMove | null;
     if (match.seq > seq.current && mv && mv.by === partner.id && typeof mv.c === 'number') {
       boom(mv.c, mv, 'me');
-      const what = mv.sunk ? `sank your ${nameFor(mv.sunk, mine)}` : mv.hit ? 'hit' : 'missed';
-      setNews(`${partner.name} fired at ${cellName(mv.c)} and ${what}.`);
+      const sea = tr().arcade.sea;
+      const vars = { name: partner.name, cell: cellName(mv.c) };
+      setNews(mv.sunk ? fill(sea.firedSank, { ...vars, ship: nameFor(mv.sunk, mine) }) : fill(mv.hit ? sea.firedHit : sea.firedMiss, vars));
       const t = setTimeout(() => setNews(null), 3200);
       seq.current = match.seq;
       return () => clearTimeout(t);
@@ -99,7 +105,8 @@ function Battle({ api, mine, theirs }: { api: GameApi; mine: Ship[] | null; thei
     setAiming(null);
     if (!mv) return;
     boom(cell, mv, 'them');
-    setNews(mv.sunk ? `You sank their ${nameFor(mv.sunk, null)}!` : mv.hit ? `Hit at ${cellName(cell)}.` : `Miss at ${cellName(cell)}.`);
+    const sea = tr().arcade.sea;
+    setNews(mv.sunk ? fill(sea.youSank, { ship: nameFor(mv.sunk, null) }) : fill(mv.hit ? sea.hitAt : sea.missAt, { cell: cellName(cell) }));
     setTimeout(() => setNews(null), 2600);
   };
 
@@ -110,12 +117,12 @@ function Battle({ api, mine, theirs }: { api: GameApi; mine: Ship[] | null; thei
   return (
     <div className="sea-wrap">
       <div className={`sea-banner hud ${news ? 'on' : ''}`} role="status" aria-live="polite">
-        {news ?? (done ? '' : myTurn ? 'Your shot: tap a square in their waters' : `${partner.name} is aiming…`)}
+        {news ?? (done ? '' : myTurn ? t.arcade.sea.yourShot : fill(t.arcade.sea.aiming, { name: partner.name }))}
       </div>
-      <Board label={`Their waters · ${enemyLeft} ${enemyLeft === 1 ? 'ship' : 'ships'} left`} big
+      <Board label={plural(t.arcade.sea.shipsLeft, enemyLeft)} big
         shots={myShots} sunk={enemySunk} ghosts={done ? theirs ?? [] : []} fx={fx.filter((f) => f.board === 'them')}
         aiming={aiming} onCell={myTurn && !done ? fire : undefined} active={myTurn && !done} />
-      <Board label={`Your fleet · ${FLEET.length - mySunk} afloat`} ships={mine ?? []} shots={theirShots}
+      <Board label={fill(t.arcade.sea.afloat, { n: fmtNum(FLEET.length - mySunk) })} ships={mine ?? []} shots={theirShots}
         sunk={(st.sunk?.[partner.id] ?? []).map(shipFromCells)} fx={fx.filter((f) => f.board === 'me')} small />
     </div>
   );
@@ -144,7 +151,7 @@ function Board({ label, ships = [], ghosts = [], shots, sunk, fx = [], aiming = 
             const state = h === undefined ? '' : h ? (sunkCells.has(c) ? 'sunk' : 'hit') : 'miss';
             return (
               <button key={c} className={`sea-cell ${state} ${aiming === c ? 'aiming' : ''}`} data-cell={c} disabled={!onCell || h !== undefined}
-                aria-label={`${cellName(c)}${state ? `, ${state}` : ''}`} onClick={() => onCell?.(c)}>
+                aria-label={`${cellName(c)}${state ? `, ${tr().arcade.sea.cellState[state]}` : ''}`} onClick={() => onCell?.(c)}>
                 {state === 'miss' && <i className="sea-peg" />}
                 {(state === 'hit' || state === 'sunk') && <i className="sea-fire" />}
               </button>
@@ -172,6 +179,7 @@ function ShipView({ s, sunk, ghost, selected, dragging, style }: { s: Ship; sunk
 // ─── placing the fleet ───
 
 function Harbor({ api, onPlaced }: { api: GameApi; onPlaced: (ships: Ship[]) => void }) {
+  const t = useT();
   const { match, partner } = api;
   const [ships, setShips] = useState<Ship[]>(() => randomFleet());
   const [sel, setSel] = useState<number | null>(null);
@@ -195,7 +203,7 @@ function Harbor({ api, onPlaced }: { api: GameApi; onPlaced: (ships: Ship[]) => 
       if (canPlace(t, others)) { setShips(ships.map((x, j) => (j === i ? t : x))); sfx.click(); haptic('light'); return; }
     }
     haptic('fail');
-    api.toast('No room to turn it there.', 'info');
+    api.toast(tr().arcade.sea.noRoom, 'info');
   };
 
   const down = (e: React.PointerEvent, i: number) => {
@@ -248,8 +256,8 @@ function Harbor({ api, onPlaced }: { api: GameApi; onPlaced: (ships: Ship[]) => 
   return (
     <div className="sea-wrap harbor">
       <div className="sea-note">
-        <div className="display" style={{ fontSize: 24 }}>Hide your fleet</div>
-        <div className="dim" style={{ fontSize: 14 }}>Drag a ship to move it. Tap it twice to turn it. {partner.name} can’t see any of this.</div>
+        <div className="display" style={{ fontSize: 24 }}>{t.arcade.sea.hide}</div>
+        <div className="dim" style={{ fontSize: 14 }}>{fill(t.arcade.sea.harborHint, { name: partner.name })}</div>
       </div>
       <div className="sea-board-wrap big">
         <div className="sea-board">
@@ -268,9 +276,9 @@ function Harbor({ api, onPlaced }: { api: GameApi; onPlaced: (ships: Ship[]) => 
         </div>
       </div>
       <div className="sea-actions">
-        <button className="btn ghost" onClick={() => { setShips(randomFleet()); setSel(null); sfx.click(); haptic('light'); }}>Shuffle</button>
-        <button className="btn ghost" disabled={sel === null} onClick={() => sel !== null && rotate(sel)}>Turn</button>
-        <button className="btn primary grow" disabled={busy} onClick={() => void go()}>{busy ? 'Sending…' : 'Ready'}</button>
+        <button className="btn ghost" onClick={() => { setShips(randomFleet()); setSel(null); sfx.click(); haptic('light'); }}>{t.arcade.sea.shuffle}</button>
+        <button className="btn ghost" disabled={sel === null} onClick={() => sel !== null && rotate(sel)}>{t.arcade.sea.turn}</button>
+        <button className="btn primary grow" disabled={busy} onClick={() => void go()}>{busy ? t.composer.sending : t.arcade.sea.ready}</button>
       </div>
       {match.status === 'invited' && <div className="dim sea-foot">{partner.name} hasn’t accepted yet. You can get your fleet ready now.</div>}
     </div>

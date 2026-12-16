@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 /** The arcade: games the two of you play against each other (or alone, for a record). */
 export type GameKind = 'sea' | 'pool' | 'skyline';
 export type MatchMode = 'duel' | 'solo';
@@ -28,7 +29,12 @@ export interface GameMatch<S = unknown, M = unknown> {
   updated_at: string;
 }
 
-export const GAME_NAMES: Record<GameKind, string> = { sea: 'Sea Battle', pool: '8-Ball', skyline: 'Skyline' };
+/** Game names in the active language (read each time). */
+export const GAME_NAMES: Record<GameKind, string> = {
+  get sea() { return tr().arcade.games.sea; },
+  get pool() { return tr().arcade.games.pool; },
+  get skyline() { return tr().arcade.games.skyline; },
+};
 
 export const playersOf = (m: GameMatch) => [m.created_by, m.opponent].filter(Boolean) as string[];
 export const otherPlayer = (m: GameMatch, uid: string) => (m.created_by === uid ? m.opponent : m.created_by);

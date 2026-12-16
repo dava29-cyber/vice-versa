@@ -1,7 +1,9 @@
+import { tr } from '../i18n';
 /** Sea Battle: the classic pencil-and-paper naval game on a 10×10 grid. Cells are numbered r*10+c. */
 export const SIZE = 10;
 export const FLEET = [5, 4, 3, 3, 2];
-export const SHIP_NAMES = ['Carrier', 'Battleship', 'Cruiser', 'Submarine', 'Destroyer'];
+/** Ship names in the active language, longest first (FLEET order). */
+export const shipNames = (): string[] => [...tr().arcade.sea.ships];
 
 export interface Ship { r: number; c: number; len: number; dir: 'h' | 'v' }
 export interface SeaShot { c: number; hit: boolean; sunk?: boolean }

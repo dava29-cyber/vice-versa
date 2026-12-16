@@ -33,7 +33,8 @@ const BY_CODE: Record<string, Code> = {
 /** A sentence the server wrote, in the person's language; one we have no translation for stays as the server wrote it. */
 export function serverText(msg: string): string {
   const server = tr().errors.server as Record<string, string>;
-  return server[msg] ?? msg;
+  // the demo's own refusals write ’ where the server writes '
+  return server[msg] ?? server[msg.replace(/’/g, "'")] ?? msg;
 }
 
 export function friendlyError(e: unknown): string {

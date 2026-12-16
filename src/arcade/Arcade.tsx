@@ -17,11 +17,14 @@ import { PoolGame } from './PoolGame';
 import { rackBalls } from './pool';
 import { startPool } from './poolRules';
 import './arcade.css';
+import { fill, pushText, tr, useT } from '../i18n';
+import { fmtShortDay } from '../i18n/format';
 
+/** One line per game, in the active language. */
 const BLURB: Record<GameKind, string> = {
-  sea: 'Hide five ships, then take turns firing. First to sink the other fleet wins.',
-  pool: 'Solids or stripes, then the 8. Aim with your finger, pull to shoot.',
-  skyline: 'Take turns stacking floors on one tower. Whoever misses loses.',
+  get sea() { return tr().arcade.blurb.sea; },
+  get pool() { return tr().arcade.blurb.pool; },
+  get skyline() { return tr().arcade.blurb.skyline; },
 };
 
 export function startState(kind: GameKind): object {
@@ -79,13 +82,15 @@ function StartGame({ kind }: { kind: GameKind }) {
     const live = s.world!.games.find((g) => g.game === kind && g.mode === 'duel' && isLive(g));
     if (live) { s.openArcade({ view: 'match', id: live.id }); return; }
     const partner = s.partner;
-    if (!partner) { s.toast('Your partner needs to join first.', 'info'); s.openArcade(null); return; }
+    const t = tr().arcade;
+    if (!partner) { s.toast(t.needPartner, 'info'); s.openArcade(null); return; }
     void (async () => {
-      const ok = await confirmAsk({ title: `Play ${GAME_NAMES[kind]}?`, body: `${partner.name} gets an invite.`, ok: `Challenge ${partner.name}`, tone: 'primary' });
+      const ok = await confirmAsk({ title: fill(t.playTitle, { game: GAME_NAMES[kind] }), body: fill(t.getsInvite, { name: partner.name }), ok: fill(t.challengeName, { name: partner.name }), tone: 'primary' });
       if (!ok) { s.openArcade(null); return; }
       try {
         const id = await backend.inviteGame(kind, startState(kind));
-        void backend.notify(partner.id, `${s.me!.name} challenged you`, `${GAME_NAMES[kind]}. Tap to answer.`, `/?game=${id}`);
+        const who = s.me!.name;
+        s.notify(partner.id, (d) => pushText(d.push.gameChallenge, { name: who, game: d.arcade.games[kind] }), `/?game=${id}`);
         s.openArcade({ view: 'match', id });
         void s.refresh();
       } catch (e) {
@@ -100,6 +105,7 @@ function StartGame({ kind }: { kind: GameKind }) {
 // ─── the menu ───
 
 function Hub() {
+  const t = useT();
   const s = useStore();
   const { world, me, partner } = s;
   const uid = me!.id;
@@ -107,12 +113,12 @@ function Hub() {
   const [busy, setBusy] = useState<GameKind | null>(null);
 
   const challenge = async (kind: GameKind) => {
-    if (!partner) { s.toast('Your partner needs to join first.', 'info'); return; }
+    if (!partner) { s.toast(t.arcade.needPartner, 'info'); return; }
     setBusy(kind);
     try {
       const id = await backend.inviteGame(kind, startState(kind));
       haptic('light');
-      void backend.notify(partner.id, `${me!.name} challenged you`, `${GAME_NAMES[kind]}. Tap to answer.`, `/?game=${id}`);
+      s.notify(partner.id, (d) => pushText(d.push.gameChallenge, { name: me!.name, game: d.arcade.games[kind] }), `/?game=${id}`);
       s.openArcade({ view: 'match', id });
       void s.refresh();
     } catch (e) {
@@ -126,7 +132,7 @@ function Hub() {
     try {
       await backend.answerGame(g.id, accept);
       if (accept) {
-        void backend.notify(g.created_by, `${me!.name} is in`, `${GAME_NAMES[g.game]} is on.`, `/?game=${g.id}`);
+        s.notify(g.created_by, (d) => pushText(d.push.gameOn, { name: me!.name, game: d.arcade.games[g.game] }), `/?game=${g.id}`);
         s.openArcade({ view: 'match', id: g.id });
       }
       void s.refresh();
@@ -136,11 +142,11 @@ function Hub() {
   };
 
   const history = games.filter((g) => g.mode === 'duel' && g.status === 'done').slice(0, 12);
-  const name = (id: string | null) => (id === uid ? 'You' : partner?.id === id ? partner.name : 'Someone');
+  const name = (id: string | null) => (id === uid ? t.common.you : partner?.id === id ? partner.name : t.arcade.someone);
 
   return (
-    <div className="arcade" role="dialog" aria-label="Arcade">
-      <ArcadeTop title="Arcade" sub={partner ? `${me!.name} vs ${partner.name}` : me!.name} onBack={() => s.openArcade(null)} />
+    <div className="arcade" role="dialog" aria-label={t.phone.arcade}>
+      <ArcadeTop title={t.phone.arcade} sub={partner ? `${me!.name} vs ${partner.name}` : me!.name} onBack={() => s.openArcade(null)} />
       <div className="arcade-scroll">
         {(['sea', 'pool', 'skyline'] as GameKind[]).map((kind) => {
           const g = games.find((x) => x.game === kind && x.mode === 'duel' && isLive(x));
@@ -150,20 +156,20 @@ function Hub() {
           const best = kind === 'skyline' ? Math.max(0, ...games.filter((x) => x.game === 'skyline' && x.mode === 'solo' && x.created_by === uid).map((x) => x.score ?? 0)) : 0;
           return (
             <section key={kind} className={`cabinet cabinet-${kind}`} data-game={kind}>
-              <button className="cabinet-main" onClick={() => (g ? s.openArcade({ view: 'match', id: g.id }) : undefined)} disabled={!g} aria-label={`Open ${GAME_NAMES[kind]}`}>
+              <button className="cabinet-main" onClick={() => (g ? s.openArcade({ view: 'match', id: g.id }) : undefined)} disabled={!g} aria-label={fill(t.arcade.openGame, { game: GAME_NAMES[kind] })}>
                 <img className="cabinet-art" src={gameThumb(kind)} alt="" />
                 <div className="cabinet-text">
                   <div className="display cabinet-name">{GAME_NAMES[kind]}</div>
                   <div className="cabinet-blurb">{BLURB[kind]}</div>
-                  {done.length > 0 && <div className="hud cabinet-score">You {mine} · {partner?.name ?? 'Partner'} {theirs}</div>}
+                  {done.length > 0 && <div className="hud cabinet-score">{fill(t.arcade.score, { mine, name: partner?.name ?? t.common.partner, theirs })}</div>}
                 </div>
               </button>
               <div className="cabinet-actions">
-                {!g && <button className="btn primary" disabled={busy !== null} onClick={() => void challenge(kind)}>{busy === kind ? 'Sending…' : kind === 'skyline' ? 'Challenge' : `Challenge ${partner?.name ?? 'partner'}`}</button>}
+                {!g && <button className="btn primary" disabled={busy !== null} onClick={() => void challenge(kind)}>{busy === kind ? t.composer.sending : kind === 'skyline' ? t.arcade.challenge : fill(t.arcade.challengeName, { name: partner?.name ?? t.common.partner })}</button>}
                 {g && <MatchStatus g={g} uid={uid} partner={partner} onOpen={() => s.openArcade({ view: 'match', id: g.id })} onAnswer={(a) => void answer(g, a)} />}
                 {kind === 'skyline' && (
                   <button className="btn ghost" onClick={() => s.openArcade({ view: 'practice', game: 'skyline' })}>
-                    Practice{best > 0 ? ` · best ${best}` : ''}
+                    {t.arcade.practice}{best > 0 ? ` · ${fill(t.arcade.bestN, { n: best })}` : ''}
                   </button>
                 )}
               </div>
@@ -171,8 +177,8 @@ function Hub() {
           );
         })}
 
-        <div className="section-title">Match history</div>
-        {history.length === 0 && <div className="dim" style={{ fontSize: 14 }}>Finished games show up here.</div>}
+        <div className="section-title">{t.arcade.history}</div>
+        {history.length === 0 && <div className="dim" style={{ fontSize: 14 }}>{t.arcade.historyEmpty}</div>}
         <ul className="arcade-history">
           {history.map((g) => {
             const resigned = (g.last_move as { resign?: string } | null)?.resign;
@@ -180,8 +186,8 @@ function Hub() {
               <li key={g.id}>
                 <button onClick={() => s.openArcade({ view: 'match', id: g.id })}>
                   <span className="hud">{GAME_NAMES[g.game]}</span>
-                  <span className="grow">{g.winner === uid ? 'You won' : `${name(g.winner)} won`}{resigned ? ` (${resigned === uid ? 'you' : name(resigned)} gave up)` : ''}</span>
-                  <span className="dim">{new Date(g.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                  <span className="grow">{g.winner === uid ? t.arcade.youWon : fill(t.arcade.nameWon, { name: name(g.winner) })}{resigned ? ` ${fill(t.arcade.gaveUpParen, { name: resigned === uid ? t.mission.you : name(resigned) })}` : ''}</span>
+                  <span className="dim">{fmtShortDay(g.updated_at)}</span>
                 </button>
               </li>
             );
@@ -193,24 +199,25 @@ function Hub() {
 }
 
 function MatchStatus({ g, uid, partner, onOpen, onAnswer }: { g: GameMatch; uid: string; partner: Profile | null; onOpen: () => void; onAnswer: (accept: boolean) => void }) {
-  const p = partner?.name ?? 'Your partner';
+  const t = useT();
+  const p = partner?.name ?? t.common.partner;
   if (g.status === 'invited' && g.opponent === uid) {
     return (
       <div className="cabinet-invite">
-        <span className="grow">{p} wants to play</span>
-        <button className="btn ghost sm" onClick={() => onAnswer(false)}>Not now</button>
-        <button className="btn primary sm" onClick={() => onAnswer(true)}>Play</button>
+        <span className="grow">{fill(t.arcade.wantsPlay, { name: p })}</span>
+        <button className="btn ghost sm" onClick={() => onAnswer(false)}>{t.arcade.notNow}</button>
+        <button className="btn primary sm" onClick={() => onAnswer(true)}>{t.arcade.play}</button>
       </div>
     );
   }
-  const label = g.status === 'invited' ? `Waiting for ${p}` : g.status === 'setup' ? 'Placing fleets' : g.turn === uid ? 'Your turn' : `${p}’s turn`;
+  const label = g.status === 'invited' ? fill(t.arcade.waitingFor, { name: p }) : g.status === 'setup' ? t.arcade.placingFleets : g.turn === uid ? t.arcade.yourTurn : fill(t.arcade.theirTurn, { name: p });
   return <button className={`btn ${g.turn === uid || (g.status === 'setup' && !(g.state as { ready?: string[] }).ready?.includes(uid)) ? 'primary' : 'ghost'}`} onClick={onOpen}>{label}</button>;
 }
 
 export function ArcadeTop({ title, sub, onBack, right }: { title: string; sub?: string; onBack: () => void; right?: ReactNode }) {
   return (
     <div className="arcade-top">
-      <button className="icon-btn" aria-label="Back" onClick={onBack}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} /></button>
+      <button className="icon-btn" aria-label={tr().common.back} onClick={onBack}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} /></button>
       <div className="grow">
         <div className="display arcade-title">{title}</div>
         {sub && <div className="hud dim" style={{ fontSize: 12 }}>{sub}</div>}
@@ -237,6 +244,7 @@ export interface GameApi {
 }
 
 function MatchView({ id }: { id: string }) {
+  const t = useT();
   const s = useStore();
   const me = s.me!;
   const partnerP = s.partner;
@@ -258,18 +266,17 @@ function MatchView({ id }: { id: string }) {
 
   const tellPartner = useCallback((after: GameMatch | null, fallbackWinner?: string | null) => {
     if (!partnerP || partnerHere(partnerP.id)) return;
-    const name = GAME_NAMES[after?.game ?? match!.game];
+    const kind = after?.game ?? match!.game;
     const winner = after?.winner ?? fallbackWinner ?? null;
-    if (winner === me.id) void backend.notify(partnerP.id, `${me.name} won ${name}`, 'Rematch?', `/?game=${id}`);
-    else if (winner === partnerP.id) void backend.notify(partnerP.id, `You won ${name}`, `${me.name} is out.`, `/?game=${id}`);
-    else void backend.notify(partnerP.id, 'Your turn', `${name} with ${me.name}`, `/?game=${id}`);
-  }, [id, match, me.id, me.name, partnerHere, partnerP]);
+    const push = winner === me.id ? 'gameTheyWon' : winner === partnerP.id ? 'gameYouWon' : 'gameYourTurn';
+    s.notify(partnerP.id, (d) => pushText(d.push[push], { name: me.name, game: d.arcade.games[kind] }), `/?game=${id}`);
+  }, [id, match, me.id, me.name, partnerHere, partnerP, s]);
 
   if (!match) {
     return (
-      <div className="arcade" role="dialog" aria-label="Game">
-        <ArcadeTop title="Arcade" onBack={() => s.openArcade({ view: 'hub' })} />
-        <div className="arcade-empty dim">{s.world?.games.length === 0 ? 'Loading…' : 'This game isn’t here any more.'}</div>
+      <div className="arcade" role="dialog" aria-label={t.arcade.gameAria}>
+        <ArcadeTop title={t.phone.arcade} onBack={() => s.openArcade({ view: 'hub' })} />
+        <div className="arcade-empty dim">{s.world?.games.length === 0 ? t.arcade.loading : t.arcade.gone}</div>
       </div>
     );
   }
@@ -305,11 +312,11 @@ function MatchView({ id }: { id: string }) {
   };
 
   const giveUp = async () => {
-    const live = match.status === 'invited' ? 'Cancel this game?' : 'Give up this game?';
-    if (!(await confirmAsk({ title: live, body: match.status === 'invited' ? undefined : `${partnerP.name} gets the win.`, ok: match.status === 'invited' ? 'Cancel game' : 'Give up', tone: 'bad' }))) return;
+    const live = match.status === 'invited' ? t.arcade.cancelTitle : t.arcade.giveUpTitle;
+    if (!(await confirmAsk({ title: live, body: match.status === 'invited' ? undefined : fill(t.arcade.getsWin, { name: partnerP.name }), ok: match.status === 'invited' ? t.arcade.cancelGame : t.arcade.giveUp, tone: 'bad' }))) return;
     try {
       await backend.leaveGame(match.id);
-      if (match.status !== 'invited') void backend.notify(partnerP.id, `${me.name} gave up`, `You win ${GAME_NAMES[match.game]}.`, `/?game=${id}`);
+      if (match.status !== 'invited') s.notify(partnerP.id, (d) => pushText(d.push.gameGaveUp, { name: me.name, game: d.arcade.games[match.game] }), `/?game=${id}`);
       await reload();
       void s.refresh();
     } catch (e) { s.toast(friendlyError(e), 'bad'); }
@@ -318,7 +325,7 @@ function MatchView({ id }: { id: string }) {
   const rematch = async () => {
     try {
       const nid = await backend.inviteGame(match.game, startState(match.game));
-      void backend.notify(partnerP.id, `${me.name} wants a rematch`, `${GAME_NAMES[match.game]}. Tap to answer.`, `/?game=${nid}`);
+      s.notify(partnerP.id, (d) => pushText(d.push.gameRematch, { name: me.name, game: d.arcade.games[match.game] }), `/?game=${nid}`);
       s.openArcade({ view: 'match', id: nid });
       void s.refresh();
     } catch (e) { s.toast(friendlyError(e), 'bad'); }
@@ -327,7 +334,7 @@ function MatchView({ id }: { id: string }) {
   const answer = async (accept: boolean) => {
     try {
       await backend.answerGame(match.id, accept);
-      if (accept) void backend.notify(partnerP.id, `${me.name} is in`, `${GAME_NAMES[match.game]} is on.`, `/?game=${id}`);
+      if (accept) s.notify(partnerP.id, (d) => pushText(d.push.gameOn, { name: me.name, game: d.arcade.games[match.game] }), `/?game=${id}`);
       await reload();
       void s.refresh();
       if (!accept) s.openArcade({ view: 'hub' });
@@ -335,9 +342,9 @@ function MatchView({ id }: { id: string }) {
   };
 
   const status = match.status === 'done'
-    ? (match.winner === me.id ? 'You won' : `${partnerP.name} won`)
-    : match.status === 'declined' ? 'Not played'
-    : match.status === 'invited' ? 'Invite' : match.status === 'setup' ? 'Fleets' : api.myTurn ? 'Your turn' : `${partnerP.name}’s turn`;
+    ? (match.winner === me.id ? t.arcade.youWon : fill(t.arcade.nameWon, { name: partnerP.name }))
+    : match.status === 'declined' ? t.arcade.notPlayed
+    : match.status === 'invited' ? t.arcade.invite : match.status === 'setup' ? t.arcade.fleets : api.myTurn ? t.arcade.yourTurn : fill(t.arcade.theirTurn, { name: partnerP.name });
 
   const live = isLive(match);
   return (
@@ -345,7 +352,7 @@ function MatchView({ id }: { id: string }) {
       <ArcadeTop title={GAME_NAMES[match.game]} sub={`${me.name} vs ${partnerP.name}`} onBack={() => s.openArcade({ view: 'hub' })}
         right={<>
           <span className={`turn-pill hud ${api.myTurn ? 'mine' : ''}`} data-turn={api.myTurn ? 'me' : 'them'}>{status}</span>
-          {live && <button className="icon-btn" aria-label={match.status === 'invited' ? 'Cancel game' : 'Give up'} onClick={() => void giveUp()}><Icon name="x" size={18} /></button>}
+          {live && <button className="icon-btn" aria-label={match.status === 'invited' ? t.arcade.cancelGame : t.arcade.giveUp} onClick={() => void giveUp()}><Icon name="x" size={18} /></button>}
         </>}
       />
       <div className="arcade-stage">
@@ -354,36 +361,36 @@ function MatchView({ id }: { id: string }) {
         {match.game === 'pool' && <PoolGame api={api} />}
 
         {match.status === 'invited' && match.opponent === me.id && (
-          <div className="arcade-card panel" role="alertdialog" aria-label="Invite">
+          <div className="arcade-card panel" role="alertdialog" aria-label={t.arcade.invite}>
             <Avatar p={partnerP} size={56} />
-            <div className="display" style={{ fontSize: 26 }}>{partnerP.name} challenged you</div>
+            <div className="display" style={{ fontSize: 26 }}>{fill(t.arcade.challengedYou, { name: partnerP.name })}</div>
             <div className="dim">{BLURB[match.game]}</div>
             <div className="row" style={{ gap: 10, width: '100%' }}>
-              <button className="btn ghost grow" onClick={() => void answer(false)}>Not now</button>
-              <button className="btn primary grow" onClick={() => void answer(true)}>Play</button>
+              <button className="btn ghost grow" onClick={() => void answer(false)}>{t.arcade.notNow}</button>
+              <button className="btn primary grow" onClick={() => void answer(true)}>{t.arcade.play}</button>
             </div>
           </div>
         )}
         {match.status === 'invited' && match.created_by === me.id && match.game !== 'sea' && (
           <div className="arcade-card panel" role="status">
             <Avatar p={partnerP} size={56} />
-            <div className="display" style={{ fontSize: 24 }}>Waiting for {partnerP.name}</div>
-            <div className="dim">They got a notification. You’ll hear when they’re in.</div>
+            <div className="display" style={{ fontSize: 24 }}>{fill(t.arcade.waitingFor, { name: partnerP.name })}</div>
+            <div className="dim">{t.arcade.notified}</div>
           </div>
         )}
         {match.status === 'declined' && (
           <div className="arcade-card panel" role="status">
-            <div className="display" style={{ fontSize: 24 }}>{match.created_by === me.id ? `${partnerP.name} passed this time` : 'Not played'}</div>
-            <button className="btn primary" onClick={() => s.openArcade({ view: 'hub' })}>Back to the arcade</button>
+            <div className="display" style={{ fontSize: 24 }}>{match.created_by === me.id ? fill(t.arcade.passed, { name: partnerP.name }) : t.arcade.notPlayed}</div>
+            <button className="btn primary" onClick={() => s.openArcade({ view: 'hub' })}>{t.arcade.backToArcade}</button>
           </div>
         )}
         {match.status === 'done' && (
           <div className={`arcade-result ${match.winner === me.id ? 'won' : 'lost'}`} role="status">
-            <div className="display arcade-result-title">{match.winner === me.id ? 'You win' : `${partnerP.name} wins`}</div>
-            {(match.last_move as { resign?: string } | null)?.resign && <div className="dim">{(match.last_move as { resign: string }).resign === me.id ? 'You gave up.' : `${partnerP.name} gave up.`}</div>}
+            <div className="display arcade-result-title">{match.winner === me.id ? t.arcade.youWin : fill(t.arcade.nameWins, { name: partnerP.name })}</div>
+            {(match.last_move as { resign?: string } | null)?.resign && <div className="dim">{(match.last_move as { resign: string }).resign === me.id ? t.arcade.youGaveUp : fill(t.arcade.nameGaveUp, { name: partnerP.name })}</div>}
             <div className="row" style={{ gap: 10 }}>
-              <button className="btn ghost" onClick={() => s.openArcade({ view: 'hub' })}>Arcade</button>
-              {!s.world?.games.some((g) => g.game === match.game && g.mode === 'duel' && isLive(g)) && <button className="btn primary" onClick={() => void rematch()}>Rematch</button>}
+              <button className="btn ghost" onClick={() => s.openArcade({ view: 'hub' })}>{t.phone.arcade}</button>
+              {!s.world?.games.some((g) => g.game === match.game && g.mode === 'duel' && isLive(g)) && <button className="btn primary" onClick={() => void rematch()}>{t.arcade.rematch}</button>}
             </div>
           </div>
         )}

@@ -58,3 +58,20 @@ describe('errors in the person’s language', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('demo refusals speak the same languages as the server', () => {
+  it('every game refusal the demo raises has a translation', async () => {
+    const { default: src } = await import('../arcade/matchLogic.ts?raw');
+    const { en } = await import('../i18n/en');
+    const msgs = [...src.matchAll(/err\('([^']+)'\)/g)].map((m) => m[1].replace(/’/g, "'"));
+    expect(msgs.length).toBeGreaterThan(10);
+    const server = en.errors.server as Record<string, string>;
+    expect(msgs.filter((m) => !(m in server))).toEqual([]);
+  });
+  it('a curly apostrophe finds the same translation', async () => {
+    const { setLang } = await import('../i18n');
+    await setLang('ru');
+    expect(friendlyError(new Error('It’s not your turn'))).not.toBe('It’s not your turn');
+    await setLang('en');
+  });
+});
