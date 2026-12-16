@@ -1,6 +1,7 @@
 import type { Backend } from './types';
-import type { Decision, DecisionAnswer, DecisionOption, FutureGoal, Memory, GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World } from '../game/types';
-import { MAX_MEMORY_PHOTOS, MEMORY_KINDS } from '../game/types';
+import type { Decision, DecisionAnswer, DecisionOption, FutureGoal, Memory, GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World, NotificationPrefs } from '../game/types';
+import { DEFAULT_PREFS, MAX_MEMORY_PHOTOS, MEMORY_KINDS } from '../game/types';
+import { activityFromChange, addActivity } from '../game/activity';
 import { nextDueAfter } from '../game/planner';
 import { addDays, nextDue } from '../game/finance';
 import { missionRewards } from '../game/progression';
@@ -23,7 +24,14 @@ const FLEET_KEY = 'vv-demo-fleets-v1';
 export const DEMO_P1 = 'demo-david';
 export const DEMO_P2 = 'demo-aislinn';
 
-type Db = World;
+type Db = World & { prefs?: Record<string, NotificationPrefs> };
+
+/** Demo tables the feed watches, and their names on the server (see src/game/activity.ts). */
+const FEED_TABLES: [keyof World, string][] = [
+  ['events', 'events'], ['savings', 'savings_snapshots'], ['goals', 'savings_goals'], ['goalMoves', 'goal_moves'],
+  ['recurring', 'recurring'], ['futures', 'future_goals'], ['decisions', 'decisions'], ['tasks', 'tasks'],
+  ['memories', 'memories'], ['room', 'room_items'], ['missions', 'missions'], ['games', 'game_matches'],
+];
 
 const uuid = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -449,7 +457,9 @@ export function createDemoBackend(): Backend {
   };
   const write = (fn: (db: Db) => void) => {
     const db = read();
+    const before = structuredClone(db);
     fn(db);
+    feed(before, db);
     localStorage.setItem(DB_KEY, JSON.stringify(db));
     channel?.postMessage('changed');
     listeners.forEach((l) => l());
@@ -460,6 +470,30 @@ export function createDemoBackend(): Backend {
   });
 
   const me = () => sessionStorage.getItem(PLAYER_KEY) ?? DEMO_P1;
+  // Like the database triggers: each change to a shared table may leave a line in the partner's feed.
+  const feed = (before: Db, after: Db) => {
+    const now = new Date();
+    for (const [key, table] of FEED_TABLES) {
+      const was = new Map(((before[key] ?? []) as { id: string }[]).map((r) => [r.id, r]));
+      const is = new Map(((after[key] ?? []) as { id: string }[]).map((r) => [r.id, r]));
+      const changes: [Record<string, unknown> | null, Record<string, unknown> | null][] = [];
+      for (const [id, row] of is) {
+        const old = was.get(id);
+        if (!old) changes.push([null, row as never]);
+        else if (JSON.stringify(old) !== JSON.stringify(row)) changes.push([old as never, row as never]);
+      }
+      for (const [id, row] of was) if (!is.has(id)) changes.push([row as never, null]);
+      for (const [b, a] of changes) {
+        const moveGoal = table === 'goal_moves' ? after.goals?.find((g) => g.id === (a ?? b)?.goal_id) : undefined;
+        const lines = activityFromChange(table, b, a, {
+          crew: after.crew, profiles: after.profiles, actor: me(), now,
+          savings: before.savings, goal: moveGoal ? { id: moveGoal.id, owner: moveGoal.owner, title: moveGoal.title } : undefined,
+        });
+        for (const l of lines) after.activity = addActivity(after.activity ?? [], l, now, uuid());
+      }
+    }
+    if (after.activity && after.activity.length > 400) after.activity = after.activity.slice(0, 400);
+  };
   const fleets = (): Record<string, Ship[]> => JSON.parse(localStorage.getItem(FLEET_KEY) ?? '{}');
   /** Change one game by the server's rules; a refused move changes nothing. */
   const game = (id: string, fn: (m: NonNullable<Db['games']>[number]) => void) => {
@@ -495,6 +529,7 @@ export function createDemoBackend(): Backend {
         money: (db.money ?? []).filter((e) => !e.private || e.user_id === me()),
         // like the server: your own answers, your partner's only once you have both answered
         decisionAnswers: (db.decisionAnswers ?? []).filter((a) => a.user_id === me() || revealed(db, a.decision_id)),
+        activity: (db.activity ?? []).filter((a) => a.recipient === me()).slice(0, 200),
       };
     },
     subscribe(_cid, cb) { listeners.add(cb); return () => listeners.delete(cb); },
@@ -606,12 +641,37 @@ export function createDemoBackend(): Backend {
     async deletePlace(id) { write((db) => { db.places = (db.places ?? []).filter((p) => p.id !== id); }); },
     async addEvent(e) {
       const id = uuid();
-      write((db) => { (db.events ??= []).push({ ...e, id, crew_id: db.crew.id, created_by: me(), created_at: nowIso() }); });
+      write((db) => {
+        // like the server: only the partner can be invited, and a new invitation is always waiting for an answer
+        const invitee = e.invitee && e.invitee !== me() && db.profiles.some((p) => p.id === e.invitee) ? e.invitee : null;
+        (db.events ??= []).push({ ...e, invitee, invite: invitee ? 'pending' : null, invite_note: '', answered_at: null, id, crew_id: db.crew.id, created_by: me(), created_at: nowIso() });
+      });
       return id;
     },
     async updateEvent(id, patch) {
-      write((db) => { const x = db.events?.find((v) => v.id === id); if (x) Object.assign(x, patch); });
+      const { invitee: _i, ...rest } = patch;
+      write((db) => { const x = db.events?.find((v) => v.id === id); if (x) Object.assign(x, rest); });
     },
+    async answerInvite(id, yes, note) {
+      write((db) => {
+        const x = db.events?.find((v) => v.id === id);
+        if (!x || x.invite !== 'pending' || x.invitee !== me()) throw new Error('Only the invited partner answers, once');
+        Object.assign(x, { invite: yes ? 'yes' : 'no', invite_note: (note ?? '').slice(0, 140), answered_at: nowIso() });
+      });
+    },
+    async cancelInvite(id) {
+      write((db) => {
+        const x = db.events?.find((v) => v.id === id);
+        if (!x || x.invite !== 'pending' || x.created_by !== me()) throw new Error('Only the invited partner answers, once');
+        Object.assign(x, { invite: null, invitee: null });
+      });
+    },
+    async markActivityRead(ids) {
+      const at = nowIso();
+      write((db) => { for (const a of db.activity ?? []) if (a.recipient === me() && !a.read_at && (ids === 'all' || ids.includes(a.id))) a.read_at = at; });
+    },
+    async getNotificationPrefs() { return { ...DEFAULT_PREFS, ...(read().prefs?.[me()] ?? {}) }; },
+    async saveNotificationPrefs(p) { write((db) => { (db.prefs ??= {})[me()] = { ...p }; }); },
     async deleteEvent(id) { write((db) => { db.events = (db.events ?? []).filter((v) => v.id !== id); }); },
     async setGift(g) {
       write((db) => {

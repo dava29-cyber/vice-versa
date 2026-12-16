@@ -1,6 +1,6 @@
 import type { GameKind, GameMatch } from '../arcade/types';
 import type { SeaMove, Ship } from '../arcade/sea';
-import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory } from '../game/types';
+import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, NotificationPrefs } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -28,7 +28,7 @@ export type NewDecision = Pick<Decision, 'title' | 'note' | 'due_day'>;
 export type NewDecisionOption = Pick<DecisionOption, 'decision_id' | 'title' | 'note' | 'cost'>;
 export type DecisionAnswerFields = Pick<DecisionAnswer, 'scores' | 'priorities' | 'concerns' | 'compromise' | 'max_cost'>;
 export type NewPlace = Pick<Place, 'name' | 'kind' | 'lat' | 'lng' | 'address'>;
-export type NewEvent = Pick<CalEvent, 'title' | 'day' | 'at_time' | 'yearly' | 'place_id' | 'note'>;
+export type NewEvent = Pick<CalEvent, 'title' | 'day' | 'at_time' | 'yearly' | 'place_id' | 'note'> & { invitee?: string | null };
 export type NewGift = Pick<Gift, 'recipient' | 'achievement_id' | 'text' | 'surprise'>;
 export type NewSavings = Pick<SavingsSnapshot, 'owner' | 'day' | 'balance' | 'note'>;
 
@@ -161,6 +161,16 @@ export interface Backend {
   /** Calls `cb` with the game each time it changes (fast path while a game is open), and tells the other
    *  phone this player is looking at it (`here`), so moves don't also send a push to someone watching. */
   watchGame(id: string, me: string, cb: (m: GameMatch) => void): { stop: () => void; here: (uid: string) => boolean };
+
+  /** Notifications: mark my feed lines read (or all of them). */
+  markActivityRead(ids: string[] | 'all'): Promise<void>;
+  /** My own notification settings (the defaults until I change one). */
+  getNotificationPrefs(): Promise<NotificationPrefs>;
+  saveNotificationPrefs(p: NotificationPrefs): Promise<void>;
+  /** Answer a date invitation: only the invited partner, once. */
+  answerInvite(eventId: string, yes: boolean, note?: string): Promise<void>;
+  /** Take back my own invitation while it has no answer (the plan stays). */
+  cancelInvite(eventId: string): Promise<void>;
 
   savePushSubscription(sub: PushSubscriptionJSON): Promise<void>;
   /** Push notification to another player. Never throws. */

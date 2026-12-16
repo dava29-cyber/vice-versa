@@ -1,11 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
 import type { GameMatch } from '../arcade/types';
-import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, World } from '../game/types';
+import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, World, Activity, NotificationPrefs } from '../game/types';
+import { DEFAULT_PREFS } from '../game/types';
 
 const CREW_TABLES = [
   'missions', 'shop_items', 'purchases', 'daily_completions', 'money_entries', 'profiles', 'places', 'gifts', 'savings_snapshots',
-  'room_items', 'game_matches', 'events', 'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves', 'tasks', 'task_lists', 'future_goals', 'decisions', 'decision_options', 'memories',
+  'room_items', 'game_matches', 'events', 'money_categories', 'budgets', 'recurring', 'savings_goals', 'goal_moves', 'tasks', 'task_lists', 'future_goals', 'decisions', 'decision_options', 'memories', 'activity',
 ] as const;
 
 export function createSupabaseBackend(url: string, anonKey: string): Backend {
@@ -81,7 +82,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       // one round trip for everything, including the sealed content the server lets only its author read
       // (my own secret missions and surprise gifts)
       const [crew, profiles, missions, shop, purchases, dailies, money, places, gifts, savings, room, games, events, missionSecrets, giftSecrets,
-        categories, budgets, recurring, goals, goalMoves, tasks, lists, futures, decisions, decisionOptions, decisionAnswers, memories] = await Promise.all([
+        categories, budgets, recurring, goals, goalMoves, tasks, lists, futures, decisions, decisionOptions, decisionAnswers, memories, activity] = await Promise.all([
         sb.from('crews').select('*').eq('id', cid).single(),
         sb.from('profiles').select('*').eq('crew_id', cid).order('created_at'),
         sb.from('missions').select('*').eq('crew_id', cid).order('created_at', { ascending: false }),
@@ -110,6 +111,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         // the server returns your own answers, and your partner's only once you have both answered
         sb.from('decision_answers').select('*').eq('crew_id', cid),
         sb.from('memories').select('*').eq('crew_id', cid).order('day', { ascending: false }),
+        // my notifications only (the server keeps them to me)
+        sb.from('activity').select('*').eq('recipient', me.id).order('updated_at', { ascending: false }).limit(200),
       ]);
       // Finance 2.0 tables load on their own: before their migration they are simply empty
       const soft = <T,>(r: { data: unknown; error: unknown }, num: (x: T) => T = (x) => x): T[] => (r.error ? [] : ((r.data ?? []) as T[]).map(num));
@@ -152,6 +155,7 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
         decisionOptions: soft<DecisionOption>(decisionOptions, (o) => ({ ...o, cost: o.cost == null ? null : Number(o.cost) })),
         decisionAnswers: soft<DecisionAnswer>(decisionAnswers, (a) => ({ ...a, max_cost: a.max_cost == null ? null : Number(a.max_cost) })),
         memories: soft<Memory>(memories, (m) => ({ ...m, photos: m.photos ?? [] })),
+        activity: soft<Activity>(activity),
       } as World;
     },
     subscribe(cid, cb) {
@@ -489,6 +493,25 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
           { onConflict: 'endpoint' },
         ),
       );
+    },
+    async markActivityRead(ids) {
+      const q = sb.from('activity').update({ read_at: new Date().toISOString() }).is('read_at', null);
+      check(await (ids === 'all' ? q.eq('recipient', await uid()) : q.in('id', ids)));
+    },
+    async getNotificationPrefs() {
+      const { data } = await sb.from('notification_prefs').select('*').eq('user_id', await uid()).maybeSingle();
+      if (!data) return { ...DEFAULT_PREFS };
+      const { off, quiet, quiet_from, quiet_to, quiet_important, preview } = data as NotificationPrefs;
+      return { off, quiet, quiet_from, quiet_to, quiet_important, preview };
+    },
+    async saveNotificationPrefs(p) {
+      check(await sb.from('notification_prefs').upsert({ ...p, user_id: await uid(), updated_at: new Date().toISOString() }));
+    },
+    async answerInvite(eventId, yes, note) {
+      check(await sb.from('events').update({ invite: yes ? 'yes' : 'no', invite_note: (note ?? '').slice(0, 140) }).eq('id', eventId));
+    },
+    async cancelInvite(eventId) {
+      check(await sb.from('events').update({ invite: null, invitee: null }).eq('id', eventId));
     },
     async notify(to, title, body, url, tag) {
       try {

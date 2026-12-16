@@ -301,7 +301,54 @@ export interface CalEvent {
   place_id: string | null;
   note: string;
   created_at: string;
+  /** A date invitation: the partner asked, and their answer (the server checks who may answer, once) */
+  invitee?: string | null;
+  invite?: InviteState | null;
+  invite_note?: string;
+  answered_at?: string | null;
 }
+
+export type InviteState = 'pending' | 'yes' | 'no';
+
+/** Notifications: what the partner did in your shared life. Written by the server, read by you. */
+export type ActivityCategory = 'plans' | 'money' | 'life' | 'memories' | 'play' | 'chat';
+export type ActivityLevel = 'important' | 'regular' | 'minor';
+export type ActivityKind =
+  | 'plan.added' | 'plan.moved' | 'plan.edited' | 'plan.cancelled'
+  | 'date.invited' | 'date.yes' | 'date.no'
+  | 'savings.updated' | 'goal.added' | 'goal.done' | 'goal.moved' | 'bill.added'
+  | 'future.added' | 'future.done' | 'future.edited'
+  | 'decision.added' | 'decision.answered' | 'decision.made'
+  | 'task.assigned' | 'task.done'
+  | 'memory.added' | 'memory.edited'
+  | 'safehouse.added' | 'mission.new' | 'game.invited';
+export interface Activity {
+  id: string;
+  crew_id: string;
+  recipient: string;
+  actor: string;
+  kind: ActivityKind;
+  category: ActivityCategory;
+  level: ActivityLevel;
+  ref_table: string;
+  ref_id: string | null;
+  data: Record<string, unknown>;
+  group_key: string | null;
+  count: number;
+  created_at: string;
+  updated_at: string;
+  read_at: string | null;
+}
+export type Preview = 'full' | 'safe' | 'hidden';
+export interface NotificationPrefs {
+  off: ActivityCategory[];
+  quiet: boolean;
+  quiet_from: number;
+  quiet_to: number;
+  quiet_important: boolean;
+  preview: Preview;
+}
+export const DEFAULT_PREFS: NotificationPrefs = { off: [], quiet: true, quiet_from: 23, quiet_to: 8, quiet_important: false, preview: 'safe' };
 
 export interface World {
   crew: Crew;
@@ -336,6 +383,8 @@ export interface World {
   decisionAnswers: DecisionAnswer[];
   /** Memories the couple added by hand (the rest of the timeline is read from other rows) */
   memories: Memory[];
+  /** My notifications, newest first */
+  activity?: Activity[];
 }
 
 /** Shared Life Planner: to-dos, chores that come back, and shopping lists. */
