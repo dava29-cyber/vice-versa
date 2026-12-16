@@ -21,9 +21,9 @@
   --dusk: linear-gradient(180deg, #3a1f6b 0%, #130c26 100%);
   --glow: 0 10px 30px rgba(255, 111, 177, 0.35);
   --shadow: 0 14px 40px rgba(8, 3, 25, 0.45);
-  --display: 'Anton', 'Impact', 'Haettenschweiler', sans-serif;
-  --hud: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  --body: 'Barlow', system-ui, -apple-system, sans-serif;
+  --display: 'Anton', 'VV Display Cyrillic', 'Impact', 'Haettenschweiler', sans-serif;
+  --hud: 'Barlow Condensed', 'VV HUD Cyrillic', 'Arial Narrow', sans-serif;
+  --body: 'Barlow', 'VV Body Cyrillic', system-ui, -apple-system, sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-h: 70px;

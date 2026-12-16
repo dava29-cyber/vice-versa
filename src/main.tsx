@@ -7,6 +7,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
+import './styles/fonts-cyrillic.css';
 import './styles/base.css';
 import './styles/app.css';
 import { StoreProvider } from './store';
