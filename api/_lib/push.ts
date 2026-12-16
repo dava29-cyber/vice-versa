@@ -58,9 +58,3 @@ export function safeTag(t: unknown): string | undefined {
 export function nyDay(d = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
-
-/** Last month's name in New York, e.g. "November". */
-export function nyLastMonthName(d = new Date()): string {
-  const [y, m] = nyDay(d).split('-').map(Number);
-  return new Date(Date.UTC(y, m - 2, 15)).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
-}

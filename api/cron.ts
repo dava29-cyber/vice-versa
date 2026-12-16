@@ -3,8 +3,20 @@
 //                          and tells each couple what is on their calendar tomorrow
 //   /api/cron?job=monthly  on the 1st: tells everyone their monthly recap is ready
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { adminClient, nyDay, nyLastMonthName, pushToUser, serverConfigError } from './_lib/push.js';
+import { adminClient, nyDay, pushToUser, serverConfigError } from './_lib/push.js';
+import { cronText, langOf, type Lang } from './_lib/pushText.js';
 import { remindersFor, tomorrowOf, type PlanRow } from './_lib/calendar.js';
+
+type Admin = ReturnType<typeof adminClient>;
+type Member = { id: string; crew_id: string | null; locale?: string | null };
+
+/** Every player with a crew, and the language each one reads. Before the locale column exists, everyone reads English. */
+async function members(admin: Admin): Promise<Member[]> {
+  const withLocale = await admin.from('profiles').select('id, crew_id, locale');
+  if (!withLocale.error) return (withLocale.data ?? []) as Member[];
+  const plain = await admin.from('profiles').select('id, crew_id');
+  return (plain.data ?? []) as Member[];
+}
 
 function send(res: ServerResponse, status: number, data: unknown) {
   res.statusCode = status;
@@ -23,6 +35,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const { data: subs } = await admin.from('push_subscriptions').select('user_id');
   const players = [...new Set((subs ?? []).map((s) => s.user_id as string))];
   let sent = 0;
+  const people = await members(admin);
+  const langOfUser = new Map<string, Lang>(people.map((p) => [p.id, langOf(p.locale)]));
+  const langFor = (uid: string): Lang => langOfUser.get(uid) ?? 'en';
 
   if (job === 'daily') {
     const today = nyDay();
@@ -31,8 +46,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     for (const uid of players) {
       if (done.has(uid)) continue;
       sent += await pushToUser(admin, uid, {
-        title: 'End of the day 💸',
-        body: 'How much did you make and spend today? Log it in the Bank.',
+        ...cronText(langFor(uid)).daily,
         url: '/?tab=bank',
         tag: 'daily-money',
       });
@@ -40,18 +54,19 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     // tomorrow on the calendar, one push per person (the calendar must never stop the money reminder)
     try {
       const tomorrow = tomorrowOf(today);
-      const [{ data: crews }, { data: members }, { data: plans }] = await Promise.all([
+      const [{ data: crews }, { data: plans }] = await Promise.all([
         admin.from('crews').select('id, started_on'),
-        admin.from('profiles').select('id, crew_id').not('crew_id', 'is', null),
         admin.from('events').select('crew_id, title, day, at_time, yearly').or(`day.eq.${tomorrow},yearly.is.true`),
       ]);
       const subscribed = new Set(players);
       for (const c of crews ?? []) {
-        const lines = remindersFor(((plans ?? []) as (PlanRow & { crew_id: string })[]).filter((p) => p.crew_id === c.id), c.started_on as string | null, tomorrow);
-        if (!lines.length) continue;
-        for (const m of (members ?? []).filter((x) => x.crew_id === c.id && subscribed.has(x.id as string))) {
-          sent += await pushToUser(admin, m.id as string, {
-            title: 'Tomorrow 📅',
+        const ours = ((plans ?? []) as (PlanRow & { crew_id: string })[]).filter((p) => p.crew_id === c.id);
+        for (const m of people.filter((x) => x.crew_id === c.id && subscribed.has(x.id))) {
+          const lang = langFor(m.id);
+          const lines = remindersFor(ours, c.started_on as string | null, tomorrow, lang);
+          if (!lines.length) break; // the same plans for both of them, whatever the language
+          sent += await pushToUser(admin, m.id, {
+            title: cronText(lang).tomorrow,
             body: lines.join('\n'),
             url: '/?calendar',
             tag: `calendar-${tomorrow}`,
@@ -62,11 +77,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       console.error('calendar reminders failed', e);
     }
   } else if (job === 'monthly') {
-    const month = nyLastMonthName();
     for (const uid of players) {
       sent += await pushToUser(admin, uid, {
-        title: `${month} complete`,
-        body: `See how much you two saved in ${month}. Your monthly recap is ready.`,
+        ...cronText(langFor(uid)).monthly(),
         url: '/?tab=bank',
         tag: 'monthly-recap',
       });

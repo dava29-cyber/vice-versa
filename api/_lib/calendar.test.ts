@@ -18,6 +18,13 @@ describe('remindersFor', () => {
   });
 });
 
+describe('remindersFor in other languages', () => {
+  it('writes the anniversary and the times in the reader’s language, and the titles as written', () => {
+    const lines = remindersFor([e('Ужин', '2026-12-18', '20:00')], '2021-12-18', '2026-12-18', 'ru');
+    expect(lines).toEqual(['Ваша годовщина: 5 лет', 'Ужин · 20:00']);
+  });
+});
+
 describe('tomorrowOf', () => {
   it('rolls over months and years', () => {
     expect(tomorrowOf('2026-12-31')).toBe('2027-01-01');
