@@ -79,6 +79,14 @@ describe('labels and presets', () => {
     expect(whenLabel('2026-12-18', '20:00')).toBe('Fri, Dec 18, 8:00 PM');
     expect(whenLabel('2026-12-18', null)).toBe('Fri, Dec 18');
   });
+  it('says when in the reader\'s language, capitalized', async () => {
+    const { setLang } = await import('../i18n');
+    await setLang('ru');
+    expect(whenLabel('2026-12-18', '20:00')).toBe('Пт, 18 дек., 20:00');
+    await setLang('uk');
+    expect(whenLabel('2026-12-18', '08:05')).toBe('Пт, 18 груд., 08:05');
+    await setLang('en');
+  });
   it('turns an event into a mission preset', () => {
     const place: Place = { id: 'p1', crew_id: 'c1', user_id: A, name: 'Carbone', kind: 'food', lat: 40.7, lng: -74, address: '', created_at: '' };
     const p = missionPreset(ev({ at_time: '20:00', place_id: 'p1', title: 'Dinner at Carbone' }), [place]);

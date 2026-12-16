@@ -49,6 +49,12 @@ export function fmtClock(hhmm: string): string {
   const h12 = dateFmt({ hour: 'numeric' }).resolvedOptions().hour12;
   return dateFmt({ hour: h12 ? 'numeric' : '2-digit', minute: '2-digit' }).format(d);
 }
+/** Short weekday names Monday first: Mon…Sun · пн…вс. */
+export function fmtWeekdays(): string[] {
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => fmtDate(new Date(2026, 0, 5 + i, 12), { weekday: 'short' }));
+}
+/** First letter up: "пт, 18 дек." → "Пт, 18 дек." (English is already capitalized). */
+export const capFirst = (s: string) => s.charAt(0).toLocaleUpperCase(intl()) + s.slice(1);
 /** "December 2026" · "декабрь 2026" — month and year only (no "г." / "р."). */
 export function fmtMonthYear(d: Date | string, month: 'long' | 'short' = 'long'): string {
   const parts = dateFmt({ month, year: 'numeric' }).formatToParts(asDate(d));

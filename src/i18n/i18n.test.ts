@@ -115,3 +115,13 @@ describe('inLang', () => {
     expect(await inLang('zz', (t) => t.common.save)).toBe('Save');
   });
 });
+
+describe('weekday names', () => {
+  it('starts on Monday in every language', async () => {
+    const { fmtWeekdays } = await import('./format');
+    await setLang('en');
+    expect(fmtWeekdays()).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    await setLang('uk');
+    expect(fmtWeekdays()).toEqual(['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд']);
+  });
+});

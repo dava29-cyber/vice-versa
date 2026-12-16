@@ -1,6 +1,7 @@
 /** The couple's calendar: their events, live mission deadlines and the anniversary, day by day. */
 import type { NewMission } from '../backend/types';
 import type { CalEvent, Mission, Place, World } from './types';
+import { capFirst, fmtClock, fmtDate } from '../i18n/format';
 
 export type CalItem =
   | { kind: 'event'; event: CalEvent; time: string | null }
@@ -81,13 +82,10 @@ export function nextUp(world: World, today: string, withinDays = 30): { day: str
   return null;
 }
 
-/** "Fri, Dec 18, 8:00 PM" or "Fri, Dec 18". */
+/** "Fri, Dec 18, 8:00 PM" or "Fri, Dec 18" (Пт, 18 дек., 20:00), in the active language. */
 export function whenLabel(day: string, time: string | null): string {
-  const d = parse(day);
-  const date = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  if (!time) return date;
-  const [h, m] = time.split(':').map(Number);
-  return `${date}, ${h % 12 || 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`;
+  const date = capFirst(fmtDate(parse(day), { weekday: 'short', month: 'short', day: 'numeric' }));
+  return time ? `${date}, ${fmtClock(time)}` : date;
 }
 
 /** What the mission composer starts with when an event becomes a mission. */
