@@ -1,6 +1,6 @@
 import type { GameKind, GameMatch } from '../arcade/types';
 import type { SeaMove, Ship } from '../arcade/sea';
-import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot } from '../game/types';
+import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -16,6 +16,7 @@ export type NewMission = Omit<
 export type NewShopItem = Pick<ShopItem, 'title' | 'description' | 'price' | 'icon'>;
 export type NewMoney = Pick<MoneyEntry, 'day' | 'kind' | 'amount' | 'category' | 'note'>;
 export type NewPlace = Pick<Place, 'name' | 'kind' | 'lat' | 'lng' | 'address'>;
+export type NewEvent = Pick<CalEvent, 'title' | 'day' | 'at_time' | 'yearly' | 'place_id' | 'note'>;
 export type NewGift = Pick<Gift, 'recipient' | 'achievement_id' | 'text' | 'surprise'>;
 export type NewSavings = Pick<SavingsSnapshot, 'owner' | 'day' | 'balance' | 'note'>;
 
@@ -65,6 +66,10 @@ export interface Backend {
   addPlace(p: NewPlace): Promise<void>;
   updatePlace(id: string, patch: Partial<NewPlace>): Promise<void>;
   deletePlace(id: string): Promise<void>;
+  /** The couple's calendar: either partner adds, edits and deletes any event. Returns the new id. */
+  addEvent(e: NewEvent): Promise<string>;
+  updateEvent(id: string, patch: Partial<NewEvent>): Promise<void>;
+  deleteEvent(id: string): Promise<void>;
   /** Creates or replaces the gift for this recipient and achievement. */
   setGift(g: NewGift): Promise<void>;
   deleteGift(id: string): Promise<void>;
@@ -101,7 +106,7 @@ export interface Backend {
 
   savePushSubscription(sub: PushSubscriptionJSON): Promise<void>;
   /** Push notification to another player. Never throws. */
-  notify(to: string, title: string, body: string, url?: string): Promise<void>;
+  notify(to: string, title: string, body: string, url?: string, tag?: string): Promise<void>;
 
   /** Demo only: play as the other player (simulates the other phone). */
   switchPlayer?(): void;

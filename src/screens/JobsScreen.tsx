@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { CalendarView } from './CalendarView';
 import { useStore } from '../store';
 import { CAT } from '../game/categories';
 import { approverOf, isLocked, participantsOf } from '../game/missionFlow';
@@ -15,6 +16,9 @@ type Filter = 'mine' | 'sent' | 'history';
 export function JobsScreen() {
   const { world, session, openMission, openComposer } = useStore();
   const [filter, setFilter] = useState<Filter>('mine');
+  const [view, setView] = useState<'list' | 'calendar'>(() =>
+    (/[?&]calendar\b/.test(location.search) || localStorage.getItem('vv-jobs-view') === 'calendar' ? 'calendar' : 'list'));
+  const pickView = (v: 'list' | 'calendar') => { setView(v); localStorage.setItem('vv-jobs-view', v); };
   const uid = session?.userId ?? '';
   const now = Date.now();
   const ids = world ? playerIds(world) : [];
@@ -41,6 +45,11 @@ export function JobsScreen() {
         <h1 className="display">Jobs</h1>
         <button className="btn sm primary" onClick={() => openComposer()}><Icon name="plus" size={16} /> New</button>
       </div>
+      <div className="seg view-switch" role="tablist">
+        <button role="tab" aria-selected={view === 'list'} className={`seg-btn hud ${view === 'list' ? 'on' : ''}`} onClick={() => pickView('list')}><Icon name="jobs" size={16} /> List</button>
+        <button role="tab" aria-selected={view === 'calendar'} className={`seg-btn hud ${view === 'calendar' ? 'on' : ''}`} onClick={() => pickView('calendar')}><Icon name="calendar" size={16} /> Calendar</button>
+      </div>
+      {view === 'calendar' ? <CalendarView /> : <>
       <div className="seg">
         {(['mine', 'sent', 'history'] as Filter[]).map((f) => (
           <button key={f} className={`seg-btn hud ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>
@@ -65,6 +74,7 @@ export function JobsScreen() {
         <><div className="section-title">Mission log</div>
           <div className="col">{groups.history.length ? groups.history.map(card) : <Empty text="Completed missions will be logged here." />}</div></>
       )}
+      </>}
     </div>
   );
 }

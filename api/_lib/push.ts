@@ -50,6 +50,11 @@ export async function pushToUser(admin: SupabaseClient, userId: string, msg: Pus
 }
 
 /** Today's date in New York, YYYY-MM-DD. */
+/** A notification tag from a client: short letters, digits and - _ : . only, otherwise none. */
+export function safeTag(t: unknown): string | undefined {
+  return typeof t === 'string' && /^[\w:.-]{1,64}$/.test(t) ? t : undefined;
+}
+
 export function nyDay(d = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
