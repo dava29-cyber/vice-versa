@@ -603,6 +603,76 @@ do $$ declare n int; begin
   get diagnostics n = row_count; assert n = 0, 'the same reminder twice is skipped';
 end $$;
 
+-- ── finance 2.0: categories, budgets, bills, goals ──
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+create temp table fin_before as select count(*) as n, coalesce(sum(amount), 0) as total from public.money_entries;
+do $$ begin assert not exists (select 1 from public.money_entries where scope <> 'personal'), 'old entries stay personal'; end $$;
+insert into public.money_entries (crew_id, user_id, day, kind, amount, category, scope) values ((select id from code_holder), auth.uid(), '2026-12-10', 'spent', 80, 'groceries', 'shared');
+select pg_temp.refused($$insert into public.money_entries (crew_id, user_id, day, kind, amount, scope) values ((select id from code_holder), auth.uid(), '2026-12-10', 'spent', 1, 'ours')$$, 'unknown scope');
+-- own categories: either of us adds and renames, nobody deletes, labels stay unique
+insert into public.money_categories (crew_id, user_id, kind, label, icon) values ((select id from code_holder), auth.uid(), 'spent', 'Cat food', 'heart');
+select pg_temp.refused($$insert into public.money_categories (crew_id, user_id, kind, label) values ((select id from code_holder), auth.uid(), 'spent', ' cat FOOD ')$$, 'same label twice');
+select pg_temp.refused($$insert into public.money_categories (crew_id, user_id, kind, label) values ((select id from code_holder), auth.uid(), 'spent', '')$$, 'empty label');
+-- budgets: shared and my own
+insert into public.budgets (crew_id, user_id, owner, category, amount) values ((select id from code_holder), auth.uid(), null, 'groceries', 600);
+insert into public.budgets (crew_id, user_id, owner, category, amount) values ((select id from code_holder), auth.uid(), auth.uid(), null, 900);
+select pg_temp.refused($$insert into public.budgets (crew_id, user_id, owner, category, amount) values ((select id from code_holder), auth.uid(), null, 'groceries', 700)$$, 'second shared groceries budget');
+select pg_temp.refused($$insert into public.budgets (crew_id, user_id, owner, category, amount) values ((select id from code_holder), auth.uid(), '22222222-2222-2222-2222-222222222222', null, 100)$$, 'a budget for my partner');
+select pg_temp.refused($$insert into public.budgets (crew_id, user_id, owner, category, amount) values ((select id from code_holder), auth.uid(), null, 'fun', 0)$$, 'zero budget');
+-- bills: rent on the 31st, shared; a gym membership of my own
+insert into public.recurring (crew_id, user_id, owner, kind, name, amount, category, cadence, first_due) values
+  ((select id from code_holder), auth.uid(), null, 'spent', 'Rent', 2400, 'rent', 'monthly', '2027-01-31'),
+  ((select id from code_holder), auth.uid(), auth.uid(), 'spent', 'Gym', 45, 'fun', 'monthly', '2027-01-05');
+select pg_temp.refused($$insert into public.recurring (crew_id, user_id, owner, kind, name, amount, cadence, first_due, paid_through) values ((select id from code_holder), auth.uid(), null, 'spent', 'x', 1, 'monthly', '2027-01-01', '2027-06-01')$$, 'set paid_through by hand');
+select pg_temp.refused($$update public.recurring set paid_through = '2030-01-01' where name = 'Rent'$$, 'move paid_through by hand');
+select pg_temp.refused($$insert into public.recurring (crew_id, user_id, owner, kind, name, amount, cadence, first_due) values ((select id from code_holder), auth.uid(), null, 'spent', 'x', 1, 'daily', '2027-01-01')$$, 'unknown cadence');
+do $$ begin assert public.recurring_due('2027-01-31', 'monthly', 1) = '2027-02-28' and public.recurring_due('2027-01-31', 'monthly', 2) = '2027-03-31'
+  and public.recurring_due('2027-01-05', 'weekly', 2) = '2027-01-19' and public.recurring_due('2028-02-29', 'yearly', 1) = '2029-02-28', 'due dates'; end $$;
+-- pay January (a bit more than planned), cannot pay it twice, cannot jump March over February
+select public.settle_recurring((select id from public.recurring where name = 'Rent'), '2027-01-31', 2410.5, '2027-01-30', '');
+do $$ begin assert (select count(*) from public.money_entries where recurring_id is not null and due_day = '2027-01-31' and amount = 2410.50
+  and scope = 'shared' and kind = 'spent' and category = 'rent' and note = 'Rent' and day = '2027-01-30' and user_id = auth.uid()) = 1, 'rent paid as a real shared entry'; end $$;
+select pg_temp.refused($$select public.settle_recurring((select id from public.recurring where name = 'Rent'), '2027-01-31', 2400)$$, 'pay the same due date twice');
+select pg_temp.refused($$select public.settle_recurring((select id from public.recurring where name = 'Rent'), '2027-03-31', 2400)$$, 'jump over February');
+select pg_temp.refused($$insert into public.money_entries (crew_id, user_id, day, kind, amount, recurring_id, due_day) values ((select id from code_holder), auth.uid(), '2027-01-31', 'spent', 1, (select id from public.recurring where name = 'Rent'), '2027-01-31')$$, 'a second entry for a settled due date');
+-- Sam skips February of the shared rent, then pays March
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select public.settle_recurring((select id from public.recurring where name = 'Rent'), '2027-02-28')) is null, 'skip makes no entry'; end $$;
+do $$ begin assert (select paid_through from public.recurring where name = 'Rent') = '2027-02-28', 'February closed'; end $$;
+select public.settle_recurring((select id from public.recurring where name = 'Rent'), '2027-03-31', 2400, '2027-03-31', 'March rent');
+do $$ begin assert (select user_id from public.money_entries where due_day = '2027-03-31') = auth.uid(), 'Sam paid March'; end $$;
+-- but never Alex's own gym, and never Alex's own budget
+select pg_temp.refused($$select public.settle_recurring((select id from public.recurring where name = 'Gym'), '2027-01-05', 45)$$, 'settle partner''s own bill');
+select pg_temp.untouched($$update public.budgets set amount = 1 where owner is not null$$, 'edit partner''s own budget');
+select pg_temp.untouched($$delete from public.recurring where name = 'Gym'$$, 'delete partner''s own bill');
+update public.budgets set amount = 650 where owner is null and category = 'groceries';
+do $$ begin assert (select amount from public.budgets where owner is null) = 650, 'Sam edits the shared budget'; end $$;
+update public.money_categories set label = 'Pet food' where label = 'Cat food';
+select pg_temp.untouched($$delete from public.money_categories$$, 'categories are archived, not deleted');
+-- goals: shared, put money aside; my own goal stays mine
+insert into public.savings_goals (crew_id, user_id, owner, title, target, target_day) values ((select id from code_holder), auth.uid(), null, 'Japan', 8000, '2027-10-01');
+insert into public.goal_moves (crew_id, goal_id, user_id, day, amount) values ((select id from code_holder), (select id from public.savings_goals where title = 'Japan'), auth.uid(), '2026-12-01', 500);
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.goal_moves (crew_id, goal_id, user_id, day, amount) values ((select id from code_holder), (select id from public.savings_goals where title = 'Japan'), auth.uid(), '2026-12-15', 300);
+insert into public.savings_goals (crew_id, user_id, owner, title, target, tracks) values ((select id from code_holder), auth.uid(), auth.uid(), 'New laptop', 2000, 'account');
+select pg_temp.refused($$insert into public.savings_goals (crew_id, user_id, title, target, tracks) values ((select id from code_holder), auth.uid(), 'x', 10, 'stocks')$$, 'unknown way to track');
+select pg_temp.refused($$insert into public.goal_moves (crew_id, goal_id, user_id, day, amount) values ((select id from code_holder), (select id from public.savings_goals where title = 'Japan'), auth.uid(), '2026-12-15', 0)$$, 'zero move');
+select pg_temp.untouched($$update public.goal_moves set amount = 1 where user_id <> auth.uid()$$, 'edit partner''s move');
+do $$ begin assert (select sum(amount) from public.goal_moves) = 800, 'both put money aside'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.refused($$insert into public.goal_moves (crew_id, goal_id, user_id, day, amount) values ((select id from code_holder), (select id from public.savings_goals where title = 'New laptop'), auth.uid(), '2026-12-15', 10)$$, 'put money into partner''s own goal');
+select pg_temp.untouched($$update public.savings_goals set target = 1 where owner is not null$$, 'edit partner''s own goal');
+-- outsiders see and settle nothing
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.budgets) + (select count(*) from public.recurring) + (select count(*) from public.savings_goals)
+  + (select count(*) from public.goal_moves) + (select count(*) from public.money_categories) = 0, 'intruder sees no finances'; end $$;
+select pg_temp.refused($$select public.settle_recurring((select id from public.recurring limit 1), '2027-04-30', 1)$$, 'intruder settles a bill');
+reset role;
+select pg_temp.refused($$select public.settle_recurring('00000000-0000-0000-0000-000000000000', '2027-04-30', 1)$$, 'no bill');
+do $$ begin assert (select count(*) from public.money_entries where recurring_id is null and due_day is null) >= (select n from fin_before), 'old entries untouched'; end $$;
+set role authenticated;
+
 -- ── privacy: delete my account ──
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
@@ -636,6 +706,6 @@ select public.delete_my_account();
 reset role;
 do $$ begin assert not exists (select 1 from public.crews where id = (select id from code_holder)), 'the last one out closes the couple'; end $$;
 do $$ begin assert exists (select 1 from auth.users where id = '33333333-3333-3333-3333-333333333333'), 'nobody else touched'; end $$;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 14, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 19, 'realtime tables'; end $$;
 do $$ begin assert (select not pubdelete and pubinsert and pubupdate from pg_publication where pubname = 'supabase_realtime'), 'realtime never broadcasts deletes'; end $$;
 select 'ALL SQL TESTS PASSED' as result;
