@@ -213,6 +213,22 @@ create table if not exists public.game_secrets (
   primary key (match_id, player)
 );
 
+-- The couple's calendar: plans, trips, birthdays. Both partners add, edit and delete.
+create table if not exists public.events (
+  id uuid primary key default gen_random_uuid(),
+  crew_id uuid not null references public.crews(id) on delete cascade,
+  created_by uuid not null references public.profiles(id) on delete cascade,
+  title text not null check (char_length(btrim(title)) between 1 and 80),
+  day date not null,
+  at_time text check (at_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  yearly boolean not null default false,
+  place_id uuid references public.places(id) on delete set null,
+  note text not null default '' check (char_length(note) <= 300),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists events_crew_day on public.events (crew_id, day);
+
 -- The text of a surprise gift. Only the giver can read it until the gift unlocks.
 create table if not exists public.gift_secrets (
   gift_id uuid primary key references public.gifts(id) on delete cascade deferrable initially deferred,
@@ -243,6 +259,9 @@ begin new.updated_at = now(); return new; end $$;
 
 drop trigger if exists missions_touch on public.missions;
 create trigger missions_touch before update on public.missions
+  for each row execute function public.touch_updated_at();
+drop trigger if exists events_touch on public.events;
+create trigger events_touch before update on public.events
   for each row execute function public.touch_updated_at();
 
 -- New sign-up → profile row (name comes from sign-up metadata).
@@ -386,6 +405,21 @@ drop policy if exists game_secrets_read on public.game_secrets;
 create policy game_secrets_read on public.game_secrets for select to authenticated using (
   player = auth.uid()
   or exists (select 1 from public.game_matches m where m.id = match_id and m.crew_id = public.my_crew() and m.status = 'done'));
+alter table public.events enable row level security;
+drop policy if exists events_read on public.events;
+create policy events_read on public.events for select to authenticated using (crew_id = public.my_crew());
+drop policy if exists events_insert on public.events;
+create policy events_insert on public.events for insert to authenticated with check (
+  crew_id = public.my_crew() and created_by = auth.uid()
+  and (place_id is null or exists (select 1 from public.places p where p.id = place_id and p.crew_id = public.my_crew())));
+drop policy if exists events_update on public.events;
+create policy events_update on public.events for update to authenticated using (crew_id = public.my_crew()) with check (
+  crew_id = public.my_crew()
+  and (place_id is null or exists (select 1 from public.places p where p.id = place_id and p.crew_id = public.my_crew())));
+drop policy if exists events_delete on public.events;
+create policy events_delete on public.events for delete to authenticated using (crew_id = public.my_crew());
+revoke all on public.events from anon;
+
 -- games change only through the game functions below
 revoke insert, update, delete on public.game_matches, public.game_secrets from authenticated, anon;
 
@@ -1244,7 +1278,7 @@ create policy photos_crew_delete on storage.objects for delete to authenticated
 do $$
 declare t text;
 begin
-  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots','room_items','game_matches'] loop
+  foreach t in array array['crews','profiles','missions','shop_items','purchases','daily_completions','money_entries','places','gifts','savings_snapshots','room_items','game_matches','events'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

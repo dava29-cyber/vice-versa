@@ -197,6 +197,45 @@ select pg_temp.refused($$update public.money_entries set amount = 0 where user_i
 update public.money_entries set amount = 1250.50, day = '2026-12-01' where user_id = auth.uid();
 do $$ begin assert (select savings_goal_label from public.crews) = 'Japan trip', 'savings goal saved'; end $$;
 
+-- ── calendar: both partners plan, outsiders see nothing ──
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'Carbone', 'food', 40.72, -74.0);
+insert into public.events (crew_id, created_by, title, day, at_time, place_id)
+  values ((select id from code_holder), auth.uid(), 'Dinner at Carbone', '2026-12-18', '20:00', (select id from public.places where name = 'Carbone'));
+insert into public.events (crew_id, created_by, title, day, yearly) values ((select id from code_holder), auth.uid(), 'Sam''s birthday', '1996-02-29', true);
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day) values ((select id from code_holder), '22222222-2222-2222-2222-222222222222', 'x', '2026-12-18')$$, 'an event in the partner''s name');
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day) values ((select id from code_holder), auth.uid(), '   ', '2026-12-18')$$, 'an empty title');
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day) values ((select id from code_holder), auth.uid(), repeat('x', 81), '2026-12-18')$$, 'an 81-character title');
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day, at_time) values ((select id from code_holder), auth.uid(), 'x', '2026-12-18', '25:00')$$, 'hour 25');
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day, at_time) values ((select id from code_holder), auth.uid(), 'x', '2026-12-18', '8pm')$$, 'a time that is not HH:MM');
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day, note) values ((select id from code_holder), auth.uid(), 'x', '2026-12-18', repeat('n', 301))$$, 'a 301-character note');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from public.events) = 2, 'the partner sees both events'; end $$;
+do $$ declare n int; begin
+  update public.events set title = 'Dinner at Carbone!', at_time = '20:30' where title = 'Dinner at Carbone'; get diagnostics n = row_count;
+  assert n = 1, 'the partner edits an event';
+end $$;
+-- another couple, with a place of their own
+reset role;
+insert into auth.users values ('55555555-5555-5555-5555-555555555555', '{"name":"Neighbour"}');
+set role authenticated;
+set request.jwt.claim.sub = '55555555-5555-5555-5555-555555555555';
+create temp table other_crew as select id from public.create_crew('Next Door', '2020-01-01');
+insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from other_crew), auth.uid(), 'Their place', 'home', 1, 1);
+create temp table other_place as select id from public.places;
+do $$ begin assert (select count(*) from public.events) = 0, 'another couple sees none of our events'; end $$;
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day) values ((select id from code_holder), auth.uid(), 'x', '2026-12-18')$$, 'another couple writes into our calendar');
+select pg_temp.untouched($$update public.events set title = 'x'$$, 'another couple edits our events');
+select pg_temp.untouched($$delete from public.events$$, 'another couple deletes our events');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.refused($$insert into public.events (crew_id, created_by, title, day, place_id) values ((select id from code_holder), auth.uid(), 'x', '2026-12-18', (select id from other_place))$$, 'a place of another couple');
+select pg_temp.refused($$update public.events set place_id = (select id from other_place) where yearly$$, 'moving an event to another couple''s place');
+delete from public.places where name = 'Carbone';
+do $$ begin assert (select place_id from public.events where not yearly) is null and (select count(*) from public.events) = 2, 'deleting the place keeps the event'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+delete from public.events where yearly;
+do $$ begin assert (select count(*) from public.events) = 1, 'the partner deletes an event'; end $$;
+
 -- ── gifts: set by the giver, opened by the server, surprise text sealed until then ──
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select pg_temp.refused($$insert into public.gifts (crew_id, giver, recipient, achievement_id, text) values ((select id from code_holder), auth.uid(), '22222222-2222-2222-2222-222222222222', 'ten', 'x')$$, 'insert a gift directly');
@@ -476,7 +515,7 @@ set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 do $$ begin assert (select count(*) from public.missions) + (select count(*) from public.places) + (select count(*) from public.gifts)
   + (select count(*) from public.savings_snapshots) + (select count(*) from public.money_entries) + (select count(*) from public.purchases)
   + (select count(*) from public.shop_items) + (select count(*) from public.daily_completions) + (select count(*) from public.mission_secrets)
-  + (select count(*) from public.gift_secrets) + (select count(*) from storage.objects) + (select count(*) from public.room_items) + (select count(*) from public.game_matches) + (select count(*) from public.game_secrets) = 0, 'outsider sees none'; end $$;
+  + (select count(*) from public.gift_secrets) + (select count(*) from storage.objects) + (select count(*) from public.room_items) + (select count(*) from public.game_matches) + (select count(*) from public.game_secrets) + (select count(*) from public.events) = 0, 'outsider sees none'; end $$;
 select pg_temp.refused($$insert into public.places (crew_id, user_id, name, kind, lat, lng) values ((select id from code_holder), auth.uid(), 'x', 'work', 1, 1)$$, 'outsider writes a place');
 select pg_temp.refused($$select public.buy_item((select id from shop_items limit 1))$$, 'outsider buys');
 select pg_temp.refused($$select public.reveal_mission('00000000-0000-0000-0000-000000000000')$$, 'outsider reveals');
@@ -488,6 +527,7 @@ select pg_temp.refused($$select public.buy_room_item('rug_neon')$$, 'anonymous b
 select pg_temp.refused($$select public.game_invite('sea')$$, 'anonymous starts a game');
 select pg_temp.refused($$select * from public.game_secrets$$, 'anonymous reads fleets');
 select pg_temp.refused($$select * from public.missions$$, 'anonymous reads');
+select pg_temp.refused($$select * from public.events$$, 'anonymous reads the calendar');
 reset role;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 12, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 13, 'realtime tables'; end $$;
 select 'ALL SQL TESTS PASSED' as result;
