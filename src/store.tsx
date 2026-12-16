@@ -15,7 +15,7 @@ import { distanceM, type LatLng } from './lib/geo';
 import { sfx } from './lib/sound';
 import { monthKey, prevMonth } from './game/money';
 import { markBusy } from './lib/updateGate';
-import { fill, inLang, lang, pushText, setLang, takePendingLang, tr, type Dict } from './i18n';
+import { fill, inLang, lang, pushText, setLang, takePendingLang, tr, useLang, type Dict } from './i18n';
 import { fmtMoney } from './i18n/format';
 
 /** Does this world hold a row with this id? (Realtime deletes arrive for every couple, with only an id.) */
@@ -115,6 +115,8 @@ const levelKey = (uid: string) => `vv-level-${uid}`;
 const recapKey = (uid: string) => `vv-recap-${uid}`;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  // a new language re-renders every screen, including texts read with tr() outside a useT() component
+  useLang();
   const [phase, setPhase] = useState<Phase>('boot');
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [session, setSession] = useState<Session | null>(null);

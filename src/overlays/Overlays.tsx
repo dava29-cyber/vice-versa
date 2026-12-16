@@ -10,6 +10,8 @@ import { Photo } from '../components/Photo';
 import { sfx } from '../lib/sound';
 import { categoryLabel, formatMoney, monthLabel, monthSummary } from '../game/money';
 import { monthSavings } from '../game/savings';
+import { fill, plural, useT } from '../i18n';
+import { fmtNum, fmtShortDay } from '../i18n/format';
 
 function useCountUp(target: number, ms = 1200, delay = 600) {
   const [v, setV] = useState(0);
@@ -46,6 +48,7 @@ function OverlayView({ o }: { o: Overlay }) {
 }
 
 function Incoming({ o }: { o: Extract<Overlay, { kind: 'incoming' }> }) {
+  const t = useT();
   const { world, session, dismissOverlay, openMission, act } = useStore();
   const m = world?.missions.find((x) => x.id === o.mission.id) ?? o.mission;
   const from = world?.profiles.find((p) => p.id === m.created_by) ?? null;
@@ -54,28 +57,29 @@ function Incoming({ o }: { o: Extract<Overlay, { kind: 'incoming' }> }) {
   return (
     <div className="ov ov-incoming" style={{ ['--c' as string]: c.color }}>
       <div className="ov-incoming-glow" />
-      <div className="hud ov-kicker">Incoming mission</div>
+      <div className="hud ov-kicker">{t.overlay.incoming}</div>
       <div className="caller">
         <span className="ring r1" /><span className="ring r2" /><span className="ring r3" />
         <Avatar p={from} size={120} />
       </div>
-      <div className="hud dim" style={{ fontSize: 16 }}>{from?.name} is calling…</div>
-      <div className="display ov-incoming-title">{locked ? 'Classified' : m.title}</div>
+      <div className="hud dim" style={{ fontSize: 16 }}>{fill(t.overlay.calling, { name: from?.name ?? '' })}</div>
+      <div className="display ov-incoming-title">{locked ? t.overlay.classified : m.title}</div>
       <div className="row hud" style={{ gap: 12, justifyContent: 'center' }}>
-        <span style={{ color: c.color }}><Icon name={locked ? 'lock' : c.icon} size={15} /> {m.assignee === null ? 'Co-op' : c.label}</span>
+        <span style={{ color: c.color }}><Icon name={locked ? 'lock' : c.icon} size={15} /> {m.assignee === null ? t.overlay.coop : c.label}</span>
         <span style={{ color: 'var(--gold)' }}>+{m.xp_reward} XP</span>
         <span className="cash">+{formatCash(m.cash_reward)}</span>
       </div>
       <div className="call-buttons">
-        <button className="call-btn decline" onClick={async () => { if (!(await confirmAsk({ title: 'Turn down this mission?', body: 'Your partner will be told.', ok: 'Turn down' }))) return; dismissOverlay(); void act(m, 'decline'); }}><Icon name="x" size={30} /><span className="hud">Decline</span></button>
-        <button className="call-btn view" onClick={() => { dismissOverlay(); openMission(m.id); }}><Icon name="eye" size={28} /><span className="hud">Briefing</span></button>
-        <button className="call-btn accept" onClick={() => { dismissOverlay(); void act(m, 'accept'); }}><Icon name="check" size={30} /><span className="hud">Accept</span></button>
+        <button className="call-btn decline" onClick={async () => { if (!(await confirmAsk({ title: t.mission.declineTitle, body: t.mission.partnerTold, ok: t.mission.declineOk }))) return; dismissOverlay(); void act(m, 'decline'); }}><Icon name="x" size={30} /><span className="hud">{t.mission.decline}</span></button>
+        <button className="call-btn view" onClick={() => { dismissOverlay(); openMission(m.id); }}><Icon name="eye" size={28} /><span className="hud">{t.overlay.briefing}</span></button>
+        <button className="call-btn accept" onClick={() => { dismissOverlay(); void act(m, 'accept'); }}><Icon name="check" size={30} /><span className="hud">{t.mission.accept}</span></button>
       </div>
     </div>
   );
 }
 
 function Passed({ o }: { o: Extract<Overlay, { kind: 'passed' }> }) {
+  const t = useT();
   const { dismissOverlay } = useStore();
   const m = o.mission;
   const xp = useCountUp(m.xp_reward);
@@ -86,51 +90,54 @@ function Passed({ o }: { o: Extract<Overlay, { kind: 'passed' }> }) {
       <div className="letterbox top" /><div className="letterbox bottom" />
       {m.proof_path && <div className="ov-bg-photo"><Photo path={m.proof_path} /></div>}
       <div className="ov-center">
-        <div className="display passed-title">Mission<br />Passed</div>
+        <div className="display passed-title">{t.overlay.passed.split('<br>').map((w, i) => <span key={i}>{i > 0 && <br />}{w}</span>)}</div>
         <div className="passed-sub hud">{m.title}</div>
         <div className="passed-rewards">
           <div className="display" style={{ color: 'var(--gold)' }}>+{xp} XP</div>
           <div className="display cash">+{formatCash(cash)}</div>
         </div>
         {m.reward_text && <div className="passed-bonus hud"><Icon name="gift" size={16} /> {m.reward_text}</div>}
-        <div className="hud mute tap-hint">Tap to continue</div>
+        <div className="hud mute tap-hint">{t.overlay.tapContinue}</div>
       </div>
     </div>
   );
 }
 
 function Failed({ o }: { o: Extract<Overlay, { kind: 'failed' }> }) {
+  const t = useT();
   const { dismissOverlay } = useStore();
   useEffect(() => { sfx.failed(); }, []);
   return (
     <div className="ov ov-cinema failed" onClick={dismissOverlay}>
       <div className="letterbox top" /><div className="letterbox bottom" />
       <div className="ov-center">
-        <div className="display failed-title">Mission Failed</div>
+        <div className="display failed-title">{t.overlay.failed}</div>
         <div className="passed-sub hud">{o.mission.title}</div>
-        <div className="hud dim" style={{ marginTop: 10 }}>The clock ran out.</div>
-        <div className="hud mute tap-hint">Tap to continue</div>
+        <div className="hud dim" style={{ marginTop: 10 }}>{t.overlay.clockRanOut}</div>
+        <div className="hud mute tap-hint">{t.overlay.tapContinue}</div>
       </div>
     </div>
   );
 }
 
 function LevelUp({ level }: { level: number }) {
+  const t = useT();
   const { dismissOverlay } = useStore();
   useEffect(() => { sfx.levelUp(); }, []);
   return (
     <div className="ov ov-cinema levelup" onClick={dismissOverlay}>
       <div className="ov-center">
-        <div className="hud" style={{ letterSpacing: '0.4em', color: 'var(--gold)' }}>Rank up</div>
+        <div className="hud" style={{ letterSpacing: '0.4em', color: 'var(--gold)' }}>{t.overlay.rankUp}</div>
         <div className="display levelup-num sunset-text">{level}</div>
         <div className="display" style={{ fontSize: 34 }}>{rankTitle(level)}</div>
-        <div className="hud mute tap-hint">Tap to continue</div>
+        <div className="hud mute tap-hint">{t.overlay.tapContinue}</div>
       </div>
     </div>
   );
 }
 
 function GiftUnlocked({ o }: { o: Extract<Overlay, { kind: 'gift' }> }) {
+  const t = useT();
   const { world, dismissOverlay, setTab } = useStore();
   const from = world?.profiles.find((p) => p.id === o.gift.giver) ?? null;
   useEffect(() => { sfx.levelUp(); }, []);
@@ -138,13 +145,13 @@ function GiftUnlocked({ o }: { o: Extract<Overlay, { kind: 'gift' }> }) {
     <div className="ov ov-cinema ov-gift" onClick={dismissOverlay}>
       <div className="ov-center" onClick={(e) => e.stopPropagation()}>
         <div className="gift-burst"><Icon name="gift" size={64} /></div>
-        <div className="hud" style={{ letterSpacing: '0.4em', color: 'var(--gold)' }}>Gift unlocked</div>
+        <div className="hud" style={{ letterSpacing: '0.4em', color: 'var(--gold)' }}>{t.overlay.giftUnlocked}</div>
         <div className="hud dim" style={{ marginTop: 6 }}>{o.achievement}</div>
         <div className="display gift-text">{o.gift.text}</div>
-        <div className="row hud dim" style={{ gap: 8, justifyContent: 'center' }}><Avatar p={from} size={26} /> From {from?.name ?? 'your partner'}</div>
+        <div className="row hud dim" style={{ gap: 8, justifyContent: 'center' }}><Avatar p={from} size={26} /> {from ? fill(t.overlay.fromName, { name: from.name }) : t.overlay.fromPartner}</div>
         <div className="row" style={{ gap: 10, marginTop: 20, justifyContent: 'center' }}>
-          <button className="btn ghost" onClick={() => { dismissOverlay(); setTab('phone'); }}>See vouchers</button>
-          <button className="btn primary" onClick={dismissOverlay}>Continue</button>
+          <button className="btn ghost" onClick={() => { dismissOverlay(); setTab('phone'); }}>{t.overlay.seeVouchers}</button>
+          <button className="btn primary" onClick={dismissOverlay}>{t.overlay.continue}</button>
         </div>
       </div>
     </div>
@@ -152,6 +159,7 @@ function GiftUnlocked({ o }: { o: Extract<Overlay, { kind: 'gift' }> }) {
 }
 
 function MonthRecap({ month }: { month: string }) {
+  const t = useT();
   const { world, dismissOverlay } = useStore();
   const sm = world ? monthSummary(world, month) : null;
   const saved = useCountUp(Math.round(Math.abs(sm?.saved ?? 0)), 1400, 700);
@@ -164,43 +172,43 @@ function MonthRecap({ month }: { month: string }) {
   return (
     <div className="ov ov-cinema recap" onClick={dismissOverlay}>
       <div className="ov-center recap-inner" onClick={(e) => e.stopPropagation()}>
-        <div className="hud recap-kicker">Month complete</div>
+        <div className="hud recap-kicker">{t.overlay.monthComplete}</div>
         <div className="display recap-month">{monthLabel(month, 'long')}</div>
-        <div className="label" style={{ marginTop: 14 }}>{sm.saved >= 0 ? 'Left over this month' : 'You overspent by'}</div>
-        <div className="display recap-saved">{sm.saved < 0 ? '−' : ''}${saved.toLocaleString('en-US')}</div>
+        <div className="label" style={{ marginTop: 14 }}>{sm.saved >= 0 ? t.overlay.leftOver : t.overlay.overspent}</div>
+        <div className="display recap-saved">{sm.saved < 0 ? '−' : ''}{formatMoney(saved)}</div>
         {sm.goal != null && (
           <div className={`recap-goal hud ${sm.goalMet ? 'met' : ''}`}>
-            <Icon name={sm.goalMet ? 'trophy' : 'target'} size={15} /> {sm.goalMet ? `Goal of ${formatMoney(sm.goal)} smashed` : `${formatMoney(sm.goal - sm.saved)} short of the ${formatMoney(sm.goal)} goal`}
+            <Icon name={sm.goalMet ? 'trophy' : 'target'} size={15} /> {sm.goalMet ? fill(t.overlay.goalSmashed, { goal: formatMoney(sm.goal) }) : fill(t.overlay.goalShort, { amt: formatMoney(sm.goal - sm.saved), goal: formatMoney(sm.goal) })}
           </div>
         )}
         <div className="recap-grid">
-          <div><div className="label">Made</div><div className="hud recap-num tnum">{formatMoney(sm.made)}</div></div>
-          <div><div className="label">Spent</div><div className="hud recap-num tnum">{formatMoney(sm.spent)}</div></div>
-          <div><div className="label">Kept</div><div className="hud recap-num">{Math.round(sm.savingsRate * 100)}%</div></div>
+          <div><div className="label">{t.overlay.made}</div><div className="hud recap-num tnum">{formatMoney(sm.made)}</div></div>
+          <div><div className="label">{t.overlay.spent}</div><div className="hud recap-num tnum">{formatMoney(sm.spent)}</div></div>
+          <div><div className="label">{t.overlay.kept}</div><div className="hud recap-num">{fmtNum(sm.savingsRate, { style: 'percent', maximumFractionDigits: 0 })}</div></div>
         </div>
         <div className="recap-people">
-          {people.map(({ p, t }) => (
+          {people.map(({ p, t: u }) => (
             <div key={p.id} className="recap-person">
               <Avatar p={p} size={34} />
               <div className="hud" style={{ fontSize: 15 }}>{p.name}</div>
-              <div className="hud dim tnum" style={{ fontSize: 13 }}>+{formatMoney(t.made)} / −{formatMoney(t.spent)}</div>
+              <div className="hud dim tnum" style={{ fontSize: 13 }}>+{formatMoney(u.made)} / −{formatMoney(u.spent)}</div>
             </div>
           ))}
         </div>
         <div className="recap-facts">
           {sv && (
-            <div className="recap-savings"><Icon name="piggy" size={15} /> Savings: {formatMoney(sv.end)}{' '}
-              {sv.growth != null ? `(${sv.growth >= 0 ? '+' : '−'}${formatMoney(Math.abs(sv.growth))} this month)`
-                : sv.updatedThisMonth ? '(starting balance)'
-                : `(last updated ${new Date(sv.lastUpdate + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`}
+            <div className="recap-savings"><Icon name="piggy" size={15} /> {fill(t.overlay.savings, { amt: formatMoney(sv.end) })}{' '}
+              {sv.growth != null ? fill(t.overlay.growth, { amt: `${sv.growth >= 0 ? '+' : '−'}${formatMoney(Math.abs(sv.growth))}` })
+                : sv.updatedThisMonth ? t.overlay.startingBalance
+                : fill(t.overlay.lastUpdated, { date: fmtShortDay(sv.lastUpdate + 'T12:00') })}
             </div>
           )}
-          {hadPrevious && <div><Icon name="stats" size={15} /> {diff >= 0 ? `${formatMoney(diff)} more left over than last month` : `${formatMoney(-diff)} less left over than last month`}</div>}
-          {sm.topSpend && <div><Icon name="cash" size={15} /> Biggest spend: {categoryLabel('spent', sm.topSpend.category)} ({formatMoney(sm.topSpend.amount)})</div>}
-          {sm.bestDay && sm.bestDay.saved > 0 && <div><Icon name="star" size={15} /> Best day: {new Date(sm.bestDay.day + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} (+{formatMoney(sm.bestDay.saved)})</div>}
-          <div><Icon name="target" size={15} /> {sm.missionsPassed} missions passed · {sm.daysLogged} days logged</div>
+          {hadPrevious && <div><Icon name="stats" size={15} /> {diff >= 0 ? fill(t.overlay.moreLeft, { amt: formatMoney(diff) }) : fill(t.overlay.lessLeft, { amt: formatMoney(-diff) })}</div>}
+          {sm.topSpend && <div><Icon name="cash" size={15} /> {fill(t.overlay.biggestSpend, { cat: categoryLabel('spent', sm.topSpend.category), amt: formatMoney(sm.topSpend.amount) })}</div>}
+          {sm.bestDay && sm.bestDay.saved > 0 && <div><Icon name="star" size={15} /> {fill(t.overlay.bestDay, { date: fmtShortDay(sm.bestDay.day + 'T12:00'), amt: formatMoney(sm.bestDay.saved) })}</div>}
+          <div><Icon name="target" size={15} /> {plural(t.overlay.missionsPassed, sm.missionsPassed)} · {plural(t.overlay.daysLogged, sm.daysLogged)}</div>
         </div>
-        <button className="btn primary" style={{ marginTop: 20 }} onClick={dismissOverlay}>Continue</button>
+        <button className="btn primary" style={{ marginTop: 20 }} onClick={dismissOverlay}>{t.overlay.continue}</button>
       </div>
     </div>
   );

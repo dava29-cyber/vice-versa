@@ -6,6 +6,8 @@ import { sfx } from '../lib/sound';
 import { isIos, isStandalone } from '../lib/push';
 import { CoverHeart } from '../art/PixelHeart';
 import { friendlyError } from '../lib/errors';
+import { LanguagePicker } from '../components/LanguagePicker';
+import { markPendingLang, setLang, tr, useT } from '../i18n';
 
 export function Logo({ size = 64 }: { size?: number }) {
   return (
@@ -16,16 +18,10 @@ export function Logo({ size = 64 }: { size?: number }) {
   );
 }
 
-const TIPS = [
-  'Tip: secret missions stay hidden until your partner reaches the marker.',
-  'Tip: stock your Reward Shop. Mission cash is only fun if there is something to spend it on.',
-  'Tip: co-op heists pay out to both of you.',
-  'Tip: wanted stars climb as a deadline gets closer.',
-  'Tip: tap the dice in the Mission Planner when you need an idea.',
-];
 
 export function Boot() {
-  const tip = TIPS[Math.floor(Date.now() / 10000) % TIPS.length];
+  const tips = tr().onboarding.tips;
+  const tip = tips[Math.floor(Date.now() / 10000) % tips.length];
   return (
     <div className="boot">
       <div className="boot-sun" />
@@ -42,6 +38,7 @@ export function Boot() {
 
 /** Signed in, but the first load could not reach the server. Never shown as a sign-in form. */
 export function OfflineBoot({ onRetry }: { onRetry: () => void }) {
+  const t = useT();
   return (
     <div className="boot">
       <div className="boot-sun" />
@@ -49,15 +46,16 @@ export function OfflineBoot({ onRetry }: { onRetry: () => void }) {
       <CoverHeart size={156} className="boot-heart" />
       <Logo size={64} />
       <div className="boot-bottom">
-        <div className="hud center" style={{ fontSize: 15 }}>No connection</div>
-        <div className="dim center" style={{ fontSize: 14 }}>VICE VERSA syncs with your partner over the internet. It will reconnect by itself.</div>
-        <button className="btn primary block" onClick={onRetry}>Try again</button>
+        <div className="hud center" style={{ fontSize: 15 }}>{t.onboarding.offline}</div>
+        <div className="dim center" style={{ fontSize: 14 }}>{t.onboarding.offlineHint}</div>
+        <button className="btn primary block" onClick={onRetry}>{t.onboarding.tryAgain}</button>
       </div>
     </div>
   );
 }
 
 export function Auth() {
+  const t = useT();
   const [mode, setMode] = useState<'in' | 'up'>('up');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -72,7 +70,7 @@ export function Auth() {
     try {
       if (mode === 'up') {
         const r = await backend.signUp(email.trim(), password, name.trim());
-        if (r.needsConfirm) { setMsg('Check your email to confirm, then sign in.'); setMode('in'); return; }
+        if (r.needsConfirm) { setMsg(tr().onboarding.confirmEmail); setMode('in'); return; }
       } else {
         await backend.signIn(email.trim(), password);
       }
@@ -87,25 +85,26 @@ export function Auth() {
       <div className="boot-sun small" />
       <CoverHeart size={164} className="onboard-heart" />
       <Logo size={64} />
-      <p className="hud dim center" style={{ letterSpacing: '0.2em', marginTop: 10 }}>Two players. One city. Real life.</p>
+      <p className="hud dim center" style={{ letterSpacing: '0.2em', marginTop: 10 }}>{t.onboarding.tagline}</p>
+      <LanguagePicker onPick={(code) => { markPendingLang(); void setLang(code); }} />
       {isIos() && !isStandalone() && (
         <div className="card install-hint">
-          <Icon name="phone" /> <span>For the full-screen app and notifications: tap <b>Share</b> then <b>Add to Home Screen</b>, and open it from there.</span>
+          <Icon name="phone" /> <span>{t.onboarding.installA}<b>{t.onboarding.share}</b>{t.onboarding.installB}<b>{t.onboarding.addHome}</b>{t.onboarding.installC}</span>
         </div>
       )}
       <div className="panel onboard-card">
         <div className="seg" style={{ marginBottom: 14 }}>
-          <button className={`seg-btn hud ${mode === 'up' ? 'on' : ''}`} onClick={() => setMode('up')}>New player</button>
-          <button className={`seg-btn hud ${mode === 'in' ? 'on' : ''}`} onClick={() => setMode('in')}>Sign in</button>
+          <button className={`seg-btn hud ${mode === 'up' ? 'on' : ''}`} onClick={() => setMode('up')}>{t.onboarding.newPlayer}</button>
+          <button className={`seg-btn hud ${mode === 'in' ? 'on' : ''}`} onClick={() => setMode('in')}>{t.onboarding.signIn}</button>
         </div>
         <div className="col">
-          {mode === 'up' && <div className="field"><label>Player name</label><input className="input" autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} placeholder="What should they call you?" /></div>}
-          <div className="field"><label>Email</label><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-          <div className="field"><label>Password</label><input className="input" type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
-            {mode === 'up' && <div className="field-hint">At least 6 characters.</div>}</div>
+          {mode === 'up' && <div className="field"><label>{t.onboarding.playerName}</label><input className="input" autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} placeholder={t.onboarding.playerNamePh} /></div>}
+          <div className="field"><label>{t.onboarding.email}</label><input className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+          <div className="field"><label>{t.onboarding.password}</label><input className="input" type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+            {mode === 'up' && <div className="field-hint">{t.onboarding.passwordHint}</div>}</div>
           {msg && <div className="err">{msg}</div>}
           <button className="btn primary block" disabled={busy || !email || password.length < 6 || (mode === 'up' && !name.trim())} onClick={submit}>
-            {busy ? 'Loading…' : mode === 'up' ? 'Create player' : 'Enter the city'}
+            {busy ? t.onboarding.loading : mode === 'up' ? t.onboarding.createPlayer : t.onboarding.enterCity}
           </button>
         </div>
       </div>
@@ -114,6 +113,7 @@ export function Auth() {
 }
 
 export function CrewSetup() {
+  const t = useT();
   const { refresh } = useStore();
   const [mode, setMode] = useState<'create' | 'join'>('create');
   const [name, setName] = useState('');
@@ -124,7 +124,7 @@ export function CrewSetup() {
   const go = async () => {
     setBusy(true); setMsg('');
     try {
-      if (mode === 'create') await backend.createCrew(name.trim() || 'Our City', date || null);
+      if (mode === 'create') await backend.createCrew(name.trim() || tr().onboarding.defaultCity, date || null);
       else await backend.joinCrew(code.trim());
       sfx.levelUp();
       await refresh();
@@ -135,26 +135,26 @@ export function CrewSetup() {
       <div className="boot-sun small" />
       <Logo size={52} />
       <div className="panel onboard-card" style={{ marginTop: 26 }}>
-        <div className="display" style={{ fontSize: 30, marginBottom: 4 }}>Form your crew</div>
-        <p className="dim" style={{ marginTop: 0 }}>One of you starts the crew. The other joins with the invite code.</p>
+        <div className="display" style={{ fontSize: 30, marginBottom: 4 }}>{t.onboarding.formCrew}</div>
+        <p className="dim" style={{ marginTop: 0 }}>{t.onboarding.formCrewHint}</p>
         <div className="seg" style={{ marginBottom: 14 }}>
-          <button className={`seg-btn hud ${mode === 'create' ? 'on' : ''}`} onClick={() => setMode('create')}>Start a crew</button>
-          <button className={`seg-btn hud ${mode === 'join' ? 'on' : ''}`} onClick={() => setMode('join')}>Join with code</button>
+          <button className={`seg-btn hud ${mode === 'create' ? 'on' : ''}`} onClick={() => setMode('create')}>{t.onboarding.startACrew}</button>
+          <button className={`seg-btn hud ${mode === 'join' ? 'on' : ''}`} onClick={() => setMode('join')}>{t.onboarding.joinWithCode}</button>
         </div>
         <div className="col">
           {mode === 'create' ? (
             <>
-              <div className="field"><label>Name your city</label><input className="input" placeholder="e.g. Empire City" value={name} onChange={(e) => setName(e.target.value)} /></div>
-              <div className="field"><label>Together since (optional)</label><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+              <div className="field"><label>{t.onboarding.nameCity}</label><input className="input" placeholder={t.onboarding.nameCityPh} value={name} onChange={(e) => setName(e.target.value)} /></div>
+              <div className="field"><label>{t.onboarding.since}</label><input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
             </>
           ) : (
-            <div className="field"><label>Invite code</label><input className="input display-input" style={{ textTransform: 'uppercase', letterSpacing: '0.3em' }} maxLength={8} value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} placeholder="ABCD2345" autoCapitalize="characters" autoCorrect="off" spellCheck={false} /></div>
+            <div className="field"><label>{t.onboarding.inviteCode}</label><input className="input display-input" style={{ textTransform: 'uppercase', letterSpacing: '0.3em' }} maxLength={8} value={code} onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} placeholder="ABCD2345" autoCapitalize="characters" autoCorrect="off" spellCheck={false} /></div>
           )}
           {msg && <div className="err">{msg}</div>}
-          <button className="btn primary block" disabled={busy || (mode === 'join' && code.trim().length < 6)} onClick={go}>{busy ? 'Loading…' : mode === 'create' ? 'Start crew' : 'Join crew'}</button>
+          <button className="btn primary block" disabled={busy || (mode === 'join' && code.trim().length < 6)} onClick={go}>{busy ? t.onboarding.loading : mode === 'create' ? t.onboarding.startCrew : t.onboarding.joinCrew}</button>
         </div>
       </div>
-      <button className="btn ghost sm" style={{ marginTop: 20 }} onClick={() => backend.signOut()}>Sign out</button>
+      <button className="btn ghost sm" style={{ marginTop: 20 }} onClick={() => backend.signOut()}>{t.onboarding.signOut}</button>
     </div>
   );
 }

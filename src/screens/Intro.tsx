@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { HeartRoute, PixelHalf, TinyHeart } from '../art/PixelHeart';
 import { Logo } from './Onboarding';
 import '../styles/intro.css';
+import { tr } from '../i18n';
 
 /** Total length of the journey, in ms. Every keyframe in intro.css is a percentage of it. */
 export const INTRO_MS = 4200;
@@ -56,7 +57,7 @@ export function Intro({ mode = 'full', onDone }: { mode?: IntroMode; onDone: () 
 
   return (
     <div className={`intro ${short ? 'short' : ''} ${leaving ? 'leaving' : ''}`} onClick={finish} role="img"
-      aria-label={short ? 'VICE VERSA' : 'VICE VERSA: a love letter travels by bird, carriage, steam train, plane, car and phone, until two heart halves join'}>
+      aria-label={short ? 'VICE VERSA' : tr().onboarding.introAria}>
       <div className="intro-sky" />
       {!short && (
         <>
@@ -85,7 +86,7 @@ export function Intro({ mode = 'full', onDone }: { mode?: IntroMode; onDone: () 
         <div className="intro-logo"><Logo size={44} /></div>
       </div>
 
-      {!short && <button className="intro-skip hud" onClick={(e) => { e.stopPropagation(); finish(); }}>Skip</button>}
+      {!short && <button className="intro-skip hud" onClick={(e) => { e.stopPropagation(); finish(); }}>{tr().onboarding.skip}</button>}
     </div>
   );
 }

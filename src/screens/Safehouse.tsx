@@ -179,8 +179,8 @@ export function Safehouse() {
           </>
         ) : (
           <>
-            <button className="btn ghost grow" onClick={() => { sfx.tap(); setCaption(null); setDecorating(true); }}><Icon name="edit" size={16} /> Decorate</button>
-            <button className="btn primary grow" onClick={() => { sfx.tap(); setShop('all'); }}><Icon name="cash" size={16} /> Shop</button>
+            <button className="btn ghost grow" onClick={() => { sfx.tap(); setCaption(null); setDecorating(true); }}><Icon name="edit" size={16} /> {t.room.decorate}</button>
+            <button className="btn primary grow" onClick={() => { sfx.tap(); setShop('all'); }}><Icon name="cash" size={16} /> {t.room.shopBtn}</button>
           </>
         )}
       </div>
