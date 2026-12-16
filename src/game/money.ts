@@ -1,30 +1,48 @@
 import type { MoneyEntry, MoneyKind, World } from './types';
 import { playerIds } from './stats';
 import { recipientsOf } from './missionFlow';
+import { tr } from '../i18n';
+import { capFirst, fmtMoney, fmtMoneyCompact, fmtMonthYear, fmtNum } from '../i18n/format';
 
 export interface MoneyCategory { id: string; label: string; icon: string }
 
+/** A category whose label is read from the active language each time. */
+function cat(kind: MoneyKind, id: string, icon: string): MoneyCategory {
+  return { id, icon, get label() { return (tr().moneyCat[kind] as Record<string, string>)[id] ?? id; } };
+}
+
 export const MADE_CATEGORIES: MoneyCategory[] = [
-  { id: 'salary', label: 'Paycheck', icon: 'cash' },
-  { id: 'side', label: 'Side hustle', icon: 'zap' },
-  { id: 'gift', label: 'Gift', icon: 'gift' },
-  { id: 'refund', label: 'Refund', icon: 'refresh' },
-  { id: 'other', label: 'Other', icon: 'sparkles' },
+  cat('made', 'salary', 'cash'),
+  cat('made', 'side', 'zap'),
+  cat('made', 'gift', 'gift'),
+  cat('made', 'refund', 'refresh'),
+  cat('made', 'other', 'sparkles'),
 ];
 
 export const SPENT_CATEGORIES: MoneyCategory[] = [
-  { id: 'food', label: 'Food & drink', icon: 'utensils' },
-  { id: 'groceries', label: 'Groceries', icon: 'bag' },
-  { id: 'rent', label: 'Rent & bills', icon: 'shield' },
-  { id: 'transport', label: 'Subway & rides', icon: 'car' },
-  { id: 'fun', label: 'Going out', icon: 'ticket' },
-  { id: 'shopping', label: 'Shopping', icon: 'gem' },
-  { id: 'other', label: 'Other', icon: 'sparkles' },
+  cat('spent', 'food', 'utensils'),
+  cat('spent', 'groceries', 'bag'),
+  cat('spent', 'rent', 'shield'),
+  cat('spent', 'transport', 'car'),
+  cat('spent', 'fun', 'ticket'),
+  cat('spent', 'shopping', 'gem'),
+  cat('spent', 'other', 'sparkles'),
 ];
 
 export function categoryLabel(kind: MoneyKind, id: string): string {
   const list = kind === 'made' ? MADE_CATEGORIES : SPENT_CATEGORIES;
-  return list.find((c) => c.id === id)?.label ?? 'Other';
+  return list.find((c) => c.id === id)?.label ?? tr().moneyCat[kind].other;
+}
+
+/**
+ * What an amount field keeps of what was typed: digits and one decimal point. A comma is the decimal point where the
+ * language writes 12,50 (uk, ru: their phone keyboards type a comma), and a thousands separator in English.
+ */
+export function amountInput(typed: string): string {
+  const decimalComma = fmtNum(1.5).includes(',');
+  const s = (decimalComma ? typed.replace(/,/g, '.') : typed).replace(/[^0-9.]/g, '');
+  const i = s.indexOf('.');
+  return i < 0 ? s : s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '');
 }
 
 /** 'YYYY-MM' for a 'YYYY-MM-DD' day or a Date. */
@@ -38,9 +56,9 @@ export function prevMonth(month: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
 
+/** "December 2026" · "Декабрь 2026". */
 export function monthLabel(month: string, style: 'long' | 'short' = 'long'): string {
-  const [y, m] = month.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: style, year: 'numeric' });
+  return capFirst(fmtMonthYear(`${month}-01`, style));
 }
 
 export function daysInMonth(month: string): number {
@@ -140,17 +158,7 @@ export function loggedMonths(world: World): string[] {
   return [...new Set(world.money.map((e) => monthKey(e.day)))].sort().reverse();
 }
 
-export function formatMoney(n: number, opts: { sign?: boolean } = {}): string {
-  const abs = Math.abs(n);
-  const s = abs.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: abs % 1 ? 2 : 0, maximumFractionDigits: 2 });
-  if (n < 0) return '−' + s;
-  return opts.sign && n > 0 ? '+' + s : s;
-}
-
-/** For tight spots: exact below $100,000, then $249.3K / $1.24M. Pair it with the exact value in a title. */
-export function formatMoneyCompact(n: number): string {
-  const abs = Math.abs(n);
-  if (abs < 100_000) return formatMoney(n);
-  const s = abs >= 1_000_000 ? `$${(abs / 1_000_000).toFixed(2)}M` : `$${(abs / 1000).toFixed(1)}K`;
-  return n < 0 ? '−' + s : s;
-}
+/** $1,250 / $12.50; 1 250,50 $ in uk and ru. Always US dollars. */
+export const formatMoney = fmtMoney;
+/** For tight spots: $249.3K / $1.24M. */
+export const formatMoneyCompact = fmtMoneyCompact;

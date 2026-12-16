@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dayTotals, formatMoney, formatMoneyCompact, loggedMonths, monthSummary, prevMonth, totalsOf } from './money';
+import { amountInput, categoryLabel, dayTotals, formatMoney, formatMoneyCompact, loggedMonths, monthLabel, monthSummary, prevMonth, totalsOf } from './money';
+import { setLang } from '../i18n';
 import { A, B, mkMission, mkMoney, mkWorld } from './fixtures';
 
 describe('money', () => {
@@ -65,5 +66,32 @@ describe('formatMoneyCompact', () => {
     expect(formatMoneyCompact(249339.7)).toBe('$249.3K');
     expect(formatMoneyCompact(1237047.89)).toBe('$1.24M');
     expect(formatMoneyCompact(-987654.32)).toBe('−$987.7K');
+  });
+});
+
+describe('amountInput', () => {
+  it('reads a comma the way the reader\'s keyboard means it', async () => {
+    expect(amountInput('12.50')).toBe('12.50');
+    expect(amountInput('1,250')).toBe('1250'); // English: thousands
+    await setLang('ru');
+    expect(amountInput('12,50')).toBe('12.50'); // Russian: decimal comma, not 1250
+    expect(amountInput('$1 250,5')).toBe('1250.5');
+    expect(amountInput('12.50')).toBe('12.50');
+    await setLang('en');
+  });
+  it('keeps only one decimal point', () => {
+    expect(amountInput('1.2.3')).toBe('1.23');
+  });
+});
+
+describe('money words in the reader\'s language', () => {
+  it('names categories and months', async () => {
+    expect(categoryLabel('spent', 'rent')).toBe('Rent & bills');
+    expect(monthLabel('2026-12')).toBe('December 2026');
+    await setLang('ru');
+    expect(categoryLabel('spent', 'rent')).toBe('Аренда и счета');
+    expect(monthLabel('2026-12')).toBe('Декабрь 2026');
+    expect(formatMoney(1250.5)).toBe('1\u00a0250,50\u00a0$');
+    await setLang('en');
   });
 });

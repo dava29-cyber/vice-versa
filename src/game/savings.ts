@@ -1,5 +1,6 @@
 import type { SavingsSnapshot, World } from './types';
 import { daysInMonth } from './money';
+import { tr } from '../i18n';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const keyOf = (s: SavingsSnapshot) => s.owner ?? 'joint';
@@ -104,6 +105,6 @@ export function monthSavings(snaps: SavingsSnapshot[], month: string): {
 }
 
 export function accountLabel(owner: string | null, world: World): string {
-  if (!owner) return 'Joint';
-  return world.profiles.find((p) => p.id === owner)?.name ?? 'Player';
+  if (!owner) return tr().bank.joint;
+  return world.profiles.find((p) => p.id === owner)?.name ?? tr().bank.player;
 }
