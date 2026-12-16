@@ -14,7 +14,7 @@ export type NewMission = Omit<
 >;
 
 export type NewShopItem = Pick<ShopItem, 'title' | 'description' | 'price' | 'icon'>;
-export type NewMoney = Pick<MoneyEntry, 'day' | 'kind' | 'amount' | 'category' | 'note'> & { scope?: MoneyEntry['scope'] };
+export type NewMoney = Pick<MoneyEntry, 'day' | 'kind' | 'amount' | 'category' | 'note'> & { scope?: MoneyEntry['scope']; private?: boolean };
 export type NewCategory = Pick<MoneyCategoryRow, 'kind' | 'label' | 'icon'>;
 export type NewBudget = Pick<Budget, 'owner' | 'category' | 'amount'>;
 export type NewRecurring = Pick<Recurring, 'owner' | 'kind' | 'name' | 'amount' | 'category' | 'cadence' | 'first_due' | 'end_day' | 'remind'>;
@@ -60,7 +60,8 @@ export interface Backend {
   updateProfile(patch: Partial<Profile>): Promise<void>;
   updateCrew(patch: Partial<Pick<Crew, 'name' | 'started_on' | 'monthly_goal' | 'savings_goal' | 'savings_goal_label' | 'mode' | 'frame_photo'>>): Promise<void>;
   /** Remove my photos, then my account and everything I took part in; the couple stays with my partner. Signs out. */
-  deleteAccount(): Promise<void>;
+  /** keepForPartner: what the two of you share stays with your partner; otherwise it goes for both. */
+  deleteAccount(keepForPartner: boolean): Promise<void>;
 
   uploadPhoto(blob: Blob): Promise<string>;
   photoUrl(path: string): Promise<string>;

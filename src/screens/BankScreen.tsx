@@ -149,6 +149,7 @@ export function BankScreen() {
                   <div className="dim hud" style={{ fontSize: 12 }}>
                     {categoryLabel(e.kind, e.category, world.categories)} · {who?.name}
                     {scopeOf(e) === 'shared' && <span className="own-tag shared" style={{ marginLeft: 6 }}>{t.finance.sharedTag}</span>}
+                    {e.private && <Icon name="lock" size={12} style={{ marginLeft: 6, verticalAlign: -1 }} aria-label={t.finance.onlyMe} />}
                     {e.recurring_id && <Icon name="repeat" size={12} style={{ marginLeft: 6, verticalAlign: -1 }} aria-label={t.finance.fromBill} />}
                   </div>
                 </div>
@@ -311,6 +312,7 @@ function AddMoney({ kind: initial, day: initialDay, entry, onClose }: { kind: Mo
   const [note, setNote] = useState(entry?.note ?? '');
   const [day, setDay] = useState(initialDay);
   const [scope, setScope] = useState<MoneyScope>(entry ? scopeOf(entry) : 'personal');
+  const [onlyMe, setOnlyMe] = useState(!!entry?.private);
   const [newCat, setNewCat] = useState(false);
   const own = s.world?.categories ?? [];
   // an archived category stays offered on an entry that already uses it
@@ -320,7 +322,7 @@ function AddMoney({ kind: initial, day: initialDay, entry, onClose }: { kind: Mo
   const [busy, guard] = useBusy();
   const save = () => guard(async () => {
     if (!valid) return;
-    const e = { kind, amount: Math.round(value * 100) / 100, category, note: note.trim(), day, scope };
+    const e = { kind, amount: Math.round(value * 100) / 100, category, note: note.trim(), day, scope, private: scope === 'personal' && onlyMe };
     const ok = entry
       ? await s.run(async () => { await backend.updateMoney(entry.id, e); return true; }, t.bank.entryUpdated)
       : await s.run(async () => { await backend.addMoney(e); return true; }, fill(kind === 'made' ? t.bank.madeLogged : t.bank.spentLogged, { amt: formatMoney(value) }));
@@ -350,6 +352,13 @@ function AddMoney({ kind: initial, day: initialDay, entry, onClose }: { kind: Mo
             ))}
           </div>
         </div>
+        {scope === 'personal' && s.partner && (
+          <button className="toggle-row only-me" style={{ marginTop: 10, width: '100%', textAlign: 'left' }} role="switch" aria-checked={onlyMe} onClick={() => setOnlyMe(!onlyMe)}>
+            <Icon name="lock" />
+            <div className="grow"><div style={{ fontWeight: 600 }}>{t.finance.onlyMe}</div><div className="dim" style={{ fontSize: 13 }}>{fill(onlyMe ? t.finance.onlyMeOn : t.finance.onlyMeOff, { name: s.partner.name })}</div></div>
+            <span className={`toggle ${onlyMe ? 'on' : ''}`} />
+          </button>
+        )}
         <div className="field"><label>{kind === 'made' ? t.bank.from : t.bank.on}</label>
           <div className="chips">
             {cats.map((c) => <button key={c.id} className={`chip ${category === c.id ? 'on' : ''}`} onClick={() => setCategory(c.id)}><Icon name={c.icon} size={15} /> {c.label}</button>)}

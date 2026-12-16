@@ -11,6 +11,7 @@ import { Memories } from './screens/Memories';
 import { PlaceSheet } from './components/PlaceSheet';
 import { Auth, Boot, CrewSetup, OfflineBoot } from './screens/Onboarding';
 import { Overlays } from './overlays/Overlays';
+import { LocationAsk } from './screens/PrivacySheet';
 import { Intro, shouldPlayIntro } from './screens/Intro';
 import { Icon } from './components/Icon';
 import { ConfirmHost } from './components/Confirm';
@@ -91,6 +92,7 @@ function Game({ deferMap }: { deferMap: boolean }) {
       {s.composer.open && <Composer key={JSON.stringify(s.composer.preset ?? {}).length} />}
       {s.openMissionId && !picking && <MissionSheet />}
       {s.placeDraft && !picking && <PlaceSheet />}
+      {!picking && !deferMap && s.overlays.length === 0 && !s.composer.open && <LocationAsk />}
       <Overlays />
     </>
   );

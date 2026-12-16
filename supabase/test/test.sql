@@ -560,6 +560,7 @@ do $$ begin assert (select count(*) from public.deleted_rows) = 0, 'another coup
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 reset role;
 do $$ begin assert (select location_level from public.profiles where id = '44444444-4444-4444-4444-444444444444') = 'city', 'city only by default'; end $$;
+do $$ begin assert (select not location_chosen and not share_location from public.profiles where id = '44444444-4444-4444-4444-444444444444'), 'off until the person chooses'; end $$;
 set role authenticated;
 update public.profiles set location_level = 'city' where id = auth.uid();
 update public.profiles set lat = 40.74113, lng = -73.98972 where id = auth.uid();
@@ -610,6 +611,24 @@ create temp table fin_before as select count(*) as n, coalesce(sum(amount), 0) a
 do $$ begin assert not exists (select 1 from public.money_entries where scope <> 'personal'), 'old entries stay personal'; end $$;
 insert into public.money_entries (crew_id, user_id, day, kind, amount, category, scope) values ((select id from code_holder), auth.uid(), '2026-12-10', 'spent', 80, 'groceries', 'shared');
 select pg_temp.refused($$insert into public.money_entries (crew_id, user_id, day, kind, amount, scope) values ((select id from code_holder), auth.uid(), '2026-12-10', 'spent', 1, 'ours')$$, 'unknown scope');
+-- "only me": a personal entry the partner's app never receives
+insert into public.money_entries (crew_id, user_id, day, kind, amount, category, note, private) values ((select id from code_holder), auth.uid(), '2026-12-11', 'spent', 42, 'fun', 'Surprise for Sam', true);
+insert into public.money_entries (crew_id, user_id, day, kind, amount, category, note) values ((select id from code_holder), auth.uid(), '2026-12-11', 'spent', 7, 'food', 'Coffee to hide later');
+select pg_temp.refused($$insert into public.money_entries (crew_id, user_id, day, kind, amount, scope, private) values ((select id from code_holder), auth.uid(), '2026-12-10', 'spent', 1, 'shared', true)$$, 'shared money kept to oneself');
+do $$ begin assert (select count(*) from public.money_entries where note in ('Surprise for Sam', 'Coffee to hide later')) = 2, 'I see my own entries, hidden or not'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert not exists (select 1 from public.money_entries where note = 'Surprise for Sam'), 'the partner never reads an only-me entry'; end $$;
+do $$ begin assert exists (select 1 from public.money_entries where note = 'Coffee to hide later'), 'the partner reads a visible one'; end $$;
+select pg_temp.untouched($$update public.money_entries set private = false where note = 'Surprise for Sam'$$, 'the partner reveals my entry');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+update public.money_entries set private = true where note = 'Coffee to hide later';
+reset role;
+do $$ begin assert exists (select 1 from public.deleted_rows where tbl = 'money_entries' and row_id = (select id::text from public.money_entries where note = 'Coffee to hide later')), 'hiding leaves a note so the partner''s app looks again'; end $$;
+set role authenticated;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert not exists (select 1 from public.money_entries where note = 'Coffee to hide later'), 'hidden later: gone for the partner'; end $$;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+delete from public.money_entries where note in ('Surprise for Sam', 'Coffee to hide later');
 -- own categories: either of us adds and renames, nobody deletes, labels stay unique
 insert into public.money_categories (crew_id, user_id, kind, label, icon) values ((select id from code_holder), auth.uid(), 'spent', 'Cat food', 'heart');
 select pg_temp.refused($$insert into public.money_categories (crew_id, user_id, kind, label) values ((select id from code_holder), auth.uid(), 'spent', ' cat FOOD ')$$, 'same label twice');
@@ -915,33 +934,103 @@ do $$ begin assert public.crew_achievement_reached((select id from code_holder),
 delete from public.memories where title like 'Memory %';
 set role authenticated;
 
--- ── privacy: delete my account ──
+-- ── privacy: leaving — your own things go; what you share stays with your partner if you choose so ──
+reset role;
+create temp table lv as select (select id from code_holder) as c,
+  '11111111-1111-1111-1111-111111111111'::uuid as a, '22222222-2222-2222-2222-222222222222'::uuid as b;
+grant select on lv to authenticated;
+select set_config('vv.trusted', 'on', false);  -- fixtures, written as the server would
+insert into public.missions (crew_id, created_by, assignee, category, title, status, completed_at)
+  select c, a, b, 'romance', 'LV sent to Sam', 'completed', now() from lv;
+insert into public.missions (crew_id, created_by, assignee, category, title, status, completed_at, proof_path, proof_note, place_name, lat, lng)
+  select c, b, a, 'date', 'LV done by Alex', 'completed', '2026-11-05 18:00+00', c::text || '/' || a::text || '/aaaaaaaa-1111-4000-8000-000000000001.jpg',
+         'Best night', 'Coney Island', 40.57, -73.97 from lv;
+insert into public.missions (crew_id, created_by, assignee, category, title, status) select c, b, a, 'errand', 'LV open for Alex', 'active' from lv;
+insert into public.events (crew_id, created_by, title, day) select c, a, 'LV dinner', '2027-01-10' from lv;
+insert into public.memories (crew_id, created_by, title, day) select c, a, 'LV memory', '2026-10-01' from lv;
+insert into public.room_items (crew_id, item_key, bought_by, price) select c, 'tree_fig', a, 900 from lv;
+insert into public.money_entries (crew_id, user_id, day, kind, amount, scope, note) select c, a, '2026-12-12', 'spent', 60, 'shared', 'LV shared' from lv;
+insert into public.money_entries (crew_id, user_id, day, kind, amount, note, private) select c, a, '2026-12-12', 'spent', 5, 'LV mine', true from lv;
+insert into public.savings_goals (crew_id, user_id, owner, title, target) select c, a, null, 'LV trip', 3000 from lv;
+insert into public.goal_moves (crew_id, goal_id, user_id, day, amount) select c, (select id from public.savings_goals where title = 'LV trip'), a, '2026-12-12', 250 from lv;
+insert into public.savings_goals (crew_id, user_id, owner, title, target) select c, a, a, 'LV own goal', 100 from lv;
+select set_config('vv.trusted', '', false);
+insert into storage.objects (bucket_id, name, owner) select 'photos', c::text || '/' || a::text || '/aaaaaaaa-1111-4000-8000-000000000001.jpg', a from lv;
+insert into storage.objects (bucket_id, name, owner) select 'photos', c::text || '/' || a::text || '/delete-me.jpg', a from lv;
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-insert into storage.objects (bucket_id, name, owner) values ('photos', (select id from code_holder)::text || '/11111111-1111-1111-1111-111111111111/delete-me.jpg', auth.uid());
-do $$ begin assert (select count(*) from public.my_photo_paths() p where p like '%delete-me.jpg') = 1, 'my photos are listed for removal'; end $$;
+do $$ begin assert (select count(*) from public.my_photo_paths() p where p like '%delete-me.jpg' or p like '%aaaaaaaa-1111%') = 2, 'deleting everywhere: all my photos are listed for removal'; end $$;
+do $$ begin assert exists (select 1 from public.my_photo_paths(true) p where p like '%delete-me.jpg')
+  and not exists (select 1 from public.my_photo_paths(true) p where p like '%aaaaaaaa-1111%'), 'keeping for the partner: a photo in what stays is not removed'; end $$;
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 do $$ begin assert (select count(*) from public.my_photo_paths() p where p like '%delete-me.jpg') = 0, 'not my partner''s photos'; end $$;
 reset role;
 create temp table sam_before as select
-  (select count(*) from public.money_entries where user_id = '22222222-2222-2222-2222-222222222222') as money,
-  (select count(*) from public.places where user_id = '22222222-2222-2222-2222-222222222222') as places,
-  (select count(*) from public.savings_snapshots where user_id = '22222222-2222-2222-2222-222222222222') as savings;
+  (select count(*) from public.money_entries where user_id = b) as money,
+  (select count(*) from public.places where user_id = b) as places,
+  (select count(*) from public.savings_snapshots where user_id = b) as savings,
+  (select count(*) from public.money_entries where user_id = a and scope = 'shared') as alex_shared,
+  public.cash_balance(b) as cash from lv;
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-select public.delete_my_account();
+select public.delete_my_account(true);
 reset role;
 do $$ begin assert not exists (select 1 from auth.users where id = '11111111-1111-1111-1111-111111111111'), 'my account is gone'; end $$;
 do $$ begin assert not exists (select 1 from public.profiles where id = '11111111-1111-1111-1111-111111111111'), 'my profile is gone'; end $$;
-do $$ begin assert (select count(*) from public.money_entries where user_id = '11111111-1111-1111-1111-111111111111')
-  + (select count(*) from public.places where user_id = '11111111-1111-1111-1111-111111111111') = 0, 'my records are gone'; end $$;
-do $$ begin assert (select (select count(*) from public.money_entries where user_id = '22222222-2222-2222-2222-222222222222') = money
-  and (select count(*) from public.places where user_id = '22222222-2222-2222-2222-222222222222') = places
-  and (select count(*) from public.savings_snapshots where user_id = '22222222-2222-2222-2222-222222222222') = savings from sam_before), 'my partner keeps everything of theirs'; end $$;
+do $$ begin assert not exists (select 1 from public.money_entries where note = 'LV mine') and not exists (select 1 from public.savings_goals where title = 'LV own goal'), 'my own money and goals are gone'; end $$;
+do $$ begin assert (select created_by = b from public.missions, lv where title = 'LV sent to Sam'), 'a mission I sent stays with my partner, in their name'; end $$;
+do $$ begin assert not exists (select 1 from public.missions where title in ('LV done by Alex', 'LV open for Alex')), 'missions that were mine to do leave with me'; end $$;
+do $$ begin assert (select created_by = b and day = '2026-11-05' and kind = 'date' and note = 'Best night' and place_name = 'Coney Island' and lat = 40.57
+  and photos = array[c::text || '/' || a::text || '/aaaaaaaa-1111-4000-8000-000000000001.jpg'] from public.memories, lv where title = 'LV done by Alex'),
+  'a mission I completed stays as my partner''s memory, with its photo and place'; end $$;
+do $$ begin assert (select created_by = b from public.events, lv where title = 'LV dinner') and (select created_by = b from public.memories, lv where title = 'LV memory'), 'plans and memories stay'; end $$;
+do $$ begin assert (select bought_by = b and price = 0 from public.room_items, lv where item_key = 'tree_fig' and crew_id = c), 'furniture stays, at no cost to my partner'; end $$;
+do $$ begin assert (select public.cash_balance(b) >= cash from sam_before, lv), 'my partner''s mission cash does not drop'; end $$;
+do $$ begin assert (select user_id = b from public.money_entries, lv where note = 'LV shared'), 'shared money stays the couple''s'; end $$;
+do $$ begin assert (select g.user_id = b and (select sum(amount) from public.goal_moves m where m.goal_id = g.id and m.user_id = b) = 250
+  from public.savings_goals g, lv where g.title = 'LV trip'), 'a shared goal keeps what I put in'; end $$;
+do $$ begin assert (select (select count(*) from public.money_entries where user_id = b) = money + alex_shared
+  and (select count(*) from public.places where user_id = b) = places
+  and (select count(*) from public.savings_snapshots where user_id = b) >= savings from sam_before, lv), 'my partner keeps everything of theirs, plus what we shared'; end $$;
 do $$ begin assert exists (select 1 from public.crews where id = (select id from code_holder)), 'the couple stays with my partner'; end $$;
 do $$ begin assert exists (select 1 from public.profiles where id = '22222222-2222-2222-2222-222222222222' and crew_id = (select id from code_holder)), 'partner still in it'; end $$;
 set role anon;
 select pg_temp.refused($$select public.delete_my_account()$$, 'anonymous deletes an account');
+select pg_temp.refused($$select public.delete_my_account(true)$$, 'anonymous deletes an account, keeping');
+
+-- deleting everywhere: what I took part in goes for both of us, my partner's own stays
+reset role;
+insert into auth.users values ('66666666-6666-6666-6666-666666666666', '{"name":"Kim"}'), ('77777777-7777-7777-7777-777777777777', '{"name":"Lee"}');
+set role authenticated;
+set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
+create temp table kc as select invite_code, id from public.create_crew('Two of Us', '2025-01-01');
+set request.jwt.claim.sub = '77777777-7777-7777-7777-777777777777';
+select public.join_crew((select invite_code from kc));
+reset role;
+select set_config('vv.trusted', 'on', false);
+insert into public.missions (crew_id, created_by, assignee, category, title, status) values
+  ((select id from kc), '66666666-6666-6666-6666-666666666666', '77777777-7777-7777-7777-777777777777', 'date', 'KC from Kim', 'active'),
+  ((select id from kc), '77777777-7777-7777-7777-777777777777', '77777777-7777-7777-7777-777777777777', 'errand', 'KC Lee own', 'active');
+insert into public.memories (crew_id, created_by, title, day) values
+  ((select id from kc), '66666666-6666-6666-6666-666666666666', 'KC Kim memory', '2026-01-01'),
+  ((select id from kc), '77777777-7777-7777-7777-777777777777', 'KC Lee memory', '2026-01-01');
+insert into public.money_entries (crew_id, user_id, day, kind, amount, scope, note) values
+  ((select id from kc), '66666666-6666-6666-6666-666666666666', '2026-12-12', 'spent', 60, 'shared', 'KC shared');
+select set_config('vv.trusted', '', false);
+set role authenticated;
+set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
+select public.delete_my_account();
+reset role;
+do $$ begin assert not exists (select 1 from public.missions where title = 'KC from Kim') and not exists (select 1 from public.memories where title = 'KC Kim memory')
+  and not exists (select 1 from public.money_entries where note = 'KC shared'), 'everything I took part in is gone for both'; end $$;
+do $$ begin assert exists (select 1 from public.missions where title = 'KC Lee own') and exists (select 1 from public.memories where title = 'KC Lee memory'), 'my partner''s own things stay'; end $$;
+do $$ begin assert exists (select 1 from public.crews where id = (select id from kc)), 'the couple stays with my partner'; end $$;
+set role authenticated;
+set request.jwt.claim.sub = '77777777-7777-7777-7777-777777777777';
+select public.delete_my_account(true);  -- alone: nothing to keep for anyone
+reset role;
+do $$ begin assert not exists (select 1 from public.crews where id = (select id from kc)), 'the last one out closes the couple, keeping or not'; end $$;
+
 set role authenticated;
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select public.delete_my_account();

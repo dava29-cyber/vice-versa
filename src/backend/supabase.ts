@@ -201,14 +201,15 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
     async updateCrew(patch) {
       check(await sb.from('crews').update(patch).eq('id', await crewId()));
     },
-    async deleteAccount() {
-      // my photos first (the storage API must remove the files; the database can't), then the account
-      const paths = check(await sb.rpc('my_photo_paths')) as string[] | null;
+    async deleteAccount(keepForPartner) {
+      // my photos first (the storage API must remove the files; the database can't), then the account.
+      // Keeping for the partner, photos still in what stays (proofs, memories, the frame) are not listed.
+      const paths = check(await sb.rpc('my_photo_paths', { keep_for_partner: keepForPartner })) as string[] | null;
       for (let i = 0; i < (paths ?? []).length; i += 100) {
         const { error } = await sb.storage.from('photos').remove((paths as string[]).slice(i, i + 100));
         if (error) throw error;
       }
-      check(await sb.rpc('delete_my_account'));
+      check(await sb.rpc('delete_my_account', { keep_for_partner: keepForPartner }));
       await sb.auth.signOut().catch(() => {}); // the session is already gone with the account
     },
 

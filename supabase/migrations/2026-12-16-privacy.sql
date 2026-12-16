@@ -89,8 +89,10 @@ end $$;
 drop trigger if exists profiles_location_guard on public.profiles;
 create trigger profiles_location_guard before insert or update on public.profiles
   for each row execute function public.profiles_location_guard();
--- people who had sharing on keep exactly what they agreed to
-update public.profiles set location_level = 'precise' where share_location and location_level = 'city';
+-- Nobody is moved to a more precise level by an update. Whoever shared their spot before is switched
+-- off here, and the app asks everyone once: off, approximate or precise (location_chosen).
+alter table public.profiles add column if not exists location_chosen boolean not null default false;
+update public.profiles set share_location = false where share_location and location_level = 'city' and not location_chosen;
 
 -- The couple's way of life: long distance, together, or both. Either partner can change it.
 alter table public.crews add column if not exists mode text;

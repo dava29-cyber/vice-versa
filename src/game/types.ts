@@ -52,6 +52,8 @@ export interface Profile {
   city_lng?: number | null;
   /** IANA zone of this person's phone, e.g. Europe/Kyiv. Reminders follow it. */
   time_zone?: string | null;
+  /** false until the person has picked how to share where they are (the app asks once). Missing in older data: treat as picked. */
+  location_chosen?: boolean;
   created_at: string;
 }
 
@@ -146,6 +148,8 @@ export interface MoneyEntry {
   created_at: string;
   /** Whose money: your own, or the couple's shared money. Missing before Finance 2.0: personal. */
   scope?: MoneyScope;
+  /** "Only me": a personal entry the partner's app never receives (the server's row rule). */
+  private?: boolean;
   /** Set when the entry settled a bill or an income: which one, and which due date. */
   recurring_id?: string | null;
   due_day?: string | null;

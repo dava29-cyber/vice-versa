@@ -13,6 +13,31 @@ do $$ begin
   end if;
 end $$;
 
+-- A personal entry can be kept to yourself: "only me". Your partner's app never receives it (the row
+-- rule below, not just the screen). Old entries stay visible, as they were. Shared money is never hidden.
+alter table public.money_entries add column if not exists private boolean not null default false;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'money_entries_private') then
+    alter table public.money_entries add constraint money_entries_private check (not private or scope = 'personal');
+  end if;
+end $$;
+drop policy if exists money_entries_read on public.money_entries;
+create policy money_entries_read on public.money_entries for select to authenticated
+  using (crew_id = public.my_crew() and (not private or user_id = auth.uid()));
+-- Hiding an entry your partner already has: a note makes their app look again, and it is gone.
+create or replace function public.money_hidden_note() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.private and not old.private then
+    insert into public.deleted_rows (crew_id, tbl, row_id) values (new.crew_id, 'money_entries', new.id::text);
+  end if;
+  return null;
+end $$;
+revoke execute on function public.money_hidden_note() from public, anon, authenticated;
+drop trigger if exists money_hidden_note on public.money_entries;
+create trigger money_hidden_note after update of private on public.money_entries
+  for each row execute function public.money_hidden_note();
+
 -- Own categories of the couple. Never deleted, only archived, so old entries keep their name.
 create table if not exists public.money_categories (
   id uuid primary key default gen_random_uuid(),

@@ -3,7 +3,7 @@ import { useStore } from '../store';
 import { backend } from '../backend';
 import { Sheet } from '../components/Sheet';
 import { Icon } from '../components/Icon';
-import { askText, confirmAsk } from '../components/Confirm';
+import { confirmAsk } from '../components/Confirm';
 import { searchPlaces, type PlaceResult } from '../lib/mapStyle';
 import { deviceTimeZone, exportMine, levelOf, roundCity } from '../game/privacy';
 import { LOCATION_LEVELS, type LocationLevel } from '../game/types';
@@ -18,15 +18,7 @@ export function PrivacySheet({ onClose }: { onClose: () => void }) {
   const partnerName = s.partner?.name ?? t.common.partner;
   const level = levelOf(me);
 
-  async function pickLevel(next: LocationLevel) {
-    if (next === level) return;
-    if (next === 'precise') {
-      const ok = await confirmAsk({ title: t.privacy.preciseAskTitle, body: fill(t.privacy.preciseAskBody, { name: partnerName }), ok: t.privacy.preciseAskOk, tone: 'primary' });
-      if (!ok) return;
-    }
-    if (next !== 'city') s.startLocation();
-    await s.run(() => backend.updateProfile({ location_level: next }), t.privacy.saved);
-  }
+  const pickLevel = usePickLevel();
 
   function download() {
     const data = exportMine(s.world!, me.id);
@@ -40,19 +32,6 @@ export function PrivacySheet({ onClose }: { onClose: () => void }) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
-  async function deleteAccount() {
-    const typed = await askText({
-      title: t.privacy.deleteTitle,
-      body: fill(t.privacy.deleteBody, { name: partnerName }),
-      ok: t.privacy.deleteOk,
-      tone: 'bad',
-      input: { label: t.privacy.deleteType, placeholder: 'DELETE', max: 12 },
-    });
-    if (typed === null) return;
-    if (typed.trim().toUpperCase() !== 'DELETE') { s.toast(t.privacy.deleteMismatch, 'bad'); return; }
-    await s.run(() => backend.deleteAccount());
-  }
-
   return (
     <Sheet onClose={onClose}>
       <div className="sheet-body privacy">
@@ -60,18 +39,7 @@ export function PrivacySheet({ onClose }: { onClose: () => void }) {
         <p className="dim" style={{ marginTop: 4 }}>{t.privacy.intro}</p>
 
         <div className="section-title">{t.privacy.whereTitle}</div>
-        <div className="col" role="radiogroup" aria-label={t.privacy.whereTitle} style={{ gap: 8 }}>
-          {LOCATION_LEVELS.map((l) => (
-            <button key={l} role="radio" aria-checked={level === l} className={`level-card card ${level === l ? 'on' : ''}`} onClick={() => void pickLevel(l)}>
-              <Icon name={l === 'city' ? 'home' : l === 'approx' ? 'target' : 'locate'} />
-              <span className="grow">
-                <span className="level-name">{t.privacy.levels[l]}</span>
-                <span className="dim level-hint">{fill(t.privacy.levelHints[l], { name: partnerName })}</span>
-              </span>
-              <span className={`radio ${level === l ? 'on' : ''}`} aria-hidden="true" />
-            </button>
-          ))}
-        </div>
+        <LevelCards level={level} onPick={(l) => void pickLevel(l, level)} />
         <p className="mute privacy-note">{t.privacy.noHistory}</p>
 
         <CityPicker />
@@ -94,9 +62,7 @@ export function PrivacySheet({ onClose }: { onClose: () => void }) {
         <div className="col" style={{ gap: 8 }}>
           <button className="btn ghost block" onClick={download}><Icon name="download" size={18} /> {t.privacy.download}</button>
           <p className="mute privacy-note">{t.privacy.downloadHint}</p>
-          {backend.mode !== 'demo' && (
-            <button className="btn bad block" onClick={() => void deleteAccount()}><Icon name="trash" size={18} /> {t.privacy.deleteBtn}</button>
-          )}
+          <LeaveCard />
           {backend.mode === 'demo' && <p className="mute privacy-note">{t.privacy.deleteDemo}</p>}
         </div>
       </div>
@@ -152,5 +118,113 @@ function CityPicker() {
         ))}
       </div>
     </>
+  );
+}
+
+/** Choosing how precisely to share: asks before precise, starts the location watch when needed, and
+ *  marks the choice as made (location_chosen), so the one-time question does not come back. */
+function usePickLevel() {
+  const t = useT();
+  const s = useStore();
+  return async (next: LocationLevel, current: LocationLevel | null): Promise<boolean> => {
+    if (next === current && s.me?.location_chosen !== false) return true;
+    if (next === 'precise') {
+      const ok = await confirmAsk({ title: t.privacy.preciseAskTitle, body: fill(t.privacy.preciseAskBody, { name: s.partner?.name ?? t.common.partner }), ok: t.privacy.preciseAskOk, tone: 'primary' });
+      if (!ok) return false;
+    }
+    if (next !== 'city') s.startLocation();
+    const ok = await s.run(async () => { await backend.updateProfile({ location_level: next, location_chosen: true }); return true; }, t.privacy.saved);
+    return !!ok;
+  };
+}
+
+function LevelCards({ level, onPick }: { level: LocationLevel | null; onPick: (l: LocationLevel) => void }) {
+  const t = useT();
+  const s = useStore();
+  const partnerName = s.partner?.name ?? t.common.partner;
+  return (
+    <div className="col" role="radiogroup" aria-label={t.privacy.whereTitle} style={{ gap: 8 }}>
+      {LOCATION_LEVELS.map((l) => (
+        <button key={l} role="radio" aria-checked={level === l} className={`level-card card ${level === l ? 'on' : ''}`} data-level={l} onClick={() => onPick(l)}>
+          <Icon name={l === 'city' ? 'eye-off' : l === 'approx' ? 'target' : 'locate'} />
+          <span className="grow">
+            <span className="level-name">{t.privacy.levels[l]}</span>
+            <span className="dim level-hint">{fill(t.privacy.levelHints[l], { name: partnerName })}</span>
+          </span>
+          <span className={`radio ${level === l ? 'on' : ''}`} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Asked once (after an update, or after joining): how precisely to share. Nothing is preselected, and
+ *  until a choice is made the server shares nothing (location_level 'city'). */
+export function LocationAsk() {
+  const t = useT();
+  const s = useStore();
+  const pick = usePickLevel();
+  const [later, setLater] = useState(false);
+  if (later || !s.me || s.me.location_chosen !== false || !s.partner) return null;
+  return (
+    <Sheet onClose={() => setLater(true)}>
+      <div className="sheet-body location-ask">
+        <div className="display" style={{ fontSize: 28 }}>{fill(t.privacy.askTitle, { name: s.partner.name })}</div>
+        <p className="dim" style={{ margin: '6px 0 12px' }}>{t.privacy.askBody}</p>
+        <LevelCards level={null} onPick={(l) => void pick(l, null)} />
+        <p className="mute privacy-note">{t.privacy.noHistory}</p>
+        <button className="btn ghost block" style={{ marginTop: 10 }} onClick={() => setLater(true)}>{t.privacy.askLater}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** Delete my account: first what stays with the partner (asked now, not at sign-up), then DELETE typed out. */
+function LeaveCard() {
+  const t = useT();
+  const s = useStore();
+  const partner = s.partner;
+  const [open, setOpen] = useState(false);
+  const [keep, setKeep] = useState<boolean | null>(null);
+  const [typed, setTyped] = useState('');
+  const demo = backend.mode === 'demo';
+  if (!open) return <button className="btn bad block" onClick={() => setOpen(true)}><Icon name="trash" size={18} /> {t.privacy.deleteBtn}</button>;
+  const name = partner?.name ?? t.common.partner;
+  const ready = (keep !== null || !partner) && typed.trim().toUpperCase() === 'DELETE';
+  async function go() {
+    if (!ready || demo) return;
+    if (!(await confirmAsk({ title: t.privacy.deleteTitle, body: partner ? fill(t.privacy.deleteCommon, { name }) : t.privacy.deleteAlone, ok: t.privacy.deleteOk, tone: 'bad' }))) return;
+    await s.run(() => backend.deleteAccount(!!partner && keep === true));
+  }
+  return (
+    <div className="card leave-card col" style={{ gap: 10 }}>
+      <div className="display" style={{ fontSize: 22 }}>{t.privacy.deleteTitle}</div>
+      {partner && (<>
+        <div className="section-title" style={{ margin: 0 }}>{fill(t.privacy.deleteChoice, { name })}</div>
+        <div className="col" role="radiogroup" aria-label={fill(t.privacy.deleteChoice, { name })} style={{ gap: 8 }}>
+          {([true, false] as const).map((k) => (
+            <button key={String(k)} role="radio" aria-checked={keep === k} className={`level-card card ${keep === k ? 'on' : ''}`} data-keep={k ? 'partner' : 'none'} onClick={() => setKeep(k)}>
+              <Icon name={k ? 'heart' : 'trash'} />
+              <span className="grow">
+                <span className="level-name">{fill(k ? t.privacy.keepShared : t.privacy.removeShared, { name })}</span>
+                <span className="dim level-hint">{fill(k ? t.privacy.keepSharedHint : t.privacy.removeSharedHint, { name })}</span>
+              </span>
+              <span className={`radio ${keep === k ? 'on' : ''}`} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </>)}
+      <p className="dim" style={{ fontSize: 14, margin: 0 }}>{partner ? fill(t.privacy.deleteCommon, { name }) : t.privacy.deleteAlone}</p>
+      <div className="field" style={{ margin: 0 }}>
+        <label htmlFor="leave-type">{t.privacy.deleteType}</label>
+        <input id="leave-type" className="input" placeholder="DELETE" maxLength={12} autoCapitalize="characters" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+      </div>
+      {partner && keep === null && typed.trim() && <div className="mute" style={{ fontSize: 13 }}>{t.privacy.deletePick}</div>}
+      {demo ? <p className="mute privacy-note" style={{ margin: 0 }}>{t.privacy.deleteDemoFinal}</p> : null}
+      <div className="sheet-actions" style={{ marginTop: 0 }}>
+        <button className="btn ghost" onClick={() => { setOpen(false); setKeep(null); setTyped(''); }}>{t.common.cancel}</button>
+        <button className="btn bad grow" disabled={!ready || demo} onClick={() => void go()}>{t.privacy.deleteOk}</button>
+      </div>
+    </div>
   );
 }

@@ -231,6 +231,11 @@ function seedMemories(crew_id: string, now: number, startedOn: string): Memory[]
   ];
 }
 
+/** As money_entries_private on the server: only your own money can be kept to yourself. */
+function checkPrivate(e: { scope?: string; private?: boolean }) {
+  if (e.private && e.scope === 'shared') throw new Error('Shared money is seen by both of you');
+}
+
 function seedDecisions(crew_id: string, now: number): Pick<World, 'decisions' | 'decisionOptions' | 'decisionAnswers'> {
   const day = (offsetD: number) => dayKey(now + offsetD * 86_400_000);
   const iso = (offsetH: number) => new Date(now + offsetH * 3600_000).toISOString();
@@ -486,6 +491,8 @@ export function createDemoBackend(): Backend {
       return {
         ...db, places: db.places ?? [], gifts: db.gifts ?? [], savings: db.savings ?? [], room: db.room ?? [], games: db.games ?? [], events: db.events ?? [],
         categories: db.categories ?? [], budgets: db.budgets ?? [], recurring: db.recurring ?? [], goals: db.goals ?? [], goalMoves: db.goalMoves ?? [],
+        // like the server: your partner's "only me" money never reaches you
+        money: (db.money ?? []).filter((e) => !e.private || e.user_id === me()),
         // like the server: your own answers, your partner's only once you have both answered
         decisionAnswers: (db.decisionAnswers ?? []).filter((a) => a.user_id === me() || revealed(db, a.decision_id)),
       };
@@ -580,10 +587,14 @@ export function createDemoBackend(): Backend {
       });
     },
     async addMoney(e) {
+      checkPrivate(e);
       write((db) => { db.money ??= []; db.money.push({ ...e, id: uuid(), crew_id: db.crew.id, user_id: me(), created_at: nowIso() }); });
     },
     async updateMoney(id, patch) {
-      write((db) => { const x = db.money?.find((e) => e.id === id && e.user_id === me()); if (x) Object.assign(x, patch); });
+      write((db) => {
+        const x = db.money?.find((e) => e.id === id && e.user_id === me());
+        if (x) { checkPrivate({ ...x, ...patch }); Object.assign(x, patch); }
+      });
     },
     async deleteMoney(id) { write((db) => { db.money = (db.money ?? []).filter((x) => x.id !== id); }); },
     async addPlace(pl) {

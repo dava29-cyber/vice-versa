@@ -1387,8 +1387,10 @@ end $$;
 drop trigger if exists profiles_location_guard on public.profiles;
 create trigger profiles_location_guard before insert or update on public.profiles
   for each row execute function public.profiles_location_guard();
--- people who had sharing on keep exactly what they agreed to
-update public.profiles set location_level = 'precise' where share_location and location_level = 'city';
+-- Nobody is moved to a more precise level by an update. Whoever shared their spot before is switched
+-- off here, and the app asks everyone once: off, approximate or precise (location_chosen).
+alter table public.profiles add column if not exists location_chosen boolean not null default false;
+update public.profiles set share_location = false where share_location and location_level = 'city' and not location_chosen;
 
 -- The couple's way of life: long distance, together, or both. Either partner can change it.
 alter table public.crews add column if not exists mode text;
@@ -1409,28 +1411,7 @@ create table if not exists public.reminder_log (
 alter table public.reminder_log enable row level security;
 revoke all on public.reminder_log from authenticated, anon;
 
--- Delete my account: the phone first removes my photos (it may: they are mine), then this removes
--- me and, through the foreign keys, everything I took part in. The couple stays with my partner;
--- the last one out closes it.
-create or replace function public.my_photo_paths() returns setof text
-language sql stable security definer set search_path = public as $$
-  select name from storage.objects where bucket_id = 'photos' and owner = auth.uid()
-$$;
-create or replace function public.delete_my_account() returns void
-language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); c uuid;
-begin
-  if me is null then raise exception 'Not signed in' using errcode = '42501'; end if;
-  select crew_id into c from public.profiles where id = me;
-  delete from auth.users where id = me;
-  if c is not null and not exists (select 1 from public.profiles where crew_id = c) then
-    delete from public.crews where id = c;
-  end if;
-end $$;
-revoke execute on function public.my_photo_paths() from public, anon;
-revoke execute on function public.delete_my_account() from public, anon;
-grant execute on function public.my_photo_paths() to authenticated;
-grant execute on function public.delete_my_account() to authenticated;
+-- Delete my account: see "Leaving" at the end (what the partner keeps is asked when you delete).
 
 do $$ begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'deleted_rows') then
@@ -1451,6 +1432,31 @@ do $$ begin
     alter table public.money_entries add constraint money_entries_scope check (scope in ('personal', 'shared'));
   end if;
 end $$;
+
+-- A personal entry can be kept to yourself: "only me". Your partner's app never receives it (the row
+-- rule below, not just the screen). Old entries stay visible, as they were. Shared money is never hidden.
+alter table public.money_entries add column if not exists private boolean not null default false;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'money_entries_private') then
+    alter table public.money_entries add constraint money_entries_private check (not private or scope = 'personal');
+  end if;
+end $$;
+drop policy if exists money_entries_read on public.money_entries;
+create policy money_entries_read on public.money_entries for select to authenticated
+  using (crew_id = public.my_crew() and (not private or user_id = auth.uid()));
+-- Hiding an entry your partner already has: a note makes their app look again, and it is gone.
+create or replace function public.money_hidden_note() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.private and not old.private then
+    insert into public.deleted_rows (crew_id, tbl, row_id) values (new.crew_id, 'money_entries', new.id::text);
+  end if;
+  return null;
+end $$;
+revoke execute on function public.money_hidden_note() from public, anon, authenticated;
+drop trigger if exists money_hidden_note on public.money_entries;
+create trigger money_hidden_note after update of private on public.money_entries
+  for each row execute function public.money_hidden_note();
 
 -- Own categories of the couple. Never deleted, only archived, so old entries keep their name.
 create table if not exists public.money_categories (
@@ -2266,3 +2272,85 @@ begin
     else false end;
 end $$;
 revoke execute on function public.crew_achievement_reached(uuid, text) from public, anon, authenticated;
+
+-- ── Leaving: delete my account, and choose what my partner keeps ─────────────────────────────────
+-- Asked when you delete, not at sign-up. Either way your own things go: profile, your own money
+-- entries, balances, goals and budgets, your places, answers, vouchers, gifts and games.
+--   keep_for_partner = true : what the two of you share stays with your partner, now in their name:
+--     missions you sent them or did together, plans, to-dos and lists, Future goals, decisions and
+--     their options, memories, safehouse furniture (at no cost to them), shared money, shared savings
+--     goals with their moves, shared bills, budgets and categories. Missions you completed become
+--     your partner's memories (the story stays; the points were yours). Photos in what stays stay.
+--   keep_for_partner = false: everything you took part in goes for both of you (the first behaviour).
+-- The couple stays with your partner either way; the last one out closes it.
+drop function if exists public.delete_my_account();
+drop function if exists public.my_photo_paths();
+
+-- The photos the phone removes first (it may: they are yours). When your partner keeps what you share,
+-- photos still used there stay: mission proofs, memories, the safehouse frame.
+create or replace function public.my_photo_paths(keep_for_partner boolean default false) returns setof text
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid(); c uuid := public.my_crew();
+  keep boolean := keep_for_partner and c is not null and exists (select 1 from public.profiles p where p.crew_id = c and p.id <> auth.uid());
+begin
+  return query
+    select o.name from storage.objects o
+    where o.bucket_id = 'photos' and o.owner = me
+      and not (keep and (
+        exists (select 1 from public.missions m where m.crew_id = c and m.proof_path = o.name
+                and (m.assignee is distinct from me or m.status = 'completed'))
+        or exists (select 1 from public.memories x where x.crew_id = c and o.name = any (x.photos))
+        or exists (select 1 from public.crews k where k.id = c and k.frame_photo = o.name)));
+end $$;
+
+create or replace function public.delete_my_account(keep_for_partner boolean default false) returns void
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); c uuid; p uuid; tz text;
+begin
+  if me is null then raise exception 'Not signed in' using errcode = '42501'; end if;
+  select crew_id, coalesce(time_zone, 'America/New_York') into c, tz from public.profiles where id = me;
+  if c is not null then select id into p from public.profiles where crew_id = c and id <> me limit 1; end if;
+  if keep_for_partner and p is not null then
+    perform set_config('vv.trusted', 'on', true);
+    -- missions I completed: the story stays as my partner's memory, the points leave with me
+    insert into public.memories (crew_id, created_by, title, note, day, kind, photos, place_name, lat, lng)
+      select c, p, left(btrim(m.title), 80), left(m.proof_note, 1000),
+             (coalesce(m.completed_at, m.updated_at) at time zone tz)::date,
+             case when m.category in ('romance', 'date') then 'date' when m.category = 'errand' then 'home' else 'fun' end,
+             case when m.proof_path is not null and public.vv_crew_photo(c, m.proof_path) then array[m.proof_path] else '{}'::text[] end,
+             left(m.place_name, 120),
+             case when m.lng is not null then m.lat end, case when m.lat is not null then m.lng end
+      from public.missions m
+      where m.crew_id = c and m.assignee = me and m.status = 'completed' and length(btrim(m.title)) > 0 and (not m.is_secret or m.unlocked_at is not null);
+    -- what I set up for the two of us stays, in my partner's name
+    update public.missions set created_by = p where crew_id = c and created_by = me and (assignee is null or assignee = p);
+    update public.mission_secrets s set created_by = p from public.missions m
+      where s.mission_id = m.id and m.crew_id = c and s.created_by = me and m.created_by = p;
+    update public.events set created_by = p where crew_id = c and created_by = me;
+    update public.task_lists set created_by = p where crew_id = c and created_by = me;
+    update public.tasks set created_by = p where crew_id = c and created_by = me;
+    update public.future_goals set created_by = p where crew_id = c and created_by = me;
+    update public.decisions set created_by = p where crew_id = c and created_by = me;
+    update public.decision_options set created_by = p where crew_id = c and created_by = me;
+    update public.memories set created_by = p where crew_id = c and created_by = me;
+    update public.room_items set bought_by = p, price = 0 where crew_id = c and bought_by = me;
+    -- shared money stays the couple's; my own money leaves with me
+    update public.money_entries set user_id = p where crew_id = c and user_id = me and scope = 'shared';
+    update public.savings_snapshots set user_id = p where crew_id = c and user_id = me and owner is null;
+    update public.savings_goals set user_id = p where crew_id = c and user_id = me and owner is null;
+    update public.goal_moves g set user_id = p from public.savings_goals s
+      where g.goal_id = s.id and s.owner is null and g.crew_id = c and g.user_id = me;
+    update public.budgets set user_id = p where crew_id = c and user_id = me and owner is null;
+    update public.recurring set user_id = p where crew_id = c and user_id = me and owner is null;
+    update public.money_categories set user_id = p where crew_id = c and user_id = me;
+    perform set_config('vv.trusted', '', true);
+  end if;
+  delete from auth.users where id = me;
+  if c is not null and not exists (select 1 from public.profiles where crew_id = c) then
+    delete from public.crews where id = c;
+  end if;
+end $$;
+revoke execute on function public.my_photo_paths(boolean) from public, anon;
+revoke execute on function public.delete_my_account(boolean) from public, anon;
+grant execute on function public.my_photo_paths(boolean) to authenticated;
+grant execute on function public.delete_my_account(boolean) to authenticated;
