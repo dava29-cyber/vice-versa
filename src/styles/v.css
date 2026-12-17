@@ -13,6 +13,7 @@
 
 /* first meeting */
 .v-intro { flex: 1; min-height: 0; overflow-y: auto; padding: calc(var(--safe-top) + 12px) var(--gutter) calc(var(--safe-bottom) + 16px); display: flex; flex-direction: column; align-items: center; text-align: center; }
+.v-intro > * { flex-shrink: 0; } /* a scrolling column: nothing gets squeezed when the facts are taller than the screen */
 .v-intro-close { align-self: flex-start; }
 .v-intro-bust { width: 168px; height: auto; image-rendering: pixelated; margin: 4px 0 6px; filter: drop-shadow(0 10px 30px color-mix(in srgb, var(--v) 35%, transparent)); }
 @media (prefers-reduced-motion: no-preference) { .v-intro-bust { animation: v-float 4.5s ease-in-out infinite; } }

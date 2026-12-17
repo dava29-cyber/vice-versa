@@ -22,7 +22,8 @@ run api bash -c 'cd api && npx tsc -p . && npx vitest run'
 run build npm run build
 run sql bash scripts/test-sql.sh
 run sql-upgrade bash scripts/test-sql-upgrade.sh
-for c in check-activity check-arcade check-calendar check-chat check-decide check-finance check-future check-hub check-jobs check-map check-memories check-privacy check-safehouse check-settings check-theme check-today check-together check-v11; do
+run v-docs npx tsx scripts/v-library-doc.mjs --check
+for c in check-activity check-arcade check-calendar check-chat check-decide check-finance check-future check-hub check-jobs check-map check-memories check-privacy check-safehouse check-settings check-theme check-today check-together check-v11 check-v; do
   run $c env BASE_URL=$P node scripts/$c.cjs
 done
 for c in check-composer check-crash check-sheets e2e-features e2e-demo; do run $c env BASE_URL=$P0 node scripts/$c.cjs; done
@@ -33,7 +34,7 @@ OPID=$!; sleep 7
 run check-offline-boot env BASE_URL="http://localhost:$OP/" node scripts/check-offline-boot.cjs
 kill $OPID 2>/dev/null; pkill -f "vite --port $OP" 2>/dev/null
 run check-i18n env BASE_URL=$P node scripts/check-i18n.cjs
-run check-design env BASE_URL=$P SCREENS=phone,settings,map,chat,jobs,bank,bank-month,bank-bills,bank-goals,progress LANGS=en,uk,ru THEMES=dark,light WIDTHS=320,375,390 node scripts/check-design.cjs
+run check-design env BASE_URL=$P SCREENS=phone,settings,map,chat,jobs,bank,bank-month,bank-bills,bank-goals,progress,v,v-home LANGS=en,uk,ru THEMES=dark,light WIDTHS=320,375,390 node scripts/check-design.cjs
 run check-design-sheets env BASE_URL=$P SHEETS=1 LANGS=en,uk,ru THEMES=dark,light WIDTHS=320,375,390 node scripts/check-design.cjs
 run check-update env BASE_URL=$P0 node scripts/check-update.cjs
 echo DONE >> "$R/summary.txt"

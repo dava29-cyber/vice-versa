@@ -1,6 +1,6 @@
 // The Phone tab, an in-game smartphone: the status line, my player card, today, six apps as voxel tiles, and two
 // rows for my places and the rewards. Settings sit behind the gear; places and rewards open their own sheets.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
@@ -31,23 +31,27 @@ import { ChatButton } from '../components/ChatButton';
 
 type Open = null | 'profile' | 'places' | 'rewards' | 'decide' | 'v';
 
-/** ?decide in the address opens the Decision Center. Read once: the address forgets it, so coming back to the
- *  Phone later does not open it again. */
-const initialOpen = (): Open => {
+/** ?decide in the address opens the Decision Center, ?v opens V (a reminder's push links there). Reading has no
+ *  side effects, so a second render (React's dev check, a remount) sees the same link; the address forgets it
+ *  after the screen mounts, so coming back to the Phone later does not open it again. */
+const linkedOpen = (): Open => {
   const q = new URLSearchParams(location.search);
-  const which = q.has('decide') ? 'decide' : q.has('v') && backend.v ? 'v' : null;
-  if (!which) return null;
+  return q.has('decide') ? 'decide' : q.has('v') && backend.v ? 'v' : null;
+};
+const forgetLink = () => {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('decide') && !q.has('v')) return;
   q.delete('decide');
   q.delete('v');
   history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
-  return which;
 };
 
 export function PhoneScreen() {
   const t = useT();
   const s = useStore();
   const { world, session, me, partner, totals } = s;
-  const [open, setOpen] = useState<Open>(initialOpen);
+  const [open, setOpen] = useState<Open>(linkedOpen);
+  useEffect(forgetLink, []);
   const v = useVSummary();
   const uid = session?.userId ?? '';
   const today = dayKey(Date.now());

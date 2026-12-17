@@ -10,7 +10,7 @@ const SCREENS = list('SCREENS', 'phone,settings,map,chat');
 const LANGS = list('LANGS', 'en');
 const THEMES = list('THEMES', 'dark,light');
 const WIDTHS = list('WIDTHS', '390').map(Number);
-const ROUTE = { phone: 'tab=phone', settings: 'tab=phone&settings', map: 'tab=map', chat: 'chat', jobs: 'tab=jobs', bank: 'tab=bank&bank=day', 'bank-month': 'tab=bank&bank=month', 'bank-bills': 'tab=bank&bank=bills', 'bank-goals': 'tab=bank&bank=goals', progress: 'tab=progress' };
+const ROUTE = { phone: 'tab=phone', settings: 'tab=phone&settings', map: 'tab=map', chat: 'chat', jobs: 'tab=jobs', bank: 'tab=bank&bank=day', 'bank-month': 'tab=bank&bank=month', 'bank-bills': 'tab=bank&bank=bills', 'bank-goals': 'tab=bank&bank=goals', progress: 'tab=progress', v: 'tab=phone&v', 'v-home': 'tab=phone&v' };
 // what the screen is, once it is ready
 // a sheet: where to start, what to tap (in order), and the layer that is then the screen
 const SHEET = {
@@ -33,7 +33,10 @@ const SHEET = {
   'room-shop': { route: 'tab=map&safehouse', steps: ['.safehouse-bottom .btn.primary'], root: '.sheet' },
 };
 const SHEETS = process.env.SHEETS === '1' ? list('SHEETLIST', Object.keys(SHEET).join(',')) : [];
-const READY = { phone: '.phone-screen', settings: '.settings', map: '.map-screen .hud-top', chat: '.chat .chat-list', jobs: '.screen', bank: '.bank-tabs', 'bank-month': '.bank-tabs', 'bank-bills': '.bank-tabs', 'bank-goals': '.bank-tabs', progress: '.screen' };
+const READY = { phone: '.phone-screen', settings: '.settings', map: '.map-screen .hud-top', chat: '.chat .chat-list', jobs: '.screen', bank: '.bank-tabs', 'bank-month': '.bank-tabs', 'bank-bills': '.bank-tabs', 'bank-goals': '.bank-tabs', progress: '.screen', v: '.v-intro', 'v-home': '.v-home' };
+// V (demo): the first meeting with nothing saved, and the conversation list once V is on, with a personal talk
+const V_ON = JSON.stringify({ settings: { 'demo-david': { enabled: true, consent_at: '2026-12-17T12:00:00Z', history_days: 30, look: null } }, crew: null, agreed: [], threads: [{ id: 'th-1', kind: 'personal', owner: 'demo-david', crew_id: null, title: '', created_at: '2026-12-17T12:00:00Z', last_at: '2026-12-17T12:00:00Z' }], messages: [{ id: 'm-1', thread_id: 'th-1', role: 'user', author: 'demo-david', body: 'Ideas for a cheap evening together this weekend?', to_v: false, status: 'done', card: null, created_at: '2026-12-17T12:00:00Z' }], reminders: [] });
+const PRE = { v: () => localStorage.removeItem('vv-v-demo'), 'v-home': (db) => localStorage.setItem('vv-v-demo', db) };
 
 // the rules, run inside the page
 function audit(rootSel) {
@@ -142,6 +145,7 @@ function audit(rootSel) {
     p.on('pageerror', (e) => errs.push(e.message));
     for (const sc of SHEETS.length ? SHEETS : SCREENS) {
       const sh = SHEETS.length ? SHEET[sc] : null;
+      if (!sh && PRE[sc]) { if (!p.url().startsWith('http')) await p.goto(BASE); await p.evaluate(PRE[sc], V_ON); }
       await p.goto(BASE + '&' + (sh ? sh.route : ROUTE[sc]) + '&lang=' + lang);
       await p.waitForTimeout(1200);
       for (let i = 0; i < 8 && await p.locator('.ov, .recap').first().isVisible().catch(() => false); i++) {
@@ -166,7 +170,7 @@ function audit(rootSel) {
       // the whole scroll of the screen: check at the top, then scrolled to the end
       const rootSel = sh ? sh.root : null;
       const r = await p.evaluate(audit, rootSel);
-      await p.evaluate(() => document.querySelectorAll('.screen, .chat-list, .settings-body, .sheet, .composer-body').forEach((e) => e.scrollTo(0, e.scrollHeight)));
+      await p.evaluate(() => document.querySelectorAll('.screen, .chat-list, .settings-body, .sheet, .composer-body, .v-scroll').forEach((e) => e.scrollTo(0, e.scrollHeight)));
       await p.waitForTimeout(300);
       const r2 = await p.evaluate(audit, rootSel);
       for (const k of Object.keys(r)) r[k] = [...new Set([...r[k], ...r2[k]])];
