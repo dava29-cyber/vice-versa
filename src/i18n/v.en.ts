@@ -27,7 +27,7 @@ export const vEn = {
   form: 'Look',
   forms: { female: 'Female', male: 'Male', neutral: 'Neutral' },
   presets: 'Start from',
-  presetNames: { classic: 'Classic V', concierge: 'Concierge', nightowl: 'Night Owl', botanist: 'Botanist', fixer: 'Fixer', skyline: 'Skyline' },
+  presetNames: { mike: 'Mike', classic: 'Classic V', concierge: 'Concierge', nightowl: 'Night Owl', botanist: 'Botanist', fixer: 'Fixer', skyline: 'Skyline' },
   skin: 'Skin',
   hair: 'Hair',
   hairs: { short: 'Short', buzz: 'Buzz', bob: 'Bob', long: 'Long', curly: 'Curly', bun: 'Bun', mohawk: 'Mohawk', shaved: 'Shaved' },
@@ -38,7 +38,7 @@ export const vEn = {
   accessories: { none: 'None', glasses: 'Glasses', headset: 'Headset', chain: 'Chain', cap: 'Cap', earring: 'Earring' },
   neon: 'Neon',
   random: 'Surprise me',
-  skip: 'Skip, keep classic V',
+  skip: 'Skip, keep Mike',
   saveLook: 'Save',
   // list
   title: 'V',

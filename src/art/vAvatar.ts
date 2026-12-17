@@ -1,6 +1,6 @@
 /** V's look: a voxel bust drawn with the safehouse engine, on the same night tile as the Phone's app icons.
- *  Only a picture: the look is never sent to the model. Six presets to start from (none is final: the owner
- *  picks the default), every part changeable. */
+ *  Only a picture: the look is never sent to the model. Seven presets to start from; the default
+ *  is Mike (the owner's pick), every part changeable. */
 import { Scene, render } from './voxel';
 
 export type VForm = 'female' | 'male' | 'neutral';
@@ -25,6 +25,7 @@ export const ACCESSORIES = ['none', 'glasses', 'headset', 'chain', 'cap', 'earri
 export const NEONS = ['#5ef2e6', '#ffd23f', '#ff6fb1', '#b07cff', '#ff9a3c', '#6fc8ff'];
 
 export const V_PRESETS: { id: string; look: VLook }[] = [
+  { id: 'mike', look: { name: 'Mike', form: 'male', skin: 1, hair: 0, hairColor: 1, outfit: 0, accessory: 0, neon: 0 } },
   { id: 'classic', look: { name: 'V', form: 'neutral', skin: 2, hair: 0, hairColor: 0, outfit: 0, accessory: 0, neon: 0 } },
   { id: 'concierge', look: { name: 'V', form: 'male', skin: 4, hair: 0, hairColor: 1, outfit: 1, accessory: 2, neon: 1 } },
   { id: 'nightowl', look: { name: 'V', form: 'female', skin: 1, hair: 2, hairColor: 0, outfit: 2, accessory: 1, neon: 2 } },
@@ -33,18 +34,18 @@ export const V_PRESETS: { id: string; look: VLook }[] = [
   { id: 'skyline', look: { name: 'V', form: 'female', skin: 3, hair: 3, hairColor: 3, outfit: 5, accessory: 4, neon: 5 } },
 ];
 
-export const DEFAULT_LOOK: VLook = { ...V_PRESETS[0].look, preset: 'classic' };
+export const DEFAULT_LOOK: VLook = { ...V_PRESETS[0].look, preset: 'mike' };
 
 const clampIdx = (n: unknown, len: number, d: number) => (Number.isInteger(n) && (n as number) >= 0 && (n as number) < len ? n as number : d);
 
-/** A saved look, checked: anything unknown falls back to the classic V. Safe for data from the database. */
+/** A saved look, checked: anything unknown falls back to the default (Mike). Safe for data from the database. */
 export function parseLook(raw: unknown): VLook {
   const l = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const d = DEFAULT_LOOK;
   const name = typeof l.name === 'string' ? l.name.replace(/[\r\n\t]/g, ' ').trim().slice(0, 20) : '';
   return {
-    name: name || 'V',
-    form: l.form === 'female' || l.form === 'male' ? l.form : 'neutral',
+    name: name || d.name,
+    form: l.form === 'female' || l.form === 'male' || l.form === 'neutral' ? l.form : d.form,
     skin: clampIdx(l.skin, SKINS.length, d.skin),
     hair: clampIdx(l.hair, HAIRS.length, d.hair),
     hairColor: clampIdx(l.hairColor, HAIR_COLORS.length, d.hairColor),

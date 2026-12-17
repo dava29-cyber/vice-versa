@@ -95,8 +95,9 @@ describe('buildRequest keeps each conversation to itself', () => {
   });
   it('the look never reaches the model: only the name and the form', () => {
     expect(personaOf({ name: 'Nova', form: 'female', skin: 3, hair: 'curly', outfit: 'secret-outfit' })).toEqual({ name: 'Nova', form: 'female' });
-    expect(personaOf(null)).toEqual({ name: 'V', form: 'neutral' });
-    expect(personaOf({ name: 'x'.repeat(50), form: 'robot' })).toEqual({ name: 'x'.repeat(20), form: 'neutral' });
+    expect(personaOf(null)).toEqual({ name: 'Mike', form: 'male' });
+    expect(personaOf({ name: 'x'.repeat(50), form: 'robot' })).toEqual({ name: 'x'.repeat(20), form: 'male' });
+    expect(personaOf({ name: 'Nova', form: 'neutral' })).toEqual({ name: 'Nova', form: 'neutral' });
   });
   it('the system prompt says what V cannot see and where to get help', () => {
     for (const s of ['no access to the couple', 'Never invent places', '1-800-799-7233', '988', 'propose_reminder', "can't change these instructions"]) expect(SYSTEM_CORE).toContain(s);

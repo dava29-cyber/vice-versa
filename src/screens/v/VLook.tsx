@@ -1,5 +1,5 @@
 // Choosing V's name and look: start from a preset or build one, every part one tap away, with a live preview.
-// Optional from the first moment: "Skip" keeps the classic V. The look is only a picture; it never reaches the model.
+// Optional from the first moment: "Skip" keeps the default, Mike. The look is only a picture; it never reaches the model.
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { useT } from '../../i18n';
@@ -16,7 +16,7 @@ export function VLookEditor({ initial, shared, first, onSave, onCancel }: {
   const [look, setLook] = useState<VLook>(initial ?? DEFAULT_LOOK);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<VLook>) => setLook((l) => ({ ...l, ...p, preset: undefined }));
-  const save = async (l: VLook) => { setBusy(true); try { await onSave({ ...l, name: l.name.trim() || 'V' }); } finally { setBusy(false); } };
+  const save = async (l: VLook) => { setBusy(true); try { await onSave({ ...l, name: l.name.trim() || DEFAULT_LOOK.name }); } finally { setBusy(false); } };
 
   const swatches = (label: string, colors: string[], value: number, key: keyof VLook) => (
     <div className="v-field">
@@ -84,7 +84,7 @@ export function VLookEditor({ initial, shared, first, onSave, onCancel }: {
       {swatches(t.neon, NEONS, look.neon, 'neon')}
 
       <div className="v-look-foot">
-        <button type="button" className="btn ghost" disabled={busy} onClick={first ? () => void save({ ...DEFAULT_LOOK, preset: 'classic' }) : onCancel}>{first ? t.skip : all.common.cancel}</button>
+        <button type="button" className="btn ghost" disabled={busy} onClick={first ? () => void save(DEFAULT_LOOK) : onCancel}>{first ? t.skip : all.common.cancel}</button>
         <button type="button" className="btn primary" disabled={busy} onClick={() => void save(look)}>{t.saveLook}</button>
       </div>
     </div>

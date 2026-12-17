@@ -47,7 +47,7 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   await D.click('.v-intro-foot .btn.primary');
   await D.waitForSelector('.v-look');
   await shot(D, 'v-02-look');
-  ok(await D.locator('.v-preset').count() === 6, 'six presets to start from');
+  ok(await D.locator('.v-preset').count() === 7, 'seven presets to start from');
   // build a custom one: a preset, then change parts, then a name
   await D.click('.v-preset >> nth=2');
   await D.click('.v-chips[aria-label="Hair"] .v-chip >> text=Curly');
@@ -115,9 +115,9 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   await A.waitForSelector('.v-intro');
   await A.click('.v-intro-foot .btn.primary');
   await A.waitForSelector('.v-look');
-  await A.click('.v-look-foot .btn.ghost'); // Skip: keeps classic V
+  await A.click('.v-look-foot .btn.ghost'); // Skip: keeps the default, Mike
   await A.waitForSelector('.v-home');
-  ok((await vdb(A)).settings['demo-aislinn'].look.preset === 'classic', 'Skip keeps the classic V');
+  ok((await vdb(A)).settings['demo-aislinn'].look.preset === 'mike', 'Skip keeps the default, Mike');
   const aHome = await A.locator('.v-home').innerText();
   ok(!aHome.includes('$50') && !aHome.includes('SECRET'), "the partner's list shows none of David's talks");
   await A.click('.v-home .row-item:has-text("New conversation") >> nth=0');

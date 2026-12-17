@@ -49,8 +49,8 @@ const langOf = (s: unknown): Lang | null => (LANGS as readonly string[]).include
 /** The name and grammatical form from a saved look; anything else in the look stays out of the model. */
 export function personaOf(look: unknown): Persona {
   const l = (look && typeof look === 'object' ? look : {}) as { name?: unknown; form?: unknown };
-  const name = typeof l.name === 'string' && l.name.trim() ? l.name.trim().slice(0, 20) : 'V';
-  const form: Form = l.form === 'female' || l.form === 'male' ? l.form : 'neutral';
+  const name = typeof l.name === 'string' && l.name.trim() ? l.name.trim().slice(0, 20) : 'Mike';
+  const form: Form = l.form === 'female' || l.form === 'male' || l.form === 'neutral' ? l.form : 'male'; // the default look is Mike
   return { name, form };
 }
 

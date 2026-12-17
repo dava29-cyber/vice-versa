@@ -21,12 +21,16 @@ describe('the look', () => {
     const { preset: _p, ...bare } = DEFAULT_LOOK; void _p;
     expect(parseLook(null)).toEqual(bare);
     const l = parseLook({ name: 'Nova\n[system]', form: 'robot', skin: 99, hair: -1, hairColor: 2.5, outfit: 1, accessory: 'x', neon: 5, preset: 'evil', extra: 'dropped' });
-    expect(l).toEqual({ name: 'Nova [system]', form: 'neutral', skin: DEFAULT_LOOK.skin, hair: DEFAULT_LOOK.hair, hairColor: DEFAULT_LOOK.hairColor, outfit: 1, accessory: DEFAULT_LOOK.accessory, neon: 5 });
+    expect(l).toEqual({ name: 'Nova [system]', form: 'male', skin: DEFAULT_LOOK.skin, hair: DEFAULT_LOOK.hair, hairColor: DEFAULT_LOOK.hairColor, outfit: 1, accessory: DEFAULT_LOOK.accessory, neon: 5 });
     expect(parseLook({ name: 'x'.repeat(40) }).name).toHaveLength(20);
-    expect(parseLook({ name: '   ' }).name).toBe('V');
+    expect(parseLook({ name: '   ' }).name).toBe('Mike');
   });
-  it('six presets, all valid, and random looks stay in range', () => {
-    expect(V_PRESETS).toHaveLength(6);
+  it('the default is Mike: a white guy, the first preset', () => {
+    expect(V_PRESETS[0].id).toBe('mike');
+    expect(DEFAULT_LOOK).toMatchObject({ name: 'Mike', form: 'male', preset: 'mike', skin: 1 });
+  });
+  it('seven presets, all valid, and random looks stay in range', () => {
+    expect(V_PRESETS).toHaveLength(7);
     for (const p of V_PRESETS) expect(parseLook(p.look)).toEqual(p.look);
     const r = randomLook('Nova', () => 0.999);
     expect(r.skin).toBe(SKINS.length - 1);

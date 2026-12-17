@@ -5,7 +5,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { Icon } from '../../components/Icon';
 import { fill, useLang, useT } from '../../i18n';
 import { fmtDate } from '../../i18n/format';
-import { vAvatarUrl, vFaceUrl, type VLook } from '../../art/vAvatar';
+import { DEFAULT_LOOK, vAvatarUrl, vFaceUrl, type VLook } from '../../art/vAvatar';
 import type { VBackend, VMsg, VReminder, VThread } from '../../v/types';
 import { calledV } from '../../v/call';
 
@@ -72,7 +72,7 @@ export function VThreadView({ vb, thread, me, names, look, sharedOn, onBack, onM
 
   const last = msgs?.at(-1);
   const canRegenerate = !stream && last?.role === 'v' && (!shared || sharedOn);
-  const vName = look.name || 'V';
+  const vName = look.name || DEFAULT_LOOK.name;
   const avatar = vFaceUrl(look);
   const errText = error ? (t.err[error.code as keyof typeof t.err] ?? t.err.other) : '';
 
