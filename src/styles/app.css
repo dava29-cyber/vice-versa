@@ -47,10 +47,6 @@
 .map-vignette { position: absolute; inset: 0; pointer-events: none; background:
   radial-gradient(130% 90% at 50% 45%, transparent 55%, rgb(var(--deep, 7 6 15) / 0.85) 100%),
   linear-gradient(180deg, rgb(var(--deep, 7 6 15) / 0.7) 0%, transparent 18%, transparent 70%, rgb(var(--deep, 7 6 15) / 0.85) 100%); }
-.maplibregl-ctrl-attrib { background: rgb(var(--deep, 7 6 15) / 0.6) !important; color: var(--mute) !important; font-size: 10px; }
-.maplibregl-ctrl-attrib a { color: var(--dim) !important; }
-.maplibregl-ctrl-bottom-right { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 130px) !important; }
-.maplibregl-ctrl-attrib-button { filter: invert(1); }
 
 .hud-top { position: absolute; top: calc(var(--safe-top) + 10px); left: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-start; z-index: 5; }
 .player-card { flex: 1; display: flex; gap: 12px; align-items: center; padding: 10px 14px 12px 10px; text-align: left; max-width: 380px; }
@@ -94,8 +90,7 @@
 
 /* job strip */
 .job-strip {
-  position: absolute; left: 0; right: 0; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 10px); z-index: 5;
-  display: flex; gap: 10px; overflow-x: auto; padding: 0 12px; scroll-snap-type: x mandatory; scrollbar-width: none;
+  display: flex; gap: var(--s-2); overflow-x: auto; padding: 0 var(--s-4); scroll-padding: 0 var(--s-4); scroll-snap-type: x mandatory; scrollbar-width: none;
 }
 .job-strip::-webkit-scrollbar { display: none; }
 .job-card { flex: none; width: 230px; padding: 12px 14px; text-align: left; scroll-snap-align: start; border-top: 2px solid var(--c, var(--pink)); }
@@ -131,7 +126,6 @@
   filter: drop-shadow(0 0 14px rgba(255, 46, 136, 0.7));
 }
 .tab-plus:active { transform: scale(0.94); }
-.demo-tag { position: absolute; z-index: 21; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 132px); font-size: 11px; padding: 4px 10px; background: rgba(255, 210, 63, 0.14); border: 1px solid rgba(255, 210, 63, 0.4); color: var(--gold); white-space: nowrap; cursor: pointer; }
 
 /* ───────────── sheets ───────────── */
 .sheet-wrap { position: fixed; inset: 0; z-index: 40; background: rgba(4, 3, 10, 0.6); animation: fade-in 0.2s; display: flex; align-items: flex-end; justify-content: center; }
@@ -334,7 +328,7 @@
 .map-vignette { background:
   radial-gradient(130% 90% at 50% 45%, transparent 58%, rgb(var(--deep, 19 12 38) / 0.75) 100%),
   linear-gradient(180deg, rgba(43, 24, 86, 0.55) 0%, transparent 20%, transparent 68%, rgb(var(--deep, 19 12 38) / 0.85) 100%); }
-.player-card { border-radius: 26px; }
+.player-card { border-radius: var(--r-m); }
 .icon-btn { box-shadow: var(--shadow); }
 .icon-btn.on { background: var(--sunset); color: #2a0c25; }
 .map-mode-tag { border-radius: 999px; }
@@ -350,7 +344,7 @@
 .blip::after { width: 3px; height: 12px; border-radius: 2px; background: linear-gradient(rgb(var(--fg) / 0.85), transparent); }
 .blip .blip-pulse { top: 3px; width: 36px; height: 36px; margin-left: -18px; border-width: 2px; }
 .blip-label { border-radius: 999px; border-left: 0; padding: 4px 10px; left: 50px; top: 8px; background: rgb(var(--deep, 30 20 58) / 0.85); box-shadow: inset 3px 0 0 var(--c), 0 4px 14px rgb(var(--sh, 8 3 25) / calc(0.4 * var(--sh-k, 1))); backdrop-filter: blur(8px); }
-.job-card { border-top: 0; border-radius: 22px; box-shadow: inset 0 3px 0 var(--c, var(--pink)), var(--shadow); }
+.job-card { border-top: 0; border-radius: var(--r-m); box-shadow: inset 0 3px 0 var(--c, var(--pink)), var(--shadow); }
 .job-ico { border-radius: 50%; }
 
 /* tab bar: floating glass pill */
@@ -367,9 +361,6 @@
 .tab.on .tab-ico { color: var(--text); filter: drop-shadow(0 0 8px rgba(255, 111, 177, 0.7)); }
 .tab-plus { width: 58px; height: 58px; margin-top: -16px; border-radius: 50%; color: #2a0c25; filter: none; box-shadow: 0 10px 26px rgba(255, 111, 177, 0.55), 0 0 0 5px rgb(var(--deep, 19 12 38) / 0.9); }
 .screen { padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 40px); }
-.job-strip { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 20px); }
-.demo-tag { border-radius: 999px; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 140px); }
-.maplibregl-ctrl-bottom-right { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 140px) !important; }
 
 /* sheets */
 .sheet { border-top: 0; box-shadow: 0 -20px 60px rgb(var(--sh, 8 3 25) / calc(0.6 * var(--sh-k, 1))), inset 0 2px 0 color-mix(in srgb, var(--accent) 70%, transparent); background: linear-gradient(180deg, var(--sheet-top) 0%, var(--panel-solid) 220px); }
@@ -479,10 +470,10 @@
   box-shadow: 0 2px 10px rgb(var(--sh, 0 0 0) / calc(0.45 * var(--sh-k, 1))); opacity: 0.92;
 }
 .place-pin:active { transform: scale(0.92); }
-.place-card {
-  position: absolute; left: 12px; right: 12px; z-index: 5; display: flex; gap: 12px; align-items: flex-start; padding: 14px;
-  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 20px);
-}
+.place-card { margin: 0 var(--s-4); padding: var(--s-3) var(--s-2) var(--s-4) var(--s-4); }
+.place-card-head { display: flex; gap: var(--s-3); align-items: center; }
+.place-card-sub { font-size: var(--t-label); margin-top: 2px; }
+.place-card-actions { display: flex; gap: var(--s-2); margin: var(--s-3) var(--s-2) 0 0; }
 .place-card .place-ico { width: 42px; height: 42px; }
 .place-chips { margin-top: 8px; }
 .place-chip { box-shadow: inset 3px 0 0 var(--c, #fff); }
@@ -1378,3 +1369,51 @@ button.today-row:active { background: var(--surface-press); }
 @media (prefers-reduced-motion: reduce) { .settings { animation: fade-in var(--dur-push) ease; } .hub-tile { transition: none; } }
 @keyframes fade-in { from { opacity: 0; } }
 .settings .seg-btn { min-height: 44px; }
+
+/* ───────────── the map: quiet top, controls under the thumb ─────────────
+   Top: the player card, chat and bell. Bottom, in normal flow so nothing collides whatever a card's height:
+   a row with the demo pill and the folded map credits on the left and Safehouse / center on me / memory lane on
+   the right, then the mission cards or the selected place. */
+.map-me-name { font-size: var(--t-body); color: var(--text); }
+.map-me-cash { font-size: var(--t-title); }
+.map-me-rank { font-size: var(--t-label); margin-bottom: var(--s-1); }
+.map-bottom {
+  position: absolute; left: 0; right: 0; z-index: 5; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--s-5));
+  display: flex; flex-direction: column; gap: var(--s-3); pointer-events: none;
+}
+.map-bottom > * { pointer-events: auto; }
+.map-toolbar { pointer-events: none; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-2); padding: 0 var(--s-4); }
+.map-toolbar > * { pointer-events: auto; }
+.map-toolbar-left { flex: 1; min-width: 0; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: var(--s-2); }
+.map-toolbar-left > .maplibregl-ctrl-attrib { flex: none; }
+.map-toolbar-left > .demo-tag { flex: 0 1 auto; min-width: 0; }
+.map-controls { flex: none; display: flex; gap: var(--s-2); }
+.job-card-title { font-size: var(--t-title); margin-top: var(--s-2); }
+.place-card-title { font-size: var(--t-title); }
+
+.demo-tag {
+  position: relative; min-height: 32px; max-width: 100%; padding: 0 var(--s-3); border-radius: var(--r-pill);
+  font-size: var(--t-label); color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--gold) 14%, rgb(var(--deep, 19 12 38) / 0.7)); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.demo-tag::after { content: ''; position: absolute; inset: -6px 0; }
+:root[data-theme="light"] .demo-tag { color: #7a5a00; background: color-mix(in srgb, var(--gold) 22%, #fff); }
+
+/* the map credits: a 44 px (i) that opens the line; it wraps rather than running under the buttons */
+.map-toolbar .maplibregl-ctrl-attrib.maplibregl-compact {
+  margin: 0; min-height: 44px; padding: 0 44px 0 0; position: relative; display: flex; align-items: center;
+  border-radius: var(--r-pill); background: var(--panel); border: 1px solid var(--line); color: var(--dim);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.map-toolbar .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { padding: 0; width: 44px; }
+.map-toolbar .maplibregl-ctrl-attrib-button { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border-radius: 50%; background-color: transparent; background-position: center; background-repeat: no-repeat; background-size: 22px; }
+:root:not([data-theme="light"]) .map-toolbar .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.map-toolbar .maplibregl-compact-show .maplibregl-ctrl-attrib-inner { display: block; padding: var(--s-2) 0 var(--s-2) var(--s-4); font-size: var(--t-label); line-height: 1.35; white-space: normal; }
+.map-toolbar .maplibregl-ctrl-attrib-inner a { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .map-bottom * { scroll-behavior: auto; } }
+/* opened credits take the demo pill's place until folded again */
+.map-toolbar-left > .maplibregl-compact-show { flex: 1 1 auto; min-width: 0; }
+.map-toolbar-left:has(.maplibregl-compact-show) > .demo-tag { display: none; }
+/* on the narrowest phones the pill keeps the name and the switch; "Demo" stays in its label */
+@media (max-width: 359px) { .demo-word { display: none; } }

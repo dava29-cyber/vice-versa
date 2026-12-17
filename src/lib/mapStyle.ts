@@ -9,16 +9,20 @@ interface Palette {
   bg: string; water: string; park: string; building: string; buildingEdge: string; airport: string; ice: string; extrusion: string;
   waterway: string; boundary: string; rail: string; motorway: string; major: string; secondary: string; minor: string; path: string;
   label: string; waterLabel: string; roadLabel: string; otherLabel: string; halo: string; iconOpacity: number;
+  /** street hierarchy: side streets and paths recede, secondary arteries sit between them and the main ones */
+  minorOpacity: number; pathOpacity: number; secondaryOpacity: number; majorOpacity: number;
 }
 const NIGHT: Palette = {
   bg: '#1a1336', water: '#1f2a63', park: '#1b2b45', building: '#2a2150', buildingEdge: '#2a2552', airport: '#211a45', ice: '#262a4a', extrusion: '#2f2558',
-  waterway: '#33508f', boundary: '#6a4a9c', rail: '#3c3466', motorway: '#ff8ec4', major: '#d77bb0', secondary: '#8a6bc0', minor: '#3d3470', path: '#3a3368',
-  label: '#fff4fb', waterLabel: '#8fb6ff', roadLabel: '#b3a8dc', otherLabel: '#c6bce6', halo: '#1a1336', iconOpacity: 0.55,
+  waterway: '#33508f', boundary: '#6a4a9c', rail: '#3c3466', motorway: '#ff8ec4', major: '#d77bb0', secondary: '#8a6bc0', minor: '#2e2858', path: '#3a3368',
+  label: '#fff4fb', waterLabel: '#8fb6ff', roadLabel: '#9f94cc', otherLabel: '#c6bce6', halo: '#1a1336', iconOpacity: 0.55,
+  minorOpacity: 0.55, pathOpacity: 0.4, secondaryOpacity: 0.7, majorOpacity: 0.85,
 };
 const DAY: Palette = {
   bg: '#f1ecf8', water: '#b9d8f2', park: '#d7ecd9', building: '#e6ddf3', buildingEdge: '#d6c9ea', airport: '#ebe4f5', ice: '#eef2fa', extrusion: '#ddd2ee',
-  waterway: '#8fbde6', boundary: '#a98bd6', rail: '#c9bde0', motorway: '#ff7fb8', major: '#f39bc4', secondary: '#c4a9e6', minor: '#ffffff', path: '#ddd2ee',
-  label: '#2a1f4d', waterLabel: '#3f6fa3', roadLabel: '#5f5486', otherLabel: '#4f4578', halo: '#f8f4fd', iconOpacity: 0.7,
+  waterway: '#8fbde6', boundary: '#a98bd6', rail: '#c9bde0', motorway: '#ff7fb8', major: '#f39bc4', secondary: '#d9c8ee', minor: '#faf7fd', path: '#ddd2ee',
+  label: '#2a1f4d', waterLabel: '#3f6fa3', roadLabel: '#6c6290', otherLabel: '#4f4578', halo: '#f8f4fd', iconOpacity: 0.7,
+  minorOpacity: 0.85, pathOpacity: 0.6, secondaryOpacity: 0.9, majorOpacity: 0.95,
 };
 export type MapLight = 'dark' | 'light';
 const PALETTE: Record<MapLight, Palette> = { dark: NIGHT, light: DAY };
@@ -40,17 +44,21 @@ function fillColor(id: string, c: Palette): string {
   return c.bg;
 }
 
-function lineStyle(id: string, c: Palette): { color: string; opacity?: number } {
+type Paintable = string | number | unknown[];
+/** The main-road layers carry primary, secondary, tertiary and trunk together: split them by road class. */
+const byClass = (secondary: Paintable, major: Paintable): Paintable => ['match', ['get', 'class'], ['secondary', 'tertiary'], secondary, major];
+
+function lineStyle(id: string, c: Palette): { color: Paintable; opacity?: Paintable } {
   if (has(id, 'waterway', 'river', 'stream')) return { color: c.waterway };
   if (has(id, 'boundary', 'admin')) return { color: c.boundary, opacity: 0.6 };
   if (has(id, 'rail', 'transit')) return { color: c.rail, opacity: 0.8 };
   if (has(id, 'casing')) return { color: c.bg };
   if (has(id, 'motorway', 'trunk')) return { color: c.motorway, opacity: 0.85 };
-  if (has(id, 'major', 'primary')) return { color: c.major, opacity: 0.85 };
-  if (has(id, 'secondary', 'tertiary')) return { color: c.secondary, opacity: 0.85 };
+  if (has(id, 'major', 'primary')) return { color: byClass(c.secondary, c.major), opacity: byClass(c.secondaryOpacity, c.majorOpacity) };
+  if (has(id, 'secondary', 'tertiary')) return { color: c.secondary, opacity: c.secondaryOpacity };
   if (has(id, 'aeroway', 'runway', 'taxiway')) return { color: c.path };
-  if (has(id, 'path', 'track', 'pedestrian', 'footway', 'cycle')) return { color: c.path, opacity: 0.7 };
-  return { color: c.minor };
+  if (has(id, 'path', 'track', 'pedestrian', 'footway', 'cycle')) return { color: c.path, opacity: c.pathOpacity };
+  return { color: c.minor, opacity: c.minorOpacity };
 }
 
 function textColor(id: string, c: Palette): string {

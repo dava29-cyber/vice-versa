@@ -149,6 +149,7 @@ export const en = {
     },
   },
   nav: {
+    demoWord: 'Demo',
     demoTag: 'Demo · playing as {name}',
     map: 'Map',
     jobs: 'Jobs',
@@ -597,6 +598,8 @@ export const en = {
   },
   map: {
     approxLabel: '{name} ≈ 2 km',
+    region: 'City map',
+    summary: 'Missions on the map: {missions}. Places: {places}.',
     mapAria: 'Map',
     attribution: 'Map credits',
     safehouse: 'Safehouse',

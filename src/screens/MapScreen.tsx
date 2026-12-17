@@ -8,7 +8,7 @@ import { loadNeonStyle, reverseName, searchPlaces, type PlaceResult } from '../l
 import { CAT } from '../game/categories';
 import { isLocked, participantsOf } from '../game/missionFlow';
 import { playerIds } from '../game/stats';
-import { rankTitle, formatCash } from '../game/progression';
+import { rankTitle } from '../game/progression';
 import { wantedStars, timeLeftLabel } from '../game/wanted';
 import { Icon } from '../components/Icon';
 import { Avatar } from '../components/Avatar';
@@ -24,6 +24,8 @@ import { levelOf } from '../game/privacy';
 import { currentTheme, useTheme } from '../lib/theme';
 import { Bell } from '../components/Bell';
 import { ChatButton } from '../components/ChatButton';
+import { GameCash } from '../components/ui';
+import { backend } from '../backend';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -47,6 +49,8 @@ export function MapScreen({ visible }: { visible: boolean }) {
   const [ready, setReady] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [placeId, setPlaceId] = useState<string | null>(null);
+  const creditsEl = useRef<HTMLElement | null>(null);
+  const toolbarLeft = useRef<HTMLDivElement>(null);
   const now = Date.now();
   const uid = session?.userId ?? '';
 
@@ -65,11 +69,14 @@ export function MapScreen({ visible }: { visible: boolean }) {
         zoom: 13.2,
         pitch: 50,
         bearing: -17,
-        attributionControl: { compact: true },
+        attributionControl: false,
         maxPitch: 70,
         locale: { 'Map.Title': tr().map.mapAria, 'AttributionControl.ToggleAttribution': tr().map.attribution },
       });
       mapRef.current = map;
+      // the credits live in the map's bottom row, folded into their (i) button (see the effect below)
+      const credits = new maplibregl.AttributionControl({ compact: true });
+      creditsEl.current = credits.onAdd(map);
       map.on('load', () => setReady(true));
       // fallback style has no 'load' sources to wait on in some browsers
       setTimeout(() => setReady(true), 1500);
@@ -105,6 +112,16 @@ export function MapScreen({ visible }: { visible: boolean }) {
   }, [position, ready]);
 
   useEffect(() => { if (visible) setTimeout(() => mapRef.current?.resize(), 50); }, [visible]);
+
+  // the map credits: in the bottom row next to the demo pill; while picking a spot, in the map's own corner
+  useEffect(() => {
+    const el = creditsEl.current;
+    const corner = box.current?.querySelector('.maplibregl-ctrl-bottom-left');
+    const home = pick ? corner : toolbarLeft.current;
+    if (!el || !home) return;
+    home.appendChild(el);
+    el.classList.remove('maplibregl-compact-show');
+  }, [ready, pick]);
 
   const ids = world ? playerIds(world) : [];
   const blips: Blip[] = useMemo(() => {
@@ -178,7 +195,8 @@ export function MapScreen({ visible }: { visible: boolean }) {
   }, [mapFocus?.at, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="map-screen" style={{ display: visible ? 'block' : 'none' }}>
+    <div className="map-screen" role="region" aria-label={t.map.region} style={{ display: visible ? 'block' : 'none' }}>
+      <p className="sr-only map-summary">{fill(t.map.summary, { missions: blips.filter((b) => b.kind === 'mission').length, places: blips.filter((b) => b.kind === 'place').length })}</p>
       <div ref={box} className="map-canvas" />
       <div className="map-vignette" />
 
@@ -207,10 +225,10 @@ export function MapScreen({ visible }: { visible: boolean }) {
               <Avatar p={me} size={50} level={totals?.level.level} />
               <div className="grow">
                 <div className="row" style={{ gap: 8, justifyContent: 'space-between' }}>
-                  <span className="hud ellipsis" style={{ fontSize: 17, color: 'var(--text)' }}>{me?.name}</span>
-                  <span className="cash" style={{ fontSize: 20 }}>{formatCash(totals?.cash ?? 0)}</span>
+                  <span className="hud ellipsis map-me-name">{me?.name}</span>
+                  <GameCash n={totals?.cash ?? 0} className="map-me-cash" />
                 </div>
-                <div className="hud dim" style={{ fontSize: 12, marginBottom: 5 }}>
+                <div className="hud dim ellipsis map-me-rank">
                   {rankTitle(totals?.level.level ?? 1)} · {totals?.xp ?? 0} XP{totals?.streak ? ` · 🔥${totals.streak}` : ''}
                 </div>
                 <XpBar progress={totals?.level.progress ?? 0} />
@@ -219,59 +237,74 @@ export function MapScreen({ visible }: { visible: boolean }) {
             <div className="hud-buttons">
               <ChatButton />
               <Bell />
-              <button className="icon-btn safehouse-btn" aria-label={t.map.safehouse} onClick={() => s.openSafehouse(true)}>
-                <Icon name="home" />
-              </button>
-              <button className="icon-btn" aria-label={t.map.centerMe} onClick={() => position ? flyTo(position.lat, position.lng) : s.toast(t.map.waitingGps)}>
-                <Icon name="locate" />
-              </button>
-              <button className={`icon-btn ${showHistory ? 'on' : ''}`} aria-label={t.map.toggleHistory} onClick={() => setShowHistory((h) => !h)}>
-                <Icon name={showHistory ? 'clock' : 'target'} />
-              </button>
             </div>
           </div>
           {showHistory && <div className="map-mode-tag hud">{t.map.memoryLane}</div>}
 
-          {selectedPlace && (
-            <div className="place-card panel">
-              <span className="place-ico" style={{ ['--c' as string]: selectedOwner?.color ?? '#fff' }}><Icon name={placeIcon(selectedPlace.kind)} size={20} /></span>
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div className="display ellipsis" style={{ fontSize: 22 }}>{selectedPlace.name}</div>
-                <div className="hud dim ellipsis" style={{ fontSize: 12 }}>{selectedOwner?.id === uid ? t.map.yourPlace : fill(t.map.theirPlace, { name: selectedOwner?.name ?? t.common.partner })}{selectedPlace.address && selectedPlace.address !== selectedPlace.name ? ` · ${selectedPlace.address}` : ''}</div>
-                <button className="btn sm primary" style={{ marginTop: 8 }} onClick={() => { setPlaceId(null); s.openComposer({ lat: selectedPlace.lat, lng: selectedPlace.lng, place_name: selectedPlace.name }); }}>{t.map.planHere}</button>
+          <div className="map-bottom">
+            <div className="map-toolbar">
+              <div className="map-toolbar-left" ref={toolbarLeft}>
+                {backend.mode === 'demo' && (
+                  <button className="demo-tag hud" aria-label={fill(t.nav.demoTag, { name: me?.name ?? '' })} onClick={() => backend.switchPlayer?.()}><span className="demo-word">{t.nav.demoWord} · </span>{me?.name ?? ''} ⇄</button>
+                )}
               </div>
-              <button className="icon-btn sm" aria-label={t.map.closePlace} onClick={() => setPlaceId(null)}><Icon name="x" size={16} /></button>
+              <div className="map-controls">
+                <button className="icon-btn safehouse-btn" aria-label={t.map.safehouse} onClick={() => s.openSafehouse(true)}>
+                  <Icon name="home" />
+                </button>
+                <button className="icon-btn" aria-label={t.map.centerMe} onClick={() => position ? flyTo(position.lat, position.lng) : s.toast(t.map.waitingGps)}>
+                  <Icon name="locate" />
+                </button>
+                <button className={`icon-btn ${showHistory ? 'on' : ''}`} aria-label={t.map.toggleHistory} aria-pressed={showHistory} onClick={() => setShowHistory((h) => !h)}>
+                  <Icon name={showHistory ? 'clock' : 'target'} />
+                </button>
+              </div>
             </div>
-          )}
-          <div className="job-strip" style={{ display: selectedPlace ? 'none' : undefined }}>
-            {myJobs.length === 0 && (
-              <div className="job-card empty panel">
-                <div className="hud dim">{t.map.noOpen}</div>
-                <button className="btn sm primary" onClick={() => s.openComposer()}>{t.map.createOne}</button>
+            {selectedPlace && (
+              <div className="place-card panel">
+                <div className="place-card-head">
+                  <span className="place-ico" style={{ ['--c' as string]: selectedOwner?.color ?? '#fff' }}><Icon name={placeIcon(selectedPlace.kind)} size={20} /></span>
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <div className="display ellipsis place-card-title">{selectedPlace.name}</div>
+                    <div className="hud dim ellipsis place-card-sub">{selectedOwner?.id === uid ? t.map.yourPlace : fill(t.map.theirPlace, { name: selectedOwner?.name ?? t.common.partner })}{selectedPlace.address && selectedPlace.address !== selectedPlace.name ? ` · ${selectedPlace.address}` : ''}</div>
+                  </div>
+                  <button className="icon-btn sm plain" aria-label={t.map.closePlace} onClick={() => setPlaceId(null)}><Icon name="x" size={16} /></button>
+                </div>
+                <div className="place-card-actions">
+                  <button className="btn sm primary grow" onClick={() => { setPlaceId(null); s.openComposer({ lat: selectedPlace.lat, lng: selectedPlace.lng, place_name: selectedPlace.name }); }}>{t.map.planHere}</button>
+                </div>
               </div>
             )}
-            {myJobs.map((m) => {
-              const c = CAT[m.category];
-              const locked = isLocked(m, uid, now);
-              const dist = position && m.lat != null ? distanceM(position, { lat: m.lat, lng: m.lng! }) : null;
-              const incoming = m.status === 'offered' && m.created_by !== uid;
-              return (
-                <button key={m.id} className="job-card panel" style={{ ['--c' as string]: c.color }}
-                  onClick={() => { if (m.lat != null) flyTo(m.lat, m.lng!); s.openMission(m.id); }}>
-                  <div className="row" style={{ gap: 6 }}>
-                    <span className="job-ico"><Icon name={locked ? 'lock' : c.icon} size={14} /></span>
-                    <span className="hud" style={{ fontSize: 12, color: c.color }}>{incoming ? t.jobs.incoming : m.status === 'review' ? t.jobs.status.review : m.created_by === uid && m.assignee ? t.map.sentTag : c.label}</span>
-                    <span className="grow" />
-                    <Stars n={wantedStars(m, now)} size={11} label={t.jobs.urgency} />
-                  </div>
-                  <div className="display ellipsis" style={{ fontSize: 22, marginTop: 6 }}>{locked ? t.jobs.classified : m.title}</div>
-                  <div className="hud dim row" style={{ fontSize: 12, gap: 8, marginTop: 4 }}>
-                    <span>{timeLeftLabel(m.deadline, now)}</span>
-                    {dist != null && <span>· {formatDistance(dist)}</span>}
-                  </div>
-                </button>
-              );
-            })}
+            <div className="job-strip" style={{ display: selectedPlace ? 'none' : undefined }}>
+              {myJobs.length === 0 && (
+                <div className="job-card empty panel">
+                  <div className="hud dim">{t.map.noOpen}</div>
+                  <button className="btn sm primary" onClick={() => s.openComposer()}>{t.map.createOne}</button>
+                </div>
+              )}
+              {myJobs.map((m) => {
+                const c = CAT[m.category];
+                const locked = isLocked(m, uid, now);
+                const dist = position && m.lat != null ? distanceM(position, { lat: m.lat, lng: m.lng! }) : null;
+                const incoming = m.status === 'offered' && m.created_by !== uid;
+                return (
+                  <button key={m.id} className="job-card panel" style={{ ['--c' as string]: c.color }}
+                    onClick={() => { if (m.lat != null) flyTo(m.lat, m.lng!); s.openMission(m.id); }}>
+                    <div className="row" style={{ gap: 6 }}>
+                      <span className="job-ico"><Icon name={locked ? 'lock' : c.icon} size={14} /></span>
+                      <span className="hud" style={{ fontSize: 12, color: c.color }}>{incoming ? t.jobs.incoming : m.status === 'review' ? t.jobs.status.review : m.created_by === uid && m.assignee ? t.map.sentTag : c.label}</span>
+                      <span className="grow" />
+                      <Stars n={wantedStars(m, now)} size={11} label={t.jobs.urgency} />
+                    </div>
+                    <div className="display ellipsis job-card-title">{locked ? t.jobs.classified : m.title}</div>
+                    <div className="hud dim row" style={{ fontSize: 12, gap: 8, marginTop: 4 }}>
+                      <span>{timeLeftLabel(m.deadline, now)}</span>
+                      {dist != null && <span>· {formatDistance(dist)}</span>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </>
       )}

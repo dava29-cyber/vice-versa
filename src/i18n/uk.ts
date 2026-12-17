@@ -145,6 +145,7 @@ export const uk: Dict = {
     },
   },
   nav: {
+    demoWord: 'Демо',
     demoTag: 'Демо · граєш за: {name}',
     map: 'Мапа',
     jobs: 'Завдання',
@@ -592,6 +593,8 @@ export const uk: Dict = {
   },
   map: {
     approxLabel: '{name} ≈ 2 км',
+    region: 'Мапа міста',
+    summary: 'Місії на мапі: {missions}. Місця: {places}.',
     mapAria: 'Карта',
     attribution: 'Джерела карти',
     safehouse: 'Сховок',

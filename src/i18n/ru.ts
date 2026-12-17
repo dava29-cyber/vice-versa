@@ -145,6 +145,7 @@ export const ru: Dict = {
     },
   },
   nav: {
+    demoWord: 'Демо',
     demoTag: 'Демо · играешь за: {name}',
     map: 'Карта',
     jobs: 'Задания',
@@ -592,6 +593,8 @@ export const ru: Dict = {
   },
   map: {
     approxLabel: '{name} ≈ 2 км',
+    region: 'Карта города',
+    summary: 'Миссии на карте: {missions}. Места: {places}.',
     mapAria: 'Карта',
     attribution: 'Источники карты',
     safehouse: 'Убежище',
