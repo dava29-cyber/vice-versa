@@ -35,6 +35,23 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await david.waitForSelector('.ach-together');
   ok(await david.locator('.ach-together .ach').count() === 3, 'three couple achievements under Together');
   ok(await david.isVisible('.section-title >> text=/^Together/i'), 'with their own heading');
+  // ── Stats is short: unlocked achievements first, the plain locked ones folded behind "+N locked" ──
+  // measured in screens of the installed app on an iPhone (844 pt tall), as the 3.14-screen baseline was
+  const statsH = await david.evaluate(() => document.querySelector('.screen').scrollHeight / 844);
+  ok(statsH <= 2.2, `Stats scrolls at most 2.2 phone screens (${statsH.toFixed(2)}, was 3.14)`);
+  const mine = david.locator('.ach-mine');
+  ok(await mine.locator('.ach:not(.on):not(.has-gift)').count() === 0, 'plain locked achievements are folded by default');
+  const firstLocked = await mine.locator('.ach').evaluateAll((as) => as.findIndex((a) => !a.classList.contains('on')));
+  const lastOn = await mine.locator('.ach').evaluateAll((as) => as.map((a) => a.classList.contains('on')).lastIndexOf(true));
+  ok(firstLocked === -1 || lastOn < firstLocked, 'unlocked ones come first');
+  await david.click('.ach-more');
+  ok(await mine.locator('.ach:not(.on):not(.has-gift)').count() > 0, '"+N locked" opens them in place');
+  ok(await david.locator('.career .stat').count() === 3, 'career shows three key numbers');
+  await david.click('.career-more');
+  ok(await david.locator('.career-sheet .stat').count() === 3, 'and the other three in a sheet');
+  await david.click('.sheet [aria-label=Close], .sheet-close').catch(() => david.keyboard.press('Escape'));
+  await david.waitForTimeout(300);
+  ok(await david.locator('.screen .cash').count() === 0, 'game cash on Stats is GameCash');
   const mem0 = (await db(david)).memories.length;
   ok(mem0 < 10, `the demo starts with ${mem0} memories, short of a scrapbook`);
   ok(!(await card(david, 'Scrapbook').getAttribute('class')).includes(' on'), 'Scrapbook is locked');

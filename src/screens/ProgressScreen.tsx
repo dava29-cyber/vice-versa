@@ -6,6 +6,7 @@ import { achievementsFor, togetherFor } from '../game/achievements';
 import { dailyChallenges } from '../game/daily';
 import { dayKey, playerTotals } from '../game/stats';
 import { rankTitle, formatCash } from '../game/progression';
+import { GameCash, Group, ScreenHeader } from '../components/ui';
 import { Avatar } from '../components/Avatar';
 import { XpBar } from '../components/XpBar';
 import { Icon } from '../components/Icon';
@@ -32,6 +33,8 @@ export function ProgressScreen() {
   const pt = useMemo(() => (world && partner ? playerTotals(world, partner.id) : null), [world, partner]);
   const [whose, setWhose] = useState<'me' | 'partner'>('me');
   const [giftFor_, setGiftFor] = useState<Achievement | null>(null);
+  const [showLocked, setShowLocked] = useState(false);
+  const [careerMore, setCareerMore] = useState(false);
   const [view, setView] = useState<StatsView>(() => {
     if (/[?&]future\b/.test(location.search)) return 'future';
     return localStorage.getItem('vv-stats-view') === 'future' ? 'future' : 'stats';
@@ -54,9 +57,25 @@ export function ProgressScreen() {
     await s.run(() => backend.completeDaily(today, key), `+${xp} XP · +${formatCash(cash)}`);
   };
 
+  // unlocked first; the plain locked ones fold behind "+N locked". On the partner's tab they stay open:
+  // that tab is there to promise gifts on locked achievements. A locked one with a gift on it always shows.
+  const hasGift = (a: Achievement) => !!giftFor(world, achUser, a.id);
+  const ordered = [...achievements.filter((a) => a.unlocked), ...achievements.filter((a) => !a.unlocked && hasGift(a)), ...achievements.filter((a) => !a.unlocked && !hasGift(a))];
+  const folded = showPartner || showLocked ? 0 : achievements.filter((a) => !a.unlocked && !hasGift(a)).length;
+  const shown = ordered.slice(0, ordered.length - folded);
+  const tile = (a: Achievement, extra?: React.ReactNode, cls = '') => (
+    <div key={a.id} className={`ach ${a.unlocked ? 'on' : ''} ${cls}`}>
+      <div className="ach-ico"><Icon name={a.icon} size={20} /></div>
+      <div className="ach-title hud">{a.title}</div>
+      <div className="ach-desc dim">{a.desc}</div>
+      {!a.unlocked && <XpBar progress={a.progress / a.target} height={3} />}
+      {extra}
+    </div>
+  );
+
   return (
-    <div className="screen">
-      <div className="screen-header"><h1 className="display">{view === 'future' ? t.future.tab : t.nav.stats}</h1><div className="head-actions"><ChatButton /><Bell /></div></div>
+    <div className="screen stats">
+      <ScreenHeader title={view === 'future' ? t.future.tab : t.nav.stats} actions={<><ChatButton /><Bell /></>} />
       <div className="seg view-switch" role="tablist">
         {STATS_VIEWS.map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={`seg-btn hud ${view === v ? 'on' : ''}`} onClick={() => pickView(v)}>
@@ -66,34 +85,31 @@ export function ProgressScreen() {
       </div>
       {view === 'future' ? <FutureView /> : (<>
 
-      <div className="level-hero card rise">
-        <div className="row" style={{ alignItems: 'flex-end' }}>
+      <section className="level-hero card rise">
+        <div className="hero-rank">
           <div className="grow">
-            <div className="hud dim" style={{ fontSize: 14 }}>{t.progress.rank}</div>
-            <div className="display sunset-text" style={{ fontSize: 40 }}>{rankTitle(lv.level)}</div>
+            <div className="hud dim hero-label">{t.progress.rank}</div>
+            <div className="display sunset-text hero-title">{rankTitle(lv.level)}</div>
           </div>
           <div className="level-num">
-            <div className="hud dim" style={{ fontSize: 12 }}>{t.progress.level}</div>
-            <div className="display" style={{ fontSize: 56 }}>{lv.level}</div>
+            <div className="hud dim hero-label">{t.progress.level}</div>
+            <div className="display hero-level">{lv.level}</div>
           </div>
         </div>
         <XpBar progress={lv.progress} height={10} />
-        <div className="row hud dim" style={{ fontSize: 14, justifyContent: 'space-between', marginTop: 6 }}>
+        <div className="hero-xp hud dim">
           <span>{totals.xp} XP</span><span>{fill(t.progress.toLevel, { xp: lv.next - totals.xp, n: lv.level + 1 })}</span>
         </div>
-      </div>
-
-      {partner && pt && (
-        <>
-          <div className="section-title">{t.progress.h2h}</div>
-          <div className="card h2h">
-            {[{ p: me, x: totals }, { p: partner, x: pt }].map(({ p, x }) => (
-              <div key={p.id} className="h2h-side">
-                <Avatar p={p} size={56} level={x.level.level} />
-                <div className="hud" style={{ fontSize: 20 }}>{p.name}</div>
-                <div className="display" style={{ fontSize: 28, color: p.color }}>{x.xp}</div>
-                <div className="hud dim" style={{ fontSize: 12 }}>XP</div>
-                <div className="hud dim" style={{ fontSize: 14 }}>{fill(t.progress.doneCash, { n: x.completed, cash: formatCash(x.cash) })}</div>
+        {partner && pt && (
+          <div className="h2h" aria-label={t.progress.h2h}>
+            {[{ p: me, x: totals }, { p: partner, x: pt }].map(({ p, x }, i) => (
+              <div key={p.id} className={`h2h-side ${i ? 'them' : 'us'}`}>
+                <Avatar p={p} size={36} level={x.level.level} />
+                <div className="h2h-who">
+                  <div className="h2h-name hud">{p.name}</div>
+                  <div className="h2h-xp display" style={{ color: p.color }}>{x.xp} <span className="hud dim">XP</span></div>
+                </div>
+                <div className="h2h-done hud dim" aria-label={fill(t.progress.doneCash, { n: x.completed, cash: formatCash(x.cash) })}><Icon name="check" size={13} /> {x.completed} · <GameCash n={x.cash} /></div>
               </div>
             ))}
             <div className="h2h-bar">
@@ -101,82 +117,84 @@ export function ProgressScreen() {
               <div style={{ flex: Math.max(pt.xp, 1), background: partner.color }} />
             </div>
           </div>
-        </>
-      )}
+        )}
+      </section>
 
-      <div className="section-title">{t.progress.daily} <span className="mute">· {t.progress.resets}</span></div>
-      <div className="col">
+      <Group label={<>{t.progress.daily} <span className="mute">· {t.progress.resets}</span></>} className="dailies"
+        footer={partner ? fill(t.progress.partnerToday, { name: partner.name, n: partnerToday }) : undefined}>
         {challenges.map((c) => {
           const done = doneToday.has(c.key);
           return (
-            <div key={c.key} className={`card daily ${done ? 'done' : ''}`}>
-              <div className="grow">
-                <div className="display" style={{ fontSize: 20 }}>{c.title}</div>
-                <div className="dim" style={{ fontSize: 14 }}>{c.desc}</div>
-                <div className="hud" style={{ fontSize: 14, marginTop: 4 }}><span style={{ color: 'var(--gold)' }}>+{c.xp} XP</span> <span className="cash">+{formatCash(c.cash)}</span></div>
+            <div key={c.key} className={`row-item daily ${done ? 'done' : ''}`}>
+              <div className="row-main">
+                <div className="row-title">{c.title}</div>
+                <div className="row-detail daily-desc">{c.desc}</div>
               </div>
-              {done ? <span className="daily-check"><Icon name="check" size={22} /></span> : <button className="btn sm good" onClick={() => completeDaily(c.key, c.xp, c.cash)}>{t.common.done}</button>}
+              <div className="daily-act">
+                {done ? <span className="daily-check" aria-label={t.common.done}><Icon name="check" size={20} /></span> : <button className="btn sm good" onClick={() => completeDaily(c.key, c.xp, c.cash)}>{t.common.done}</button>}
+                <div className="daily-reward hud"><span className="daily-xp">+{c.xp} XP</span> <GameCash n={c.cash} sign="+" /></div>
+              </div>
             </div>
           );
         })}
-        {partner && <div className="hud dim center" style={{ fontSize: 14 }}>{fill(t.progress.partnerToday, { name: partner.name, n: partnerToday })}</div>}
-      </div>
+      </Group>
 
-      <div className="section-title">{t.progress.career}</div>
-      <div className="stat-grid">
+      <div className="section-title career-head">{t.progress.career}<button className="career-more hud" onClick={() => setCareerMore(true)}>{t.progress.moreStats}</button></div>
+      <div className="stat-grid career">
         <Stat label={t.progress.passed} value={totals.completed} />
         <Stat label={t.progress.successRate} value={`${Math.round(totals.successRate * 100)}%`} />
         <Stat label={t.progress.streak} value={fill(t.progress.streakVal, { n: totals.streak })} accent="var(--orange)" />
-        <Stat label={t.progress.sentTaken} value={totals.sent} />
-        <Stat label={t.progress.proofs} value={totals.proofs} />
-        <Stat label={t.progress.cashEarned} value={formatCash(totals.earned)} accent="var(--cash)" />
       </div>
+      {careerMore && (
+        <Sheet onClose={() => setCareerMore(false)}>
+          <div className="sheet-body career-sheet">
+            <div className="display sheet-title">{t.progress.career}</div>
+            <div className="stat-grid">
+              <Stat label={t.progress.sentTaken} value={totals.sent} />
+              <Stat label={t.progress.proofs} value={totals.proofs} />
+              <Stat label={t.progress.cashEarned} value={<GameCash n={totals.earned} />} />
+            </div>
+          </div>
+        </Sheet>
+      )}
 
       {partner && (<>
         <div className="section-title">{t.progress.together} <span className="mute">· {us.filter((a) => a.unlocked).length}/{us.length}</span></div>
-        <div className="dim" style={{ fontSize: 14, marginBottom: 10 }}>{t.progress.togetherHint}</div>
+        <div className="dim stats-hint">{t.progress.togetherHint}</div>
         <div className="ach-grid ach-together">
-          {us.map((a) => (
-            <div key={a.id} className={`ach ${a.unlocked ? 'on' : ''}`}>
-              <div className="ach-ico"><Icon name={a.icon} size={24} /></div>
-              <div className="hud" style={{ fontSize: 14, lineHeight: 1.1 }}>{a.title}</div>
-              <div className="dim" style={{ fontSize: 12, lineHeight: 1.2 }}>{a.desc}</div>
-              {!a.unlocked && <XpBar progress={a.progress / a.target} height={3} />}
-            </div>
-          ))}
+          {[...us.filter((a) => a.unlocked), ...us.filter((a) => !a.unlocked)].map((a) => tile(a))}
         </div>
       </>)}
       <div className="section-title">{t.progress.achievements} <span className="mute">· {unlocked}/{achievements.length}</span></div>
       {partner && (
-        <div className="seg" style={{ marginBottom: 10 }}>
+        <div className="seg ach-whose">
           <button className={`seg-btn hud ${!showPartner ? 'on' : ''}`} onClick={() => setWhose('me')}>{t.progress.mine}</button>
           <button className={`seg-btn hud ${showPartner ? 'on' : ''}`} onClick={() => setWhose('partner')}>{partner.name}</button>
         </div>
       )}
-      {showPartner && <div className="dim" style={{ fontSize: 14, marginBottom: 10 }}>{fill(t.progress.promise, { name: partner!.name })}</div>}
-      <div className="ach-grid">
-        {achievements.map((a) => {
+      {showPartner && <div className="dim stats-hint">{fill(t.progress.promise, { name: partner!.name })}</div>}
+      <div className="ach-grid ach-mine">
+        {shown.map((a) => {
           const g = giftFor(world, achUser, a.id);
           const state = g ? giftState(g, world) : null;
-          return (
-            <div key={a.id} className={`ach ${a.unlocked ? 'on' : ''} ${g ? 'has-gift' : ''}`}>
-              <div className="ach-ico"><Icon name={a.icon} size={24} /></div>
-              <div className="hud" style={{ fontSize: 14, lineHeight: 1.1 }}>{a.title}</div>
-              <div className="dim" style={{ fontSize: 12, lineHeight: 1.2 }}>{a.desc}</div>
-              {!a.unlocked && <XpBar progress={a.progress / a.target} height={3} />}
-              {g && (
-                <div className="ach-gift">
-                  <Icon name={state === 'redeemed' ? 'check' : 'gift'} size={13} />
-                  <span>{!showPartner && g.surprise && state === 'waiting' ? t.progress.giftWaiting : g.text}</span>
-                </div>
-              )}
-              {showPartner && !a.unlocked && canEditGift(g, world) && (
-                <button className="ach-gift-btn hud" onClick={() => setGiftFor(a)}>{g ? t.progress.editGift : t.progress.setGift}</button>
-              )}
-            </div>
-          );
+          return tile(a, <>
+            {g && (
+              <div className="ach-gift">
+                <Icon name={state === 'redeemed' ? 'check' : 'gift'} size={13} />
+                <span>{!showPartner && g.surprise && state === 'waiting' ? t.progress.giftWaiting : g.text}</span>
+              </div>
+            )}
+            {showPartner && !a.unlocked && canEditGift(g, world) && (
+              <button className="ach-gift-btn hud" onClick={() => setGiftFor(a)}>{g ? t.progress.editGift : t.progress.setGift}</button>
+            )}
+          </>, g ? 'has-gift' : '');
         })}
       </div>
+      {!showPartner && (folded > 0 || showLocked) && (
+        <button className="btn ghost block ach-more" aria-expanded={showLocked} onClick={() => setShowLocked(!showLocked)}>
+          {showLocked ? t.progress.hideLocked : fill(t.progress.lockedMore, { n: folded })}
+        </button>
+      )}
       {giftFor_ && partner && <GiftSheet a={giftFor_} recipient={partner.id} recipientName={partner.name} onClose={() => setGiftFor(null)} />}
       </>)}
     </div>
@@ -222,11 +240,11 @@ function GiftSheet({ a, recipient, recipientName, onClose }: { a: Achievement; r
   );
 }
 
-function Stat({ label, value, accent }: { label: string; value: string | number; accent?: string }) {
+function Stat({ label, value, accent }: { label: string; value: React.ReactNode; accent?: string }) {
   return (
     <div className="stat card">
-      <div className="display" style={{ fontSize: 28, color: accent }}>{value}</div>
-      <div className="hud dim" style={{ fontSize: 12 }}>{label}</div>
+      <div className="display stat-value" style={{ color: accent }}>{value}</div>
+      <div className="hud dim stat-label">{label}</div>
     </div>
   );
 }

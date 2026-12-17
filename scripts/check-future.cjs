@@ -94,7 +94,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await david.click('.future-money .link-btn');
   await david.waitForSelector('.bank-tabs');
   ok(await david.locator('.bank-tabs .seg-btn.on').innerText().then((s) => /goals/i.test(s)), '“Open in the Bank” lands on the Goals tab');
-  await david.locator('.goal-card', { hasText: 'Get a dog' }).locator('.btn.block').click();
+  await david.locator('.goal-card', { hasText: 'Get a dog' }).locator('.goal-actions .btn.saved').click();
   await david.fill('.amount-input', '1500');
   await david.click('.sheet .btn.block.primary');
   await david.waitForTimeout(600);

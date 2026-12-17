@@ -60,7 +60,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   ok(await david.evaluate(() => localStorage.getItem('vv-jobs-view')) === 'list' && !(await david.locator('.plan').count()), '“mission offered” opens the missions');
   await back(david);
   await david.locator('.today-dailies').click();
-  await david.waitForSelector('.card.daily', { timeout: 5000 });
+  await david.waitForSelector('.row-item.daily', { timeout: 5000 });
   ok(true, '“daily challenges” opens them');
   await back(david);
   await david.locator('.hub-tile[data-hub=future]').click();
