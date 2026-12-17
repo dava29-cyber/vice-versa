@@ -22,6 +22,7 @@ import { outToMessage, useOutbox } from './chat/outbox';
 import { MessageMenu } from './chat/MessageMenu';
 import { MediaViewer } from './chat/MediaViewer';
 import { SearchBar } from './chat/Search';
+import { useChatWallpaper } from '../lib/chatWallpaper';
 
 const PAGE = 50;
 const TYPING_MS = 5000;
@@ -65,6 +66,9 @@ export function Chat() {
   const [typingAt, setTypingAt] = useState(0);
   const now = useNow(1000);
   const listRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
+  const [wall] = useChatWallpaper();
+  const mounted = !!w && !!s.me; // the screen renders nothing until the world and the player are there
   const atBottom = useRef(true);
   const keepFromBottom = useRef<number | null>(null);
   const msgsRef = useRef(msgs);
@@ -175,6 +179,26 @@ export function Chat() {
     if (keepFromBottom.current != null) { el.scrollTop = el.scrollHeight - keepFromBottom.current; keepFromBottom.current = null; }
     else if (atBottom.current) el.scrollTop = el.scrollHeight;
   }, [rows.length, loaded]);
+
+  // the keyboard: on iPhone it covers the page without resizing it, so the chat follows the visible part of the
+  // screen; and whatever shrinks the list (the keyboard, a reply bar, a taller field) keeps the newest in view
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const el = chatRef.current;
+    if (!vv || !el) return;
+    const fit = () => { el.style.setProperty('--vvh', `${vv.height}px`); el.style.setProperty('--vvtop', `${vv.offsetTop}px`); };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
+  }, [mounted]);
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => { if (atBottom.current) el.scrollTop = el.scrollHeight; });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mounted]);
 
   /** The 50 before the oldest loaded. False when there are no more (or it failed). */
   const loadOlder = async (): Promise<boolean> => {
@@ -317,7 +341,7 @@ export function Chat() {
   }
 
   const screen = (
-    <div className="chat" role="dialog" aria-modal="true" aria-label={t.chat.title}>
+    <div className="chat" ref={chatRef} data-wall={wall ? 'on' : 'off'} role="dialog" aria-modal="true" aria-label={t.chat.title}>
       <header className="chat-head">
         <button className="icon-btn chat-back" aria-label={t.chat.back} onClick={close}><Icon name="back" /></button>
         {searching ? (

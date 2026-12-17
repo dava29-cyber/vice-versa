@@ -218,6 +218,52 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   await D.click('.media-close');
   await D.waitForSelector('.media-viewer', { state: 'detached', timeout: 2000 }).catch(() => {});
   ok(await D.locator('.media-viewer').count() === 0, '…and ✕ closes it');
+  // ── the look: calm bubbles, borderless photos, spacing by run, the wallpaper, the keyboard ──
+  const look = await D.evaluate(() => {
+    const light = (c) => { const m = c.match(/[\d.]+/g).map(Number); const [r, g, b] = c.startsWith('color(') ? m.map((x) => x * 255) : m; return (Math.max(r, g, b) + Math.min(r, g, b)) / 510; };
+    const mine = document.querySelector('.bubble-row.mine .bubble:not(.media-only):not(.deleted)');
+    const bg = getComputedStyle(mine).backgroundImage;
+    const stops = bg === 'none' ? [] : (bg.match(/(rgba?|color)\([^)]*\)/g) || []).map(light);
+    // the bubble's paint comes from the bubble tokens, not the sunset
+    const probe = document.createElement('i'); document.querySelector('.chat').append(probe);
+    const tok = ['--bubble-out', '--bubble-out-top'].map((v) => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; });
+    probe.remove();
+    const paints = bg === 'none' ? [getComputedStyle(mine).backgroundColor] : (bg.match(/(rgba?|color)\([^)]*\)/g) || []);
+    const fromTokens = paints.length > 0 && paints.every((c) => tok.includes(c));
+    const photo = document.querySelector('.bubble.media-only');
+    const rows = [...document.querySelectorAll('.chat-list > .bubble-row')];
+    const inRun = [], between = [];
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i].previousElementSibling !== rows[i - 1]) continue; // a day pill or a system line in between
+      const gap = rows[i].querySelector('.bubble').getBoundingClientRect().top - rows[i - 1].getBoundingClientRect().bottom;
+      (rows[i].querySelector('.bubble').dataset.first === 'false' ? inRun : between).push(Math.round(gap));
+    }
+    return { bg, stops, fromTokens, photoBorder: photo ? getComputedStyle(photo).borderTopWidth : null, inRun, between, wall: document.querySelector('.chat').dataset.wall };
+  });
+  ok(look.fromTokens && (look.bg === 'none' || (look.stops.length >= 2 && Math.max(...look.stops) - Math.min(...look.stops) < 0.12)), `my bubbles are one calm colour from the bubble tokens (${look.bg.slice(0, 60)})`);
+  ok(look.photoBorder === '0px', `a photo has no frame (${look.photoBorder})`);
+  ok(look.inRun.length > 0 && look.inRun.every((g) => g <= 4), `messages in a run sit close (${look.inRun.join(',')})`);
+  ok(look.between.length > 0 && look.between.every((g) => g >= 10), `a new run starts with air (${look.between.join(',')})`);
+  ok(look.wall === 'on', `the wallpaper is on by default (${look.wall})`);
+  await D.evaluate(() => { localStorage.setItem('vv-chat-wall', '0'); dispatchEvent(new Event('vv-chat-wall')); });
+  await D.waitForTimeout(200);
+  ok(await D.locator('.chat').getAttribute('data-wall') === 'off', '…and the Settings switch turns it off');
+  await D.evaluate(() => { localStorage.setItem('vv-chat-wall', '1'); dispatchEvent(new Event('vv-chat-wall')); });
+  // the keyboard: the visible screen shrinks to 400 px; the field stays above it and the newest message in view
+  const full = D.viewportSize();
+  await D.setViewportSize({ width: full.width, height: 400 });
+  await D.waitForTimeout(500);
+  const kb = await D.evaluate(() => {
+    const c = document.querySelector('.chat-composer').getBoundingClientRect();
+    const l = document.querySelector('.chat-list').getBoundingClientRect();
+    const last = [...document.querySelectorAll('.chat-list .bubble')].pop().getBoundingClientRect();
+    return { composer: Math.round(c.bottom), lastTop: Math.round(last.top), lastBottom: Math.round(last.bottom), listTop: Math.round(l.top), composerTop: Math.round(c.top), vh: Math.round(visualViewport.height) };
+  });
+  ok(kb.composer <= 400, `with the keyboard up, the field stays on screen (bottom ${kb.composer} of ${kb.vh})`);
+  ok(kb.lastBottom <= kb.composerTop + 1 && kb.lastBottom > kb.listTop, `…and the newest message stays in view (${kb.lastTop}…${kb.lastBottom}, field at ${kb.composerTop})`);
+  await shot(D, 'chat-08-keyboard');
+  await D.setViewportSize(full);
+  await D.waitForTimeout(300);
   const n0 = (await db(D)).chat.messages.length;
   await D.setInputFiles('.chat-file', [{ name: 'huge.gif', mimeType: 'image/gif', buffer: Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(9 * 1024 * 1024)]) }]);
   await D.waitForTimeout(800);

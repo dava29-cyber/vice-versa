@@ -59,7 +59,7 @@ export function Bubble(p: BubbleProps) {
   };
 
   return (
-    <div className={`bubble-row ${mine ? 'mine' : 'theirs'} ${last ? 'last' : ''}`}>
+    <div className={`bubble-row ${mine ? 'mine' : 'theirs'} ${first ? 'first' : ''} ${last ? 'last' : ''}`}>
       <div
         ref={el}
         className={`bubble ${deleted ? 'deleted' : ''} ${m.media && !m.body ? 'media-only' : ''}`}
