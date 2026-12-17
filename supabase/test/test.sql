@@ -1116,6 +1116,110 @@ delete from public.crews where id = (select v from chx where k = 'ocrew');
 reset realtime.topic;
 set role authenticated;
 
+-- ── V: four separate spaces; only the server writes V's lines; the shared talk needs both; the server holds the limits ──
+reset role;
+create temp table vx (k text primary key, v uuid);
+grant select, insert on vx to authenticated;
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+insert into public.v_settings (user_id, enabled, consent_at) values (auth.uid(), true, now());
+insert into public.v_threads (kind, owner) values ('personal', auth.uid());
+insert into vx select 'a_thread', id from public.v_threads where owner = auth.uid();
+insert into public.v_messages (thread_id, role, author, body) select v, 'user', auth.uid(), 'VX secret: a surprise for Sam on Friday' from vx where k = 'a_thread';
+select pg_temp.refused($$insert into public.v_messages (thread_id, role, author, body) select v, 'v', auth.uid(), 'VX fake V' from vx where k = 'a_thread'$$, 'a person writes as V');
+select pg_temp.refused($$insert into public.v_messages (thread_id, role, author, body) select v, 'user', '22222222-2222-2222-2222-222222222222', 'VX as Sam' from vx where k = 'a_thread'$$, 'writing as my partner');
+select pg_temp.refused($$insert into public.v_messages (thread_id, role, author, body, card) select v, 'user', auth.uid(), 'VX', '{"type":"reminder"}' from vx where k = 'a_thread'$$, 'a person makes a V card');
+select pg_temp.refused($$insert into public.v_messages (thread_id, role, author, body) select v, 'user', auth.uid(), repeat('x', 2001) from vx where k = 'a_thread'$$, 'a message over 2000 characters');
+select pg_temp.refused($$update public.v_messages set body = 'VX changed' where body like 'VX secret%'$$, 'changing history');
+select pg_temp.refused($$insert into public.v_threads (kind, owner) values ('personal', '22222222-2222-2222-2222-222222222222')$$, 'a talk in my partner''s name');
+select pg_temp.refused($$insert into public.v_threads (kind, crew_id) values ('shared', public.my_crew())$$, 'a shared talk before anyone agreed');
+insert into public.v_shared_consent (crew_id, user_id) values (public.my_crew(), auth.uid());
+select pg_temp.refused($$insert into public.v_threads (kind, crew_id) values ('shared', public.my_crew())$$, 'a shared talk when only one of us agreed');
+select pg_temp.refused($$insert into public.v_shared_consent (crew_id, user_id) values (public.my_crew(), '22222222-2222-2222-2222-222222222222')$$, 'agreeing for my partner');
+
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+do $$ begin assert (select count(*) from public.v_threads) = 0, 'my partner does not see my talk with V, or that it exists'; end $$;
+do $$ begin assert (select count(*) from public.v_messages) = 0, 'nor any of its messages'; end $$;
+do $$ begin assert (select count(*) from public.v_settings) = 0, 'nor my V settings'; end $$;
+select pg_temp.refused($$insert into public.v_messages (thread_id, role, author, body) select v, 'user', auth.uid(), 'VX sneak' from vx where k = 'a_thread'$$, 'writing into my partner''s talk');
+select pg_temp.untouched($$update public.v_threads set title = 'VX hacked' where id = (select v from vx where k = 'a_thread')$$, 'renaming my partner''s talk');
+select pg_temp.untouched($$delete from public.v_threads where id = (select v from vx where k = 'a_thread')$$, 'deleting my partner''s talk');
+select pg_temp.untouched($$delete from public.v_shared_consent where user_id = '11111111-1111-1111-1111-111111111111'$$, 'taking back my partner''s consent');
+insert into public.v_shared_consent (crew_id, user_id) values (public.my_crew(), auth.uid());
+do $$ begin assert public.v_shared_on(public.my_crew()), 'both agreed: V may take part'; end $$;
+insert into public.v_threads (kind, crew_id) values ('shared', public.my_crew());
+insert into vx select 's_thread', id from public.v_threads where kind = 'shared';
+insert into public.v_messages (thread_id, role, author, body) select v, 'user', auth.uid(), 'VX just us: pizza tonight?' from vx where k = 's_thread';
+insert into public.v_messages (thread_id, role, author, body, to_v) select v, 'user', auth.uid(), 'VX @V ideas for Friday?', true from vx where k = 's_thread';
+insert into public.v_reminders (user_id, text, due_at) values (auth.uid(), 'VX buy flowers', now() + interval '1 day');
+select pg_temp.refused($$insert into public.v_reminders (user_id, text, due_at) values ('11111111-1111-1111-1111-111111111111', 'VX for Alex', now() + interval '1 day')$$, 'a reminder for my partner');
+select pg_temp.refused($$insert into public.v_reminders (user_id, thread_id, text, due_at) select auth.uid(), v, 'VX', now() + interval '1 day' from vx where k = 'a_thread'$$, 'a reminder tied to my partner''s talk');
+select pg_temp.refused($$insert into public.v_reminders (user_id, text, due_at) values (auth.uid(), 'VX long ago', now() - interval '1 day')$$, 'a reminder in the past');
+
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert (select title from public.v_threads where id = (select v from vx where k = 'a_thread')) = '', 'my talk is still mine and as it was'; end $$;
+do $$ begin assert (select count(*) from public.v_messages where thread_id = (select v from vx where k = 's_thread')) = 2, 'both of us see the shared talk'; end $$;
+do $$ begin assert (select count(*) from public.v_reminders) = 0, 'my partner''s reminders are not mine to see'; end $$;
+do $$ begin assert (select count(*) from public.v_threads) = 2, 'I see my own talk and the shared one'; end $$;
+insert into public.v_crew (crew_id, look) values (public.my_crew(), '{"name":"Vee"}');
+do $$ begin assert (select updated_by from public.v_crew) = auth.uid(), 'the shared look says who changed it'; end $$;
+delete from public.v_shared_consent where user_id = auth.uid();
+do $$ begin assert not public.v_shared_on(public.my_crew()), 'one of us switched V off in the shared talk'; end $$;
+select pg_temp.refused($$insert into public.v_messages (thread_id, role, author, body, to_v) select v, 'user', auth.uid(), 'VX @V?', true from vx where k = 's_thread'$$, 'calling V after one of us switched it off');
+insert into public.v_messages (thread_id, role, author, body, to_v) select v, 'user', auth.uid(), 'VX we still talk to each other', false from vx where k = 's_thread';
+update public.v_threads set closed_at = now() where id = (select v from vx where k = 'a_thread');
+select pg_temp.refused($$insert into public.v_messages (thread_id, role, author, body) select v, 'user', auth.uid(), 'VX into a closed talk' from vx where k = 'a_thread'$$, 'writing into a closed talk');
+
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+do $$ begin assert (select count(*) from public.v_threads) = 0 and (select count(*) from public.v_messages) = 0
+  and (select count(*) from public.v_reminders) = 0 and (select count(*) from public.v_shared_consent) = 0
+  and (select count(*) from public.v_crew) = 0 and (select count(*) from public.v_usage) = 0, 'someone outside the couple sees nothing of V'; end $$;
+select pg_temp.refused($$insert into public.v_messages (thread_id, role, author, body) select v, 'user', auth.uid(), 'VX outsider' from vx where k = 's_thread'$$, 'an outsider writes into our shared talk');
+select pg_temp.refused($$select public.v_reserve(gen_random_uuid(), auth.uid(), 1, 1000000000, 1000, 1000)$$, 'a person touches the budget');
+select pg_temp.refused($$select public.v_prune()$$, 'a person runs the clean-up');
+set role anon;
+select pg_temp.refused($$select count(*) from public.v_messages$$, 'anonymous reads V talks');
+reset role;
+
+-- the server: the month's limit holds even with requests in flight; the per-person day limit
+create temp table vk as select id from code_holder;
+grant select on vk to service_role;
+set role service_role;
+do $$ declare k uuid := (select id from vk); begin
+  assert public.v_reserve(k, '11111111-1111-1111-1111-111111111111', 3000000, 5000000, 60, 6) = 'ok', 'a request that fits';
+  assert public.v_reserve(k, '22222222-2222-2222-2222-222222222222', 3000000, 5000000, 60, 6) = 'budget', 'one that could pass the month''s limit while another is held';
+  perform public.v_settle(k, 3000000, 2000);
+  assert (select spent_micro from public.v_usage where crew_key = k) = 2000, 'the real cost is counted';
+  assert public.v_reserve(k, '22222222-2222-2222-2222-222222222222', 3000000, 5000000, 60, 6) = 'ok', 'after settling, room again';
+  assert public.v_reserve(k, '22222222-2222-2222-2222-222222222222', 1, 5000000, 2, 60) = 'ok', 'the second request of the day';
+  assert public.v_reserve(k, '22222222-2222-2222-2222-222222222222', 1, 5000000, 2, 60) = 'day', 'the day''s requests for one person';
+  assert public.v_reserve(k, '11111111-1111-1111-1111-111111111111', 1, 5000000, 60, 1) = 'minute', 'requests per minute';
+end $$;
+reset role;
+
+-- clean-up after the days each chose
+insert into public.v_messages (thread_id, role, author, body, created_at) select v, 'user', '11111111-1111-1111-1111-111111111111', 'VX 40 days old', now() - interval '40 days' from vx where k = 'a_thread';
+insert into public.v_messages (thread_id, role, author, body, created_at) select v, 'user', '11111111-1111-1111-1111-111111111111', 'VX 10 days old', now() - interval '10 days' from vx where k = 'a_thread';
+insert into public.v_messages (thread_id, role, author, body, created_at) select v, 'user', '22222222-2222-2222-2222-222222222222', 'VX shared 40 days old', now() - interval '40 days' from vx where k = 's_thread';
+insert into public.v_reminders (user_id, text, due_at, sent_at) values ('22222222-2222-2222-2222-222222222222', 'VX delivered long ago', now() - interval '40 days', now() - interval '40 days');
+select public.v_prune();
+do $$ begin assert not exists (select 1 from public.v_messages where body in ('VX 40 days old', 'VX shared 40 days old')), 'old messages go after 30 days by default'; end $$;
+do $$ begin assert exists (select 1 from public.v_messages where body = 'VX 10 days old'), 'newer ones stay'; end $$;
+do $$ begin assert not exists (select 1 from public.v_reminders where text = 'VX delivered long ago'), 'old delivered reminders go'; end $$;
+update public.v_settings set history_days = 7 where user_id = '11111111-1111-1111-1111-111111111111';
+select public.v_prune();
+do $$ begin assert not exists (select 1 from public.v_messages where body = 'VX 10 days old'), 'my own shorter choice is kept'; end $$;
+do $$ begin assert exists (select 1 from public.v_messages where body = 'VX we still talk to each other'), 'today''s messages stay'; end $$;
+-- deleting my talk deletes its messages for real
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+delete from public.v_threads where id = (select v from vx where k = 'a_thread');
+reset role;
+do $$ begin assert not exists (select 1 from public.v_messages where body like 'VX secret%'), 'a deleted talk leaves nothing behind'; end $$;
+delete from public.v_threads; delete from public.v_reminders; delete from public.v_shared_consent; delete from public.v_crew;
+delete from public.v_settings; delete from public.v_usage; delete from public.v_rate;
+set role authenticated;
+
 -- ── privacy: leaving — your own things go; what you share stays with your partner if you choose so ──
 reset role;
 create temp table lv as select (select id from code_holder) as c,
@@ -1231,6 +1335,6 @@ select public.delete_my_account();
 reset role;
 do $$ begin assert not exists (select 1 from public.crews where id = (select id from code_holder)), 'the last one out closes the couple'; end $$;
 do $$ begin assert exists (select 1 from auth.users where id = '33333333-3333-3333-3333-333333333333'), 'nobody else touched'; end $$;
-do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 29, 'realtime tables'; end $$;
+do $$ begin assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime') = 33, 'realtime tables'; end $$;
 do $$ begin assert (select not pubdelete and pubinsert and pubupdate from pg_publication where pubname = 'supabase_realtime'), 'realtime never broadcasts deletes'; end $$;
 select 'ALL SQL TESTS PASSED' as result;
