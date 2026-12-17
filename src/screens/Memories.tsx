@@ -21,6 +21,7 @@ import {
 import { dayKey } from '../game/stats';
 import { MAX_MEMORY_PHOTOS, MEMORY_KINDS, type Memory, type MemoryKind, type World } from '../game/types';
 import { MEMORY_ICON, SOURCE_ICON } from './memoryIcons';
+import { EmptyState } from '../components/ui';
 
 
 type View =
@@ -158,7 +159,7 @@ function ListView({ items, world, tab, filter, place, onTab, onFilter, onPlace, 
               ))}
             </div>
           )}
-          {shown.length === 0 && <div className="card empty-card dim" style={{ marginTop: 12 }}>{items.length ? t.memories.emptyFilter : t.memories.empty}</div>}
+          {shown.length === 0 && <EmptyState icon="camera" text={items.length ? t.memories.emptyFilter : t.memories.empty} />}
           {filter === 'photos' ? (
             <div className="mem-grid">
               {shown.flatMap((i) => i.photos.map((p, n) => (

@@ -2,6 +2,7 @@
 // type sizes on the scale, corner radii from the set, tap targets of 44 px, nothing off the edge of the
 // phone, and readable text in the Day theme. Run on the screens that are already on the system:
 //   SCREENS=phone,settings,map,chat LANGS=en,uk,ru THEMES=dark,light WIDTHS=320,390 node scripts/check-design.cjs
+// SHEETS=1 checks the sheets and pages over the tabs instead (SHEETLIST=mission,composer,… picks some of them).
 const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:5173/?demo';
 const list = (v, d) => (process.env[v] || d).split(',').map((x) => x.trim()).filter(Boolean);
@@ -11,10 +12,31 @@ const THEMES = list('THEMES', 'dark,light');
 const WIDTHS = list('WIDTHS', '390').map(Number);
 const ROUTE = { phone: 'tab=phone', settings: 'tab=phone&settings', map: 'tab=map', chat: 'chat', jobs: 'tab=jobs', bank: 'tab=bank&bank=day', 'bank-month': 'tab=bank&bank=month', 'bank-bills': 'tab=bank&bank=bills', 'bank-goals': 'tab=bank&bank=goals', progress: 'tab=progress' };
 // what the screen is, once it is ready
+// a sheet: where to start, what to tap (in order), and the layer that is then the screen
+const SHEET = {
+  mission: { route: 'tab=jobs', steps: ['.job-row'], root: '.sheet' },
+  composer: { route: 'tab=map', steps: ['.tab-plus'], root: '.composer' },
+  'composer-form': { route: 'tab=map', steps: ['.tab-plus', '.cat-tile'], root: '.composer' },
+  event: { route: 'tab=jobs&calendar', steps: ['.cal-day-head button'], root: '.sheet' },
+  memories: { route: 'tab=phone', steps: ['.hub-tile[data-hub=memories]'], root: '.sheet' },
+  memory: { route: 'tab=phone', steps: ['.hub-tile[data-hub=memories]', '.mem-row'], root: '.sheet' },
+  decide: { route: 'tab=phone&decide', steps: [], root: '.sheet' },
+  decision: { route: 'tab=phone&decide', steps: ['.decision-card'], root: '.sheet' },
+  future: { route: 'tab=progress&future', steps: ['.future-card'], root: '.sheet' },
+  activity: { route: 'tab=map&activity', steps: [], root: '.sheet' },
+  notify: { route: 'tab=phone&settings', steps: ['.settings .notify-row'], root: '.settings' },
+  rewards: { route: 'tab=phone', steps: ['.phone-rewards'], root: '.sheet' },
+  places: { route: 'tab=phone', steps: ['.phone-places'], root: '.sheet' },
+  confirm: { route: 'tab=phone', steps: ['.phone-rewards', '.shop-item .btn.good'], root: '.confirm' },
+  career: { route: 'tab=progress', steps: ['.career-more'], root: '.sheet' },
+  gift: { route: 'tab=progress', steps: ['.ach-whose .seg-btn >> nth=1', '.ach-gift-btn'], root: '.sheet' },
+  'room-shop': { route: 'tab=map&safehouse', steps: ['.safehouse-bottom .btn.primary'], root: '.sheet' },
+};
+const SHEETS = process.env.SHEETS === '1' ? list('SHEETLIST', Object.keys(SHEET).join(',')) : [];
 const READY = { phone: '.phone-screen', settings: '.settings', map: '.map-screen .hud-top', chat: '.chat .chat-list', jobs: '.screen', bank: '.bank-tabs', 'bank-month': '.bank-tabs', 'bank-bills': '.bank-tabs', 'bank-goals': '.bank-tabs', progress: '.screen' };
 
 // the rules, run inside the page
-function audit() {
+function audit(rootSel) {
   const TYPE = [12, 14, 16, 20, 28, 40, 56];
   const RADII = [8, 12, 20];
   // not part of the app's own chrome: the map's drawing, art, the games, the cutscenes
@@ -34,7 +56,7 @@ function audit() {
   };
   const text = (e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(' ').trim();
   // a full-screen layer (the chat, settings) is the screen: what lies under it is not looked at
-  const root = document.querySelector('.chat, .settings') || document.querySelector('.app');
+  const root = (rootSel && [...document.querySelectorAll(rootSel)].pop()) || document.querySelector('.chat, .settings') || document.querySelector('.app');
   const all = [...root.querySelectorAll('*')].filter((e) => !e.closest(EXEMPT) && vis(e));
 
   // type
@@ -118,23 +140,35 @@ function audit() {
     const p = await ctx.newPage();
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
-    for (const sc of SCREENS) {
-      await p.goto(BASE + '&' + ROUTE[sc] + '&lang=' + lang);
+    for (const sc of SHEETS.length ? SHEETS : SCREENS) {
+      const sh = SHEETS.length ? SHEET[sc] : null;
+      await p.goto(BASE + '&' + (sh ? sh.route : ROUTE[sc]) + '&lang=' + lang);
       await p.waitForTimeout(1200);
       for (let i = 0; i < 8 && await p.locator('.ov, .recap').first().isVisible().catch(() => false); i++) {
         const btn = p.locator('.ov .btn.primary, .recap .btn.primary').first();
         if (await btn.isVisible().catch(() => false)) await btn.click().catch(() => {}); else await p.locator('.ov').first().click({ position: { x: 10, y: 10 } }).catch(() => {});
         await p.waitForTimeout(500);
       }
-      const ready = await p.waitForSelector(READY[sc], { timeout: 15000 }).then(() => true).catch(() => false);
-      const tag = `${sc} ${lang} ${theme} ${width}px`;
-      if (!ready) { console.log(`✗ ${tag}: the screen did not open (${READY[sc]})`); bad++; continue; }
+      const tag = `${sh ? 'sheet ' : ''}${sc} ${lang} ${theme} ${width}px`;
+      let ready;
+      if (sh) {
+        ready = true;
+        for (const step of sh.steps) {
+          const el = p.locator(step).first();
+          if (!(await el.waitFor({ timeout: 15000 }).then(() => true).catch(() => false))) { ready = false; break; }
+          await el.click(); await p.waitForTimeout(600);
+        }
+        ready = ready && await p.waitForSelector(sh.root, { timeout: 8000 }).then(() => true).catch(() => false);
+        await p.waitForTimeout(500); // the sheet's rise
+      } else ready = await p.waitForSelector(READY[sc], { timeout: 15000 }).then(() => true).catch(() => false);
+      if (!ready) { console.log(`✗ ${tag}: did not open (${sh ? sh.steps.concat(sh.root).join(' → ') : READY[sc]})`); bad++; continue; }
       await p.waitForTimeout(sc === 'map' ? 2500 : 700);
       // the whole scroll of the screen: check at the top, then scrolled to the end
-      const r = await p.evaluate(audit);
-      await p.evaluate(() => document.querySelectorAll('.screen, .chat-list, .settings-body').forEach((e) => e.scrollTo(0, e.scrollHeight)));
+      const rootSel = sh ? sh.root : null;
+      const r = await p.evaluate(audit, rootSel);
+      await p.evaluate(() => document.querySelectorAll('.screen, .chat-list, .settings-body, .sheet, .composer-body').forEach((e) => e.scrollTo(0, e.scrollHeight)));
       await p.waitForTimeout(300);
-      const r2 = await p.evaluate(audit);
+      const r2 = await p.evaluate(audit, rootSel);
       for (const k of Object.keys(r)) r[k] = [...new Set([...r[k], ...r2[k]])];
       const n = Object.values(r).reduce((a, x) => a + x.length, 0);
       if (!n) { console.log(`✓ ${tag}`); continue; }

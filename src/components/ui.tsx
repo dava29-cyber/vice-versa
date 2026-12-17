@@ -89,9 +89,9 @@ export function IconButton({ icon, label, onClick, badge, className = '', plain,
 }
 
 /** Nothing here yet: a picture, one line that says what to do, one action. */
-export function EmptyState({ art, icon = 'sparkles', text, action }: { art?: ReactNode; icon?: string; text: ReactNode; action?: ReactNode }) {
+export function EmptyState({ art, icon = 'sparkles', text, action, className = '' }: { art?: ReactNode; icon?: string; text: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className="empty-state">
+    <div className={`empty-state ${className}`}>
       {art ?? <span className="empty-ico"><Icon name={icon} size={28} /></span>}
       <p>{text}</p>
       {action}

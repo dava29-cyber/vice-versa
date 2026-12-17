@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useBusy } from '../lib/useBusy';
 import { useStore } from '../store';
 import { CATEGORIES, CAT } from '../game/categories';
-import { missionRewards, formatCash } from '../game/progression';
+import { missionRewards } from '../game/progression';
 import { randomIdea } from '../game/ideas';
 import type { Category, Objective } from '../game/types';
 import type { NewMission } from '../backend';
@@ -11,6 +11,7 @@ import { Star } from 'lucide-react';
 import { placeIcon } from '../game/places';
 import { sfx } from '../lib/sound';
 import { fill, intl, plural, type Dict, useT } from '../i18n';
+import { GameCash } from '../components/ui';
 
 type SecretMode = 'arrive' | 'time' | 'accept';
 
@@ -169,14 +170,14 @@ export function Composer() {
           <label>{t.composer.difficulty}</label>
           <div className="row diff-row">
             {[1, 2, 3, 4, 5].map((d) => (
-              <button key={d} onClick={() => { sfx.tap(); setDifficulty(d); }} aria-label={plural(t.composer.stars, d)}>
+              <button key={d} className="diff-star" onClick={() => { sfx.tap(); setDifficulty(d); }} aria-label={plural(t.composer.stars, d)}>
                 <Star size={30} strokeWidth={2.4} className={d <= difficulty ? undefined : 'star-off'} color={d <= difficulty ? c.color : 'currentColor'} fill={d <= difficulty ? c.color : 'transparent'} />
               </button>
             ))}
           </div>
           <div className="row hud" style={{ gap: 14, fontSize: 16 }}>
             <span style={{ color: 'var(--gold)' }}>+{r.xp} XP</span>
-            <span className="cash">+{formatCash(r.cash)}</span>
+            <GameCash n={r.cash} sign="+" />
             <span className="dim">{coop ? t.composer.each : fill(t.composer.forName, { name: partner?.name ?? t.common.partner })}</span>
           </div>
         </div>

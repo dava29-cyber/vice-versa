@@ -59,6 +59,8 @@ Three families, each with one job:
 | `--game-cash` + coin | **game cash, always gold with a coin.** `.cash`, `.game-cash`, `<GameCash>` |
 | `--money-in` / `--money-out` | real money only, and only for direction. **Real money is plain ink, never a coin.** |
 | `--bubble-out` / `--bubble-in` | chat bubbles |
+| `--made` / `--made-ink` / `--made-strong` | real money earned or put aside (Bank): tint, text, button fill |
+| `--spent` / `--spent-ink` / `--spent-strong` | real money spent or owed (Bank): tint, text, button fill |
 
 - **Gradient budget:** `--sunset` only on
   - the one primary action of a view (the "+", the primary button);
@@ -82,7 +84,8 @@ Three families, each with one job:
 | Destructive (`.btn.bad`) | red tint |
 | Small (`.btn.sm`) | 40 high, 44 hit area |
 | Icon buttons (`<IconButton>`, `.icon-btn`) | 44 circle; `.sm` is 36 drawn with a 44 hit area; `.plain` has no disc (in headers) |
-| Segmented control (`.seg`) | a pill, at most one per screen area |
+| Segmented control (`.seg`) | a pill that switches **views** (Missions / Plan / Calendar); at most one per screen area |
+| Filter chips (`.chips` + `.chip`, `aria-pressed`) | narrow the list inside a view (Mine / Sent / History), with a count |
 | Chips | 36 drawn, 44 hit area |
 | Switches (`.toggle`) | 52 × 30 |
 
@@ -143,3 +146,15 @@ Three families, each with one job:
 - The chat composer follows `visualViewport` so the keyboard never covers it.
 - Scroll lives in the screen, not the page; sheets contain their own scroll (`overscroll-behavior: contain`).
 - Checked at 320, 375 and 390 px wide.
+
+## 14. Patterns (Phase 2: Bank, Jobs, Stats)
+- **Money hierarchy (Bank).** The answer first (what is left today, this month), then the two everyday actions side by side (**Made** in `--made-strong`, **Spent** in `--spent-strong`, 50 px high), then the detail as `Group` rows. Figures use tabular numbers; real money never has a coin.
+- **A row you act on is the button.** A bill that is due opens its sheet from the whole row (pay, change the amount, or skip); a row you cannot act on (your partner's bill) is not a button.
+- **Progressive disclosure.** What you look at weekly folds behind a toggle (`.repeat-toggle` with `aria-expanded` and a count): the repeating bills and income, the month-by-month comparison, the locked achievements (“+N locked”), the career numbers beyond the first three (a sheet). On the partner's achievements tab nothing folds: that tab is for promising gifts on locked ones.
+- **Mission row.** Glyph tile in the category colour (the only colour signal; no stripe) · status and category · urgency stars / title / one meta line (time · objectives · place) · reward (+XP, `GameCash`). Meta items that do not fit wrap onto a hidden second line rather than being cut in half; the place shrinks with an ellipsis first; +XP hides under 360 px.
+- **One primary action.** The tab bar's “+” creates a mission everywhere; tab headers do not repeat it. Empty lists offer the action instead.
+- **Short screens.** Measured in phone screens of the installed app (844 pt): Bank day 1.01, Bills 1.51, Jobs 1.10, Stats 1.92 (it was 3.14).
+
+## 15. Checks
+- `scripts/check-design.cjs` measures the rules above on real screens: `SCREENS=phone,settings,map,chat,jobs,bank,bank-month,bank-bills,bank-goals,progress`, or `SHEETS=1` for the overlays (mission, composer, event, memories, decisions, future, activity, notifications, rewards, places, confirm, career, gift, room shop). Run it in `LANGS=en,uk,ru THEMES=dark,light WIDTHS=320,375,390` before a release.
+- `scripts/check-jobs.cjs` pins the Jobs layout (one control, chips, rows without stripes, nothing cut at the edge).

@@ -13,10 +13,10 @@ import { CAT } from '../game/categories';
 import { allowedActions, approverOf, isLocked, participantsOf, rejectReasons, sentBackReason } from '../game/missionFlow';
 import { playerIds } from '../game/stats';
 import { timeLeftLabel, wantedStars } from '../game/wanted';
-import { formatCash } from '../game/progression';
 import { directionsUrl, distanceM, formatDistance } from '../lib/geo';
 import { fill, useT } from '../i18n';
 import { fmtDate } from '../i18n/format';
+import { GameCash } from '../components/ui';
 
 export function MissionSheet() {
   const s = useStore();
@@ -72,7 +72,7 @@ export function MissionSheet() {
       <div className="sheet-body">
         <div className="reward-row">
           <div><div className="label">XP</div><div className="display" style={{ fontSize: 28, color: 'var(--gold)' }}>+{m.xp_reward}</div></div>
-          <div><div className="label">{t.mission.cash}</div><div className="display cash" style={{ fontSize: 28 }}>+{formatCash(m.cash_reward)}</div></div>
+          <div><div className="label">{t.mission.cash}</div><div className="display mission-cash"><GameCash n={m.cash_reward} sign="+" /></div></div>
           <div><div className="label">{t.composer.difficulty}</div><Stars n={m.difficulty} size={16} color={c.color} label={t.composer.difficulty} /></div>
           <div><div className="label">{t.mission.time}</div><div className="hud" style={{ fontSize: 16 }}>{m.status === 'completed' ? t.mission.done : timeLeftLabel(m.deadline, now)}</div></div>
         </div>

@@ -17,6 +17,7 @@ import { TODO_FILTERS, listItems, taskState, todoGroups, weekDays, weekStart, ty
 import { dayKey } from '../game/stats';
 import { LIST_KINDS, REPEATS, type ListKind, type Repeat, type Task, type World } from '../game/types';
 import { dueLabel, shortDay } from './bank/common';
+import { EmptyState } from '../components/ui';
 
 const LIST_ICON: Record<ListKind, string> = { grocery: 'cart', shopping: 'bag', other: 'list' };
 
@@ -56,7 +57,7 @@ export function PlanView({ onOpenDay }: { onOpenDay: (day: string) => void }) {
           <button key={f} role="radio" aria-checked={filter === f} className={`chip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>{filterLabel(f)}</button>
         ))}
       </div>
-      {open === 0 && <div className="card empty-card dim">{filter === 'all' ? t.planner.empty : t.planner.emptyFilter}</div>}
+      {open === 0 && <EmptyState icon="list" text={filter === 'all' ? t.planner.empty : t.planner.emptyFilter} />}
       {group(t.planner.late, groups.late, 'late')}
       {group(t.planner.today, groups.today)}
       {group(t.planner.soon, groups.soon)}

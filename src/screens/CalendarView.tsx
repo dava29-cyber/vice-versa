@@ -14,6 +14,7 @@ import { formatMoney } from '../game/money';
 import { fill, plural, useT } from '../i18n';
 import { fmtClock, fmtMonthYear, fmtWeekdays } from '../i18n/format';
 import { CAL_FOCUS, focusCalendar } from '../lib/calendarFocus';
+import { EmptyState } from '../components/ui';
 
 const FOCUS = CAL_FOCUS;
 export const today = () => localDay(new Date().toISOString());
@@ -83,7 +84,7 @@ export function CalendarView() {
         <button className="btn sm primary" onClick={() => setEditing({ day: selected })}><Icon name="plus" size={16} /> {t.common.add}</button>
       </div>
       <div className="col cal-list">
-        {items.length === 0 && <div className="card center dim" style={{ padding: 18, fontSize: 14 }}>{t.calendar.empty}</div>}
+        {items.length === 0 && <EmptyState icon="calendar" text={t.calendar.empty} className="compact" />}
         {items.map((it, k) => <Row key={k} it={it} onOpen={() => {
           if (it.kind === 'event') setEditing({ day: selected, event: it.event });
           else if (it.kind === 'mission') openMission(it.mission.id);

@@ -20,6 +20,7 @@ import { isLocked } from '../game/missionFlow';
 import { dayKey } from '../game/stats';
 import { FUTURE_ICONS, type FutureGoal, type Task, type World } from '../game/types';
 import { TaskSheet, TodoRow } from './PlanView';
+import { EmptyState } from '../components/ui';
 
 const longDay = (d: string) => fmtDate(d, { day: 'numeric', month: 'long', year: 'numeric' });
 const SAVED = 'linear-gradient(90deg,#2fa8d0,#7fe0ff)';
@@ -48,7 +49,7 @@ export function FutureView() {
         <span>{t.future.title}</span>
         <button className="btn sm ghost" onClick={() => setOpen({ kind: 'edit', goal: null })}><Icon name="plus" size={15} /> {t.future.newGoal}</button>
       </div>
-      {active.length === 0 && <div className="card empty-card dim">{t.future.empty}</div>}
+      {active.length === 0 && <EmptyState icon="star" text={t.future.empty} />}
       <div className="col" style={{ gap: 10 }}>
         {active.map((v) => <FutureCard key={v.goal.id} v={v} onOpen={() => setOpen({ kind: 'goal', id: v.goal.id })} />)}
       </div>

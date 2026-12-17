@@ -142,7 +142,7 @@ function AddItem({ onDone }: { onDone: () => void }) {
         <div className="field"><label>{t.phone.reward}</label><input className="input" maxLength={50} placeholder={t.phone.rewardPh} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
         <div className="field"><label>{t.phone.details}</label><input className="input" maxLength={100} placeholder={t.phone.detailsPh} value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
         <div className="field"><label>{t.phone.price}</label>
-          <div className="chips">{[300, 500, 1000, 2000, 5000].map((p) => <button key={p} className={`chip ${price === p ? 'on' : ''}`} onClick={() => setPrice(p)}>{formatCash(p)}</button>)}</div>
+          <div className="chips">{[300, 500, 1000, 2000, 5000].map((p) => <button key={p} className={`chip ${price === p ? 'on' : ''}`} onClick={() => setPrice(p)}><GameCash n={p} /></button>)}</div>
           <input className="input" type="number" inputMode="numeric" min={0} value={price} onChange={(e) => setPrice(Math.max(0, Number(e.target.value)))} />
         </div>
         <div className="field"><label>{t.phone.icon}</label>

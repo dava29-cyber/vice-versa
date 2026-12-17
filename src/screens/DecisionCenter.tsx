@@ -16,6 +16,7 @@ import { compareOptions, decisionStage, sortDecisions, type DecisionStage, type 
 import { amountInput, formatMoney } from '../game/money';
 import { dayKey } from '../game/stats';
 import { SCORES, type Decision, type DecisionAnswer, type DecisionOption, type World } from '../game/types';
+import { EmptyState } from '../components/ui';
 
 type View =
   | { kind: 'list' }
@@ -78,7 +79,7 @@ function ListView({ world, uid, onOpen, onNew }: { world: World; uid: string; on
         <button className="btn sm primary" onClick={onNew}><Icon name="plus" size={15} /> {t.decide.new}</button>
       </div>
       <div className="dim" style={{ fontSize: 14, marginTop: 6 }}>{t.decide.cardLine}</div>
-      {open.length === 0 && <div className="card empty-card dim" style={{ marginTop: 14 }}>{t.decide.empty}</div>}
+      {open.length === 0 && <EmptyState icon="scale" text={t.decide.empty} />}
       {open.length > 0 && <div className="section-title">{t.decide.open}</div>}
       <div className="col" style={{ gap: 8 }}>{open.map(card)}</div>
       {done.length > 0 && (

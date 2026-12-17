@@ -20,6 +20,7 @@ import type { Rendered } from '../art/voxel';
 import type { World } from '../game/types';
 import { fill, intl, plural, tr, useT } from '../i18n';
 import { fmtClock, fmtNum, fmtShortDay } from '../i18n/format';
+import { GameCash } from '../components/ui';
 
 const HINT_KEY = 'vv-safehouse-hint';
 const T = 6;
@@ -141,7 +142,7 @@ export function Safehouse() {
           <div className="display safehouse-title">{t.map.safehouse}</div>
           <div className="hud dim" style={{ fontSize: 12 }}>{me.name}{partner ? ` & ${partner.name}` : ''} · {world.crew.name}</div>
         </div>
-        <span className="cash safehouse-cash" aria-label={t.room.cashAria}>{formatCash(cash)}</span>
+        <span className="safehouse-cash" aria-label={t.room.cashAria}><GameCash n={cash} /></span>
       </div>
 
       <RoomView view={view} tod={tod} showHint={!hintSeen}
@@ -426,8 +427,8 @@ function RoomShop({ world, uid, slot, onClose }: { world: World; uid: string; sl
     <Sheet onClose={onClose} tall>
       <div className="sheet-body room-shop">
         <div className="row" style={{ alignItems: 'baseline' }}>
-          <div className="display grow" style={{ fontSize: 30 }}>{filter === 'all' ? t.room.shopTitle : slotName(filter)}</div>
-          <span className="cash">{formatCash(cash)}</span>
+          <div className="display grow" style={{ fontSize: 28 }}>{filter === 'all' ? t.room.shopTitle : slotName(filter)}</div>
+          <GameCash n={cash} />
         </div>
         <p className="dim" style={{ margin: '4px 0 10px' }}>{t.room.shopHint}</p>
         <div className="chips room-shop-filter">
@@ -457,16 +458,16 @@ function RoomShop({ world, uid, slot, onClose }: { world: World; uid: string; sl
                   } else if (!lock.open) {
                     action = <span className="hud room-lock"><Icon name="lock" size={13} /> {lock.reason}</span>;
                   } else {
-                    action = <button className="btn sm primary" disabled={!can.ok} title={can.reason} onClick={() => buy(def)}>{formatCash(def.price)}</button>;
+                    action = <button className="btn sm primary" disabled={!can.ok} title={can.reason} onClick={() => buy(def)}><GameCash n={def.price} /></button>;
                   }
                   return (
                     <div key={def.key} className={`room-shop-row ${!lock.open && !mine ? 'locked' : ''}`} data-shop-item={def.key}>
                       <Thumb itemKey={def.key} />
                       <div className="grow" style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 600 }}>{def.name}{inRoom && !def.starter ? <span className="room-tick"> ✓</span> : null}</div>
-                        <div className="dim" style={{ fontSize: 13 }}>{def.blurb}</div>
-                        {mine && <div className="hud mute" style={{ fontSize: 11 }}>{fill(t.room.boughtBy, { name: world.profiles.find((p) => p.id === mine.bought_by)?.name ?? t.common.partner })}</div>}
-                        {!mine && lock.open && !can.ok && !def.starter && <div className="hud mute" style={{ fontSize: 11 }}>{can.reason}</div>}
+                        <div className="dim" style={{ fontSize: 14 }}>{def.blurb}</div>
+                        {mine && <div className="hud mute" style={{ fontSize: 12 }}>{fill(t.room.boughtBy, { name: world.profiles.find((p) => p.id === mine.bought_by)?.name ?? t.common.partner })}</div>}
+                        {!mine && lock.open && !can.ok && !def.starter && <div className="hud mute" style={{ fontSize: 12 }}>{can.reason}</div>}
                       </div>
                       {action}
                     </div>
