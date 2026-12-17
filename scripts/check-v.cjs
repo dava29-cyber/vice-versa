@@ -37,6 +37,7 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   await D.waitForSelector('.v-intro');
   const intro = await D.locator('.v-intro').innerText();
   ok(/What V sees/.test(intro) && /couple chat/.test(intro) && /imitation/.test(intro) && /No hidden memory/.test(intro), 'the first meeting says what V sees, where words go (demo: nowhere) and about memory');
+  await D.waitForTimeout(600); // the screen fades in
   await shot(D, 'v-01-intro');
   await D.click('.v-intro-foot .btn.ghost');
   await D.waitForSelector('.v-app', { state: 'detached' });
@@ -197,6 +198,7 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   await D.waitForSelector('.v-home');
   ok(/только ты и v/i.test(await D.locator('.v-home').innerText()), 'Russian');
   ok(await D.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll at 320 px');
+  await D.waitForTimeout(500); // the screen slides in
   await shot(D, 'v-12-ru-day');
   await D.click('.v-home .row-item:has-text("Ты, Aislinn и V")').catch(() => {});
 
