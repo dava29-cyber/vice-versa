@@ -1,16 +1,17 @@
 // Checks that an open app switches to a newly built version when it comes back to the screen,
 // but never in the middle of something: a half-typed mission survives, and the update lands
 // as soon as the person is done.
-// Run with `npx vite preview --port 4173` serving a fresh build.
+// Run with `npx vite preview --port 4173` serving a fresh build (another port: BASE_URL='http://localhost:PORT/').
 const { chromium, devices } = require('playwright');
 const { execSync } = require('child_process');
+const BASE = process.env.BASE_URL || 'http://localhost:4173/';
 const TITLE = 'input[placeholder="e.g. Operation Breakfast"]';
 const src = (p) => p.evaluate(() => document.querySelector('script[type=module]')?.getAttribute('src'));
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
   const p = await ctx.newPage();
-  await p.goto('http://localhost:4173/?demo');
+  await p.goto(BASE + '?demo');
   await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 }).catch(() => {});
   await p.reload(); // now controlled, like a phone that has opened the app before
   await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 });
