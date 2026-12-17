@@ -6,9 +6,11 @@
 //                          (evening in their 20:00 hour, recap on their 1st at 10:00), to-dos due today and bills due today or
 //                          tomorrow at 9:00; reminder_log stops repeats.
 //                          The two jobs above stay for running by hand. At 09 UTC (night in the US) it also prunes
-//                          feed lines older than 90 days (activity_prune).
+//                          feed lines older than 90 days (activity_prune). With V_ENABLED=1 it also sends V's due
+//                          reminders every hour (fixed text, no model) and prunes V's talks at 09 UTC (v_prune).
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminClient, nyDay, pushToUser, serverConfigError } from './_lib/push.js';
+import { deliverReminders, pruneV } from './_lib/v/deliver.js';
 import { cronText, langOf, type Lang } from './_lib/pushText.js';
 import { remindersFor, tomorrowOf, type PlanRow } from './_lib/calendar.js';
 import { dueKinds } from './_lib/schedule.js';
@@ -96,10 +98,15 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
   } else if (job === 'hourly') {
     sent = await hourly(admin, players, people, langFor);
+    // V's confirmed reminders, only where V is set up (its tables exist); never asks a model
+    if (process.env.V_ENABLED === '1') {
+      try { sent += await deliverReminders(admin); } catch { console.error('v reminders failed'); }
+    }
     // once a day, a quiet hour: feed lines older than 90 days go (the feed is news, not an archive)
     if (new Date().getUTCHours() === 9) {
       const { error } = await admin.rpc('activity_prune');
       if (error) console.error('activity_prune', error.message);
+      if (process.env.V_ENABLED === '1') await pruneV(admin);
     }
   } else {
     return send(res, 400, { error: 'Unknown job' });

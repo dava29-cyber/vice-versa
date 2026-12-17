@@ -1197,6 +1197,19 @@ do $$ declare k uuid := (select id from vk); begin
 end $$;
 reset role;
 
+-- a reminder card V proposed to Sam in the shared talk: only Sam can confirm it, once
+insert into public.v_messages (thread_id, role, author, body, card) select v, 'v', null, 'VX card',
+  jsonb_build_object('type', 'reminder', 'for', '22222222-2222-2222-2222-222222222222', 'text', 'VX flowers', 'due_at', now() + interval '2 days', 'local', 'x')
+  from vx where k = 's_thread';
+insert into vx select 'card', id from public.v_messages where body = 'VX card';
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.refused($$insert into public.v_reminders (user_id, thread_id, message_id, text, due_at) select auth.uid(), (select v from vx where k = 's_thread'), v, 'VX taken', now() + interval '2 days' from vx where k = 'card'$$, 'confirming a card V proposed to my partner');
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.refused($$insert into public.v_reminders (user_id, thread_id, message_id, text, due_at) select auth.uid(), null, v, 'VX elsewhere', now() + interval '2 days' from vx where k = 'card'$$, 'a card used outside its talk');
+insert into public.v_reminders (user_id, thread_id, message_id, text, due_at) select auth.uid(), (select v from vx where k = 's_thread'), v, 'VX flowers', now() + interval '2 days' from vx where k = 'card';
+select pg_temp.refused($$insert into public.v_reminders (user_id, thread_id, message_id, text, due_at) select auth.uid(), (select v from vx where k = 's_thread'), v, 'VX twice', now() + interval '2 days' from vx where k = 'card'$$, 'confirming the same card twice');
+reset role;
 -- clean-up after the days each chose
 insert into public.v_messages (thread_id, role, author, body, created_at) select v, 'user', '11111111-1111-1111-1111-111111111111', 'VX 40 days old', now() - interval '40 days' from vx where k = 'a_thread';
 insert into public.v_messages (thread_id, role, author, body, created_at) select v, 'user', '11111111-1111-1111-1111-111111111111', 'VX 10 days old', now() - interval '10 days' from vx where k = 'a_thread';

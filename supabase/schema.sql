@@ -3278,7 +3278,7 @@ create table if not exists public.v_messages (
   body text not null default '' check (length(body) <= 8000),
   -- in the shared talk: this message calls V (@V or the V button)
   to_v boolean not null default false,
-  -- V's suggestion to confirm, e.g. {"type":"reminder","text":"…","date":"2026-12-19","hour":9}
+  -- V's suggestion to confirm, e.g. {"type":"reminder","for":"<user id>","text":"…","due_at":"…","local":"2026-12-19 09:00"}
   card jsonb check (card is null or pg_column_size(card) <= 1000),
   status text not null default 'done' check (status in ('done', 'stopped', 'error')),
   client_id uuid,
@@ -3318,6 +3318,8 @@ create table if not exists public.v_reminders (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
   thread_id uuid references public.v_threads(id) on delete set null,
+  -- the card it was confirmed from: one reminder per card
+  message_id uuid unique references public.v_messages(id) on delete set null,
   text text not null check (length(btrim(text)) between 1 and 200),
   due_at timestamptz not null,
   created_at timestamptz not null default now(),
@@ -3331,7 +3333,10 @@ create policy v_reminders_own on public.v_reminders for select to authenticated 
 drop policy if exists v_reminders_new on public.v_reminders;
 create policy v_reminders_new on public.v_reminders for insert to authenticated
   with check (user_id = auth.uid() and due_at > now() - interval '1 hour' and due_at < now() + interval '400 days'
-    and (thread_id is null or thread_id in (select id from public.v_threads)));
+    and (thread_id is null or thread_id in (select id from public.v_threads))
+    -- from a card: V's card in that talk, proposed to me
+    and (message_id is null or exists (select 1 from public.v_messages m where m.id = message_id and m.thread_id = v_reminders.thread_id
+      and m.role = 'v' and m.card->>'type' = 'reminder' and m.card->>'for' = auth.uid()::text)));
 drop policy if exists v_reminders_change on public.v_reminders;
 create policy v_reminders_change on public.v_reminders for update to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
@@ -3339,7 +3344,7 @@ drop policy if exists v_reminders_remove on public.v_reminders;
 create policy v_reminders_remove on public.v_reminders for delete to authenticated using (user_id = auth.uid());
 revoke all on public.v_reminders from anon, authenticated;
 grant select, delete on public.v_reminders to authenticated;
-grant insert (user_id, thread_id, text, due_at) on public.v_reminders to authenticated;
+grant insert (user_id, thread_id, message_id, text, due_at) on public.v_reminders to authenticated;
 grant update (cancelled_at) on public.v_reminders to authenticated;
 
 -- money spent on the model, per couple (or per person without a couple) and month: numbers only, never text
