@@ -24,3 +24,8 @@ sed '/^-- ── privacy: leaving/,$d' supabase/test/test.sql > "$DIR/seed.sql"
 grep -q 'privacy: leaving' supabase/test/test.sql || { echo 'test.sql lost its "leaving" marker: fix the split above'; exit 1; }
 $PSQL -d iso -f "$DIR/seed.sql" > /dev/null
 $PSQL -d iso -f supabase/test/isolation.sql | sed -n '/isolation findings/,$p'
+# The closed beta: invites, the couple cap, V's ceilings, leaving a couple. A fresh database, the beta switched on.
+$PSQL -c 'create database beta'
+$PSQL -d beta -f supabase/test/stubs.sql
+$PSQL -d beta -f supabase/schema.sql
+$PSQL -d beta -f supabase/test/beta.sql

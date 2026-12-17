@@ -1,4 +1,6 @@
 \set ON_ERROR_STOP on
+-- these tests are about the game, not the closed beta (supabase/test/beta.sql): anyone may sign up here
+update public.beta_config set invite_only = false, v_cap_all_micro = 1000000000000, v_cap_couple_micro = 1000000000000;
 grant all on storage.objects to authenticated;
 alter table storage.objects enable row level security;
 
@@ -1259,13 +1261,23 @@ select set_config('vv.trusted', '', false);
 insert into storage.objects (bucket_id, name, owner) select 'photos', c::text || '/' || a::text || '/chat/bbbbbbbb-0000-4000-8000-000000000001.jpg', a from lv;
 insert into storage.objects (bucket_id, name, owner) select 'photos', c::text || '/' || a::text || '/aaaaaaaa-1111-4000-8000-000000000001.jpg', a from lv;
 insert into storage.objects (bucket_id, name, owner) select 'photos', c::text || '/' || a::text || '/delete-me.jpg', a from lv;
+-- the couple's rule decides which of my photos go, not the argument (older phones still send it)
+select set_config('vv.trusted', 'on', false);
+update public.crews set after_breakup = 'leaves' where id = (select c from lv);
+select set_config('vv.trusted', '', false);
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-do $$ begin assert (select count(*) from public.my_photo_paths() p where p like '%delete-me.jpg' or p like '%aaaaaaaa-1111%') = 2, 'deleting everywhere: all my photos are listed for removal'; end $$;
-do $$ begin assert exists (select 1 from public.my_photo_paths(true) p where p like '%delete-me.jpg')
-  and not exists (select 1 from public.my_photo_paths(true) p where p like '%aaaaaaaa-1111%'), 'keeping for the partner: a photo in what stays is not removed'; end $$;
-do $$ begin assert not exists (select 1 from public.my_photo_paths(true) p where p like '%/chat/bbbbbbbb%')
-  and exists (select 1 from public.my_photo_paths() p where p like '%/chat/bbbbbbbb%'), 'a photo in the chat stays when keeping, goes when not'; end $$;
+do $$ begin assert (select count(*) from public.my_photo_paths(true) p where p like '%delete-me.jpg' or p like '%aaaaaaaa-1111%') = 2, 'each takes their own: all my photos are listed for removal, whatever the phone asks'; end $$;
+do $$ begin assert exists (select 1 from public.my_photo_paths() p where p like '%/chat/bbbbbbbb%'), 'each takes their own: my chat photo goes'; end $$;
+reset role;
+select set_config('vv.trusted', 'on', false);
+update public.crews set after_breakup = 'stays' where id = (select c from lv);
+select set_config('vv.trusted', '', false);
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$ begin assert exists (select 1 from public.my_photo_paths() p where p like '%delete-me.jpg')
+  and not exists (select 1 from public.my_photo_paths() p where p like '%aaaaaaaa-1111%'), 'what we shared stays: a photo in what stays is not removed'; end $$;
+do $$ begin assert not exists (select 1 from public.my_photo_paths() p where p like '%/chat/bbbbbbbb%'), 'what we shared stays: my chat photo stays'; end $$;
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 do $$ begin assert (select count(*) from public.my_photo_paths() p where p like '%delete-me.jpg') = 0, 'not my partner''s photos'; end $$;
 reset role;
@@ -1304,12 +1316,12 @@ set role anon;
 select pg_temp.refused($$select public.delete_my_account()$$, 'anonymous deletes an account');
 select pg_temp.refused($$select public.delete_my_account(true)$$, 'anonymous deletes an account, keeping');
 
--- deleting everywhere: what I took part in goes for both of us, my partner's own stays
+-- a couple that chose "each takes their own": what I took part in goes for both of us, my partner's own stays
 reset role;
 insert into auth.users values ('66666666-6666-6666-6666-666666666666', '{"name":"Kim"}'), ('77777777-7777-7777-7777-777777777777', '{"name":"Lee"}');
 set role authenticated;
 set request.jwt.claim.sub = '66666666-6666-6666-6666-666666666666';
-create temp table kc as select invite_code, id from public.create_crew('Two of Us', '2025-01-01');
+create temp table kc as select invite_code, id from public.create_crew('Two of Us', '2025-01-01', null, 'leaves');
 set request.jwt.claim.sub = '77777777-7777-7777-7777-777777777777';
 select public.join_crew((select invite_code from kc));
 reset role;
