@@ -15,6 +15,11 @@ const PREVIEW_ICON: Record<Preview, string> = { full: 'eye', safe: 'shield', hid
 const hh = (h: number) => fmtClock(`${String(h).padStart(2, '0')}:00`);
 
 export function NotifySettings({ onClose }: { onClose: () => void }) {
+  return <Sheet tall onClose={onClose}><NotifyBody /></Sheet>;
+}
+
+/** The settings themselves, in a sheet (from the feed) or a page (from Settings, which gives the title). */
+export function NotifyBody({ page }: { page?: boolean }) {
   const t = useT();
   const s = useStore();
   const [p, setP] = useState<NotificationPrefs | null>(null);
@@ -25,9 +30,8 @@ export function NotifySettings({ onClose }: { onClose: () => void }) {
   };
   const cats = CATEGORIES;
   return (
-    <Sheet tall onClose={onClose}>
-      <div className="sheet-body notify-settings">
-        <div className="display" style={{ fontSize: 30 }}>{t.activity.set.title}</div>
+      <div className={`${page ? 'page-body' : 'sheet-body'} notify-settings`}>
+        {!page && <div className="display" style={{ fontSize: 30 }}>{t.activity.set.title}</div>}
         <p className="dim" style={{ margin: '4px 0 14px' }}>{t.activity.set.intro}</p>
         {p && (
           <>
@@ -87,6 +91,5 @@ export function NotifySettings({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
-    </Sheet>
   );
 }

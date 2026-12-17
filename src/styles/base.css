@@ -56,7 +56,7 @@
   --dim: #514676;
   --mute: #6c6194;
   --pink: #d23a82;
-  --orange: #c25a18;
+  --orange: #a84b10;
   --gold: #9a6500;
   --teal: #0b7f88;
   --violet: #6646cc;
@@ -199,7 +199,7 @@ textarea.input { min-height: 96px; resize: none; line-height: 1.45; }
 .chip.on { color: var(--text); border-color: rgb(var(--fg) / 0.5); background: rgb(var(--fg) / 0.16); }
 .toggle { position: relative; width: 52px; height: 30px; border-radius: 15px; background: rgb(var(--fg) / 0.12); transition: background 0.2s; flex: none; }
 .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
-.toggle.on { background: var(--sunset); }
+.toggle.on { background: var(--accent); }
 .toggle.on::after { transform: translateX(22px); }
 
 /* ───── layout ───── */

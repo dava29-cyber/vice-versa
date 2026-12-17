@@ -80,7 +80,8 @@ function audit() {
   }
   // readable text in Day: contrast against the first solid background behind it
   if (document.documentElement.dataset.theme === 'light') {
-    const rgb = (c) => { const m = c.match(/[\d.]+/g); return m ? m.map(Number) : null; };
+    // color-mix() computes to color(srgb r g b / a) with channels 0…1; rgb()/rgba() use 0…255
+    const rgb = (c) => { const m = c.match(/[\d.]+/g); if (!m) return null; const v = m.map(Number); return c.startsWith('color(') ? [v[0] * 255, v[1] * 255, v[2] * 255, v[3] ?? 1] : v; };
     const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
     const blend = (top, bottom) => { const a = top[3] ?? 1; return [0, 1, 2].map((i) => top[i] * a + bottom[i] * (1 - a)); };
     for (const e of all) {

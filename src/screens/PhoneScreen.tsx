@@ -18,7 +18,7 @@ import { giftState } from '../game/gifts';
 import { DecisionCenter } from './DecisionCenter';
 import { itemTitle } from './Memories';
 import { Today } from './Today';
-import { Settings, EditProfile } from './Settings';
+import { EditProfile } from './Settings';
 import { PlacesSheet } from './phone/PlacesSheet';
 import { RewardsSheet } from './phone/RewardsSheet';
 import { fill, plural, useT } from '../i18n';
@@ -26,18 +26,16 @@ import { fmtNum } from '../i18n/format';
 import { Bell } from '../components/Bell';
 import { ChatButton } from '../components/ChatButton';
 
-type Open = null | 'settings' | 'profile' | 'places' | 'rewards' | 'decide';
+type Open = null | 'profile' | 'places' | 'rewards' | 'decide';
 
-/** What the address asks the Phone to open (?decide, ?settings, ?privacy). Read once: the address forgets it, so
- *  coming back to the Phone later does not open it again. Settings reads ?privacy itself, so that one stays. */
+/** ?decide in the address opens the Decision Center. Read once: the address forgets it, so coming back to the
+ *  Phone later does not open it again. */
 const initialOpen = (): Open => {
   const q = new URLSearchParams(location.search);
-  const open: Open = q.has('decide') ? 'decide' : q.has('settings') || q.has('privacy') ? 'settings' : null;
-  if (q.has('decide') || q.has('settings')) {
-    q.delete('decide'); q.delete('settings');
-    history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
-  }
-  return open;
+  if (!q.has('decide')) return null;
+  q.delete('decide');
+  history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
+  return 'decide';
 };
 
 export function PhoneScreen() {
@@ -88,7 +86,7 @@ export function PhoneScreen() {
         </span>
         <ChatButton />
         <Bell />
-        <IconButton icon="settings" label={t.settings.title} onClick={() => setOpen('settings')} className="phone-gear" />
+        <IconButton icon="settings" label={t.settings.title} onClick={() => s.openSettings(true)} className="phone-gear" />
       </header>
 
       <section className="me-card" aria-label={me.name}>
@@ -134,7 +132,6 @@ export function PhoneScreen() {
       </Group>
 
       {open === 'decide' && <DecisionCenter onClose={close} />}
-      {open === 'settings' && <Settings onClose={close} />}
       {open === 'profile' && <EditProfile onClose={close} />}
       {open === 'places' && <PlacesSheet onClose={close} />}
       {open === 'rewards' && <RewardsSheet onClose={close} />}

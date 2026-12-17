@@ -1,111 +1,170 @@
-// Settings, pushed over the Phone from its gear: notifications, privacy, sound, language, appearance, the couple,
-// and signing out. Everything here used to sit at the bottom of the Phone screen.
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+// Settings, pushed over the tabs from the Phone's gear: seven groups of rows, like the phone's own settings.
+// Notifications, privacy and deleting the account open as pages inside it; the profile opens as a sheet (the
+// Phone's pencil opens the same one). Every control that used to sit at the bottom of the Phone lives here.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
-import { PushHeader } from '../components/ui';
+import { Group, PushHeader, Row } from '../components/ui';
 import { confirmAsk } from '../components/Confirm';
-import { PhotoInput } from '../components/PhotoInput';
 import { enablePush, pushState, type PushState, isIos, isStandalone } from '../lib/push';
 import { isMuted, setMuted, sfx } from '../lib/sound';
+import { compressImage } from '../lib/image';
+import { friendlyError } from '../lib/errors';
+import { markBusy } from '../lib/updateGate';
+import { useChatWallpaper } from '../lib/chatWallpaper';
 import { LanguagePicker } from '../components/LanguagePicker';
-import { PrivacySheet } from './PrivacySheet';
-import { NotifySettings } from './NotifySettings';
+import { LeaveCard, PrivacyBody } from './PrivacySheet';
+import { NotifyBody } from './NotifySettings';
 import { setThemePref, THEME_PREFS, useTheme } from '../lib/theme';
-import { levelOf } from '../game/privacy';
+import { exportMine, levelOf } from '../game/privacy';
+import { rankTitle } from '../game/progression';
 import { RELATIONSHIP_MODES } from '../game/types';
 import { fill, setLang, tr, useT } from '../i18n';
 
 const COLORS = ['#ff7eb6', '#ffa26b', '#ffd47a', '#6ff2b2', '#6fe3e8', '#5ec8ff', '#b99bff', '#ffffff'];
 
-export function Settings({ onClose }: { onClose: () => void }) {
+type Page = null | 'notify' | 'privacy' | 'leave';
+
+/** Opens with ?privacy in the address straight on the privacy page; the address then forgets it. */
+function startPage(): Page {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('privacy') && !q.has('settings')) return null;
+  const page = q.has('privacy') ? 'privacy' : null;
+  q.delete('privacy'); q.delete('settings');
+  history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
+  return page;
+}
+
+export function Settings() {
   const t = useT();
   const s = useStore();
-  const { me, partner } = s;
-  const { pref: themePref, theme } = useTheme();
-  const [notifySet, setNotifySet] = useState(false);
-  const [privacy, setPrivacy] = useState(() => {
-    const q = new URLSearchParams(location.search);
-    if (!q.has('privacy')) return false;
-    q.delete('privacy');
-    history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
-    return true;
-  });
+  const { me, partner, world, totals } = s;
+  const [page, setPage] = useState<Page>(startPage);
+  const [profile, setProfile] = useState(false);
+  const { pref: themePref } = useTheme();
   const [push, setPush] = useState<PushState>('off');
   const [muted, setMute] = useState(isMuted());
+  const [wall, setWall] = useChatWallpaper();
+  const scroller = useRef<HTMLDivElement>(null);
+  const listTop = useRef(0);
   useEffect(() => { void pushState().then(setPush); }, []);
+
+  const close = () => s.openSettings(false);
+  const open = (p: Page) => { listTop.current = scroller.current?.scrollTop ?? 0; setPage(p); };
+  const back = () => setPage(null);
+  // the list comes back where it was left; a page starts at its top
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = page ? 0 : listTop.current; }, [page]);
+  // Escape: a sheet closes itself first, then a page, then Settings
+  const state = useRef({ page, profile });
+  state.current = { page, profile };
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !notifySet && !privacy) onClose(); };
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || state.current.profile || document.querySelector('.confirm')) return;
+      if (state.current.page) setPage(null); else s.openSettings(false);
+    };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
-  }, [onClose, notifySet, privacy]);
-  if (!me) return null;
+  }, [s]);
 
-  // over the tabs, like the chat: outside the Phone's scroller, under the app's cutscenes and sheets
-  return createPortal(
-    <div className="settings" role="dialog" aria-label={t.settings.title}>
-      <PushHeader title={t.settings.title} onBack={onClose} backLabel={t.common.back} />
-      <div className="settings-body">
-        <div className="col settings-list">
-          <div className="toggle-row">
-            <Icon name="bell" />
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.phone.push}</div><div className="dim" style={{ fontSize: 14 }}>{pushStateText(push)}</div></div>
-            {push === 'off' && <button className="btn sm primary" onClick={async () => setPush(await enablePush(backend))}>{t.phone.enable}</button>}
-            {push === 'on' && <span className="toggle on" />}
+  if (!me || !world) return null;
+
+  const titles: Record<Exclude<Page, null>, string> = { notify: t.activity.set.title, privacy: t.privacy.title, leave: t.settings.deleteAccount };
+  const demo = backend.mode === 'demo';
+
+  function download() {
+    const data = exportMine(s.world!, me!.id);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `vice-versa-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  let body: ReactNode;
+  if (page === 'notify') body = <NotifyBody page />;
+  else if (page === 'privacy') body = <PrivacyBody page />;
+  else if (page === 'leave') body = <div className="page-body"><p className="dim settings-lead">{partner ? fill(t.privacy.deleteCommon, { name: partner.name }) : t.privacy.deleteAlone}</p><LeaveCard startOpen /></div>;
+  else body = (
+    <div className="settings-list">
+      <Group label={t.settings.groups.profile} className="settings-group" data-group="profile">
+        <Row className="profile-row" lead={<Avatar p={me} size={44} />} title={me.name}
+          detail={me.title || rankTitle(totals?.level.level ?? 1)} chevron onClick={() => setProfile(true)} />
+        {demo && <Row icon="users" title={fill(t.phone.demoPlayAs, { name: partner?.name ?? t.common.partner })} onClick={() => backend.switchPlayer?.()} />}
+        <Row icon="logout" tone="bad" className="signout-row" title={demo ? t.phone.resetDemo : t.phone.signOut}
+          onClick={() => void confirmAsk(demo ? { title: t.phone.resetTitle, ok: t.phone.reset } : { title: t.phone.signOutTitle, body: t.phone.signOutBody, ok: t.phone.signOut }).then((ok) => { if (ok) void backend.signOut(); })} />
+      </Group>
+
+      <Group label={t.settings.groups.couple} className="settings-group" data-group="couple" footer={t.privacy.modeHint}>
+        <CrewForm />
+      </Group>
+
+      <Group label={t.settings.groups.notify} className="settings-group" data-group="notify">
+        <Row icon="bell" title={t.phone.push} detail={pushStateText(push)}
+          control={push === 'off' ? <button className="btn sm primary" onClick={async () => setPush(await enablePush(backend))}>{t.phone.enable}</button>
+            : push === 'on' ? <span className="toggle on" aria-hidden="true" /> : undefined} />
+        <Row icon="settings" className="notify-row" title={t.settings.notifyRow} detail={t.activity.set.rowHint} chevron onClick={() => open('notify')} />
+      </Group>
+
+      <Group label={t.settings.groups.privacy} className="settings-group" data-group="privacy">
+        <Row icon="shield" tint="var(--cyan)" className="privacy-row" title={t.privacy.title}
+          detail={fill(t.privacy.rowHint, { level: t.privacy.levels[levelOf(me)] })} chevron onClick={() => open('privacy')} />
+      </Group>
+
+      <Group label={t.settings.groups.appearance} className="settings-group" data-group="appearance">
+        <div className="row-item row-stack">
+          <div className="seg theme-seg" role="radiogroup" aria-label={t.settings.appearance}>
+            {THEME_PREFS.map((p) => (
+              <button key={p} type="button" role="radio" aria-checked={themePref === p} className={`seg-btn ${themePref === p ? 'on' : ''}`} onClick={() => setThemePref(p)}>
+                <Icon name={p === 'dark' ? 'moon' : p === 'light' ? 'sun' : 'phone'} size={16} /> {t.settings.themes[p]}
+              </button>
+            ))}
           </div>
-          <button className="toggle-row notify-row" onClick={() => setNotifySet(true)}>
-            <Icon name="settings" />
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.activity.set.title}</div><div className="dim" style={{ fontSize: 14 }}>{t.activity.set.rowHint}</div></div>
-            <Icon name="chevron" />
-          </button>
-          <button className="toggle-row privacy-row" onClick={() => setPrivacy(true)}>
-            <Icon name="shield" />
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.privacy.title}</div><div className="dim" style={{ fontSize: 14 }}>{fill(t.privacy.rowHint, { level: t.privacy.levels[levelOf(me)] })}</div></div>
-            <Icon name="chevron" />
-          </button>
-          <button className="toggle-row" onClick={() => { setMuted(!muted); setMute(!muted); if (muted) sfx.cash(); }}>
-            <Icon name={muted ? 'mute' : 'sound'} />
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.phone.sound}</div></div>
-            <span className={`toggle ${!muted ? 'on' : ''}`} />
-          </button>
-          <div className="lang-row">
-            <div className="toggle-row">
-              <Icon name="lang" />
-              <div className="grow"><div style={{ fontWeight: 600 }}>{t.settings.language}</div><div className="dim" style={{ fontSize: 14 }}>{t.settings.languageHint}</div></div>
-            </div>
-            <LanguagePicker onPick={(code) => { void setLang(code); void s.run(() => backend.updateProfile({ locale: code })); }} />
-          </div>
-          <div className="lang-row">
-            <div className="toggle-row">
-              <Icon name={theme === 'light' ? 'sun' : 'moon'} />
-              <div className="grow"><div style={{ fontWeight: 600 }}>{t.settings.appearance}</div><div className="dim" style={{ fontSize: 14 }}>{t.settings.appearanceHint}</div></div>
-            </div>
-            <div className="chips" role="radiogroup" aria-label={t.settings.appearance}>
-              {THEME_PREFS.map((p) => (
-                <button key={p} role="radio" aria-checked={themePref === p} className={`chip ${themePref === p ? 'on' : ''}`} onClick={() => setThemePref(p)}>
-                  <Icon name={p === 'dark' ? 'moon' : p === 'light' ? 'sun' : 'phone'} size={16} /> {t.settings.themes[p]}
-                </button>
-              ))}
-            </div>
-          </div>
-          <CrewSettings />
-          {backend.mode === 'demo' && (
-            <button className="btn ghost block" onClick={() => backend.switchPlayer?.()}><Icon name="users" size={18} /> {fill(t.phone.demoPlayAs, { name: partner?.name ?? t.common.partner })}</button>
-          )}
-          <button className="btn bad block" onClick={() => void confirmAsk(backend.mode === 'demo' ? { title: t.phone.resetTitle, ok: t.phone.reset } : { title: t.phone.signOutTitle, body: t.phone.signOutBody, ok: t.phone.signOut }).then((ok) => { if (ok) void backend.signOut(); })}>
-            <Icon name="logout" size={18} /> {backend.mode === 'demo' ? t.phone.resetDemo : t.phone.signOut}
-          </button>
-          <div className="mute hud center settings-version">VICE VERSA · {backend.mode === 'demo' ? t.phone.footerDemo : t.phone.footerLive} · {fill(t.phone.version, { v: __BUILD__ })}</div>
+          <div className="row-detail">{t.settings.appearanceHint}</div>
         </div>
-      </div>
-      {privacy && <PrivacySheet onClose={() => setPrivacy(false)} />}
-      {notifySet && <NotifySettings onClose={() => setNotifySet(false)} />}
-    </div>,
-    document.querySelector('.app') ?? document.body,
+        <Row icon="chat" title={t.settings.wallpaper} detail={t.settings.wallpaperHint} className="wall-row"
+          control={<Switch on={wall} label={t.settings.wallpaper} onChange={setWall} />} />
+        <Row icon={muted ? 'mute' : 'sound'} title={t.phone.sound} className="sound-row"
+          control={<Switch on={!muted} label={t.phone.sound} onChange={(on) => { setMuted(!on); setMute(!on); if (on) sfx.cash(); }} />} />
+      </Group>
+
+      <Group label={t.settings.groups.language} className="settings-group" data-group="language" footer={t.settings.languageHint}>
+        <div className="row-item row-stack">
+          <LanguagePicker onPick={(code) => { void setLang(code); void s.run(() => backend.updateProfile({ locale: code })); }} />
+        </div>
+      </Group>
+
+      <Group label={t.settings.groups.data} className="settings-group" data-group="data">
+        <Row icon="download" tint="var(--green)" className="export-row" title={t.settings.export} detail={t.settings.exportHint} onClick={download} />
+        <Row icon="trash" tone="bad" className="leave-row" title={t.settings.deleteAccount} chevron onClick={() => open('leave')} />
+      </Group>
+
+      <div className="settings-version">VICE VERSA · {demo ? t.phone.footerDemo : t.phone.footerLive} · {fill(t.phone.version, { v: __BUILD__ })}</div>
+    </div>
+  );
+
+  return (
+    <div className="settings" role="dialog" aria-label={t.settings.title}>
+      {page
+        ? <PushHeader title={titles[page]} onBack={back} backLabel={t.settings.title} />
+        : <PushHeader title={t.settings.title} onBack={close} backLabel={t.common.back} />}
+      <div className="settings-body" ref={scroller} key={page ?? 'list'}>{body}</div>
+      {profile && <EditProfile onClose={() => setProfile(false)} />}
+    </div>
+  );
+}
+
+/** An on/off switch with a full 44 px target. */
+function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)}>
+      <span className={`toggle ${on ? 'on' : ''}`} />
+    </button>
   );
 }
 
@@ -121,7 +180,8 @@ function pushStateText(p: PushState): string {
   }
 }
 
-function CrewSettings() {
+/** The couple: crew name and the day it started (saved together), and how you live (saved on tap). */
+function CrewForm() {
   const t = useT();
   const s = useStore();
   const crew = s.world!.crew;
@@ -129,29 +189,30 @@ function CrewSettings() {
   const [date, setDate] = useState(crew.started_on ?? '');
   const dirty = name !== crew.name || date !== (crew.started_on ?? '');
   return (
-    <div className="card col" style={{ gap: 8 }}>
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <div className="field grow" style={{ minWidth: 140 }}><label>{t.phone.crewName}</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
-        <div className="field grow" style={{ minWidth: 140 }}><label>{t.phone.togetherSince}</label><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+    <>
+      <div className="row-item row-stack crew-form">
+        <div className="crew-fields">
+          <div className="field"><label htmlFor="crew-name">{t.phone.crewName}</label><input id="crew-name" className="input" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="field"><label htmlFor="crew-date">{t.phone.togetherSince}</label><input id="crew-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        </div>
+        {dirty && <button className="btn sm primary crew-save" onClick={() => s.run(() => backend.updateCrew({ name: name.trim() || t.phone.defaultCrew, started_on: date || null }), t.calendar.saved)}>{t.common.save}</button>}
       </div>
-      {dirty && <button className="btn sm primary" onClick={() => s.run(() => backend.updateCrew({ name: name.trim() || t.phone.defaultCrew, started_on: date || null }), t.calendar.saved)}>{t.common.save}</button>}
-      <div className="field">
-        <label id="mode-label">{t.privacy.modeTitle}</label>
-        <div className="chips" role="radiogroup" aria-labelledby="mode-label">
+      <div className="row-item row-stack">
+        <div className="row-detail" id="mode-label">{t.privacy.modeTitle}</div>
+        <div className="seg mode-seg" role="radiogroup" aria-labelledby="mode-label">
           {RELATIONSHIP_MODES.map((m) => (
-            <button key={m} role="radio" aria-checked={crew.mode === m} className={`chip ${crew.mode === m ? 'on' : ''}`}
+            <button key={m} type="button" role="radio" aria-checked={crew.mode === m} className={`seg-btn ${crew.mode === m ? 'on' : ''}`}
               onClick={() => { if (crew.mode !== m) void s.run(() => backend.updateCrew({ mode: m }), t.calendar.saved); }}>
               {t.privacy.modes[m]}
             </button>
           ))}
         </div>
-        <div className="dim" style={{ fontSize: 14 }}>{t.privacy.modeHint}</div>
       </div>
-    </div>
+    </>
   );
 }
 
-/** The profile sheet: photo, name, title and blip colour. Opened from the Phone's pencil (and Settings). */
+/** The profile sheet: photo (change or remove), name, title and blip colour. From Settings and the Phone's pencil. */
 export function EditProfile({ onClose }: { onClose: () => void }) {
   const t = useT();
   const s = useStore();
@@ -160,19 +221,40 @@ export function EditProfile({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState(me.title);
   const [color, setColor] = useState(me.color);
   const [avatar, setAvatar] = useState<string | null>(me.avatar_path);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const file = useRef<HTMLInputElement>(null);
+  async function pick(f: File | undefined) {
+    if (!f) return;
+    setBusy(true); setErr('');
+    const done = markBusy();
+    try { setAvatar(await backend.uploadPhoto(await compressImage(f, 512))); }
+    catch (x) { setErr(friendlyError(x)); }
+    finally { setBusy(false); done(); }
+  }
   return (
     <Sheet onClose={onClose}>
-      <div className="sheet-body">
-        <div className="display" style={{ fontSize: 28 }}>{t.phone.character}</div>
-        <div className="col" style={{ marginTop: 12 }}>
-          <div className="row"><Avatar p={{ name, color, avatar_path: avatar }} size={64} />
-            <div className="grow"><PhotoInput value={null} onChange={(p) => p && setAvatar(p)} label={t.phone.newPhoto} maxDim={512} /></div></div>
-          <div className="field"><label>{t.phone.name}</label><input className="input" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} /></div>
-          <div className="field"><label>{t.phone.title}</label><input className="input" maxLength={30} placeholder={t.phone.titlePh} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-          <div className="field"><label>{t.phone.blip}</label>
-            <div className="chips">{COLORS.map((c) => <button key={c} className={`swatch ${color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} />)}</div>
+      <div className="sheet-body profile-sheet">
+        <h2 className="display sheet-title">{t.phone.character}</h2>
+        <div className="profile-photo">
+          <Avatar p={{ name: name || me.name, color, avatar_path: avatar }} size={88} />
+          <div className="profile-photo-actions">
+            <input ref={file} type="file" accept="image/*" hidden data-photo-input onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void pick(f); }} />
+            <button className="btn sm ghost photo-change" disabled={busy} onClick={() => file.current?.click()}>
+              <Icon name="cam" size={16} /> {busy ? t.photo.uploading : t.settings.changePhoto}
+            </button>
+            {avatar && <button className="btn sm ghost photo-remove" disabled={busy} onClick={() => setAvatar(null)}><Icon name="trash" size={16} /> {t.settings.removePhoto}</button>}
+            <div className="row-detail">{t.settings.photoHint}</div>
           </div>
-          <button className="btn primary block" disabled={!name.trim()} onClick={async () => { await s.run(() => backend.updateProfile({ name: name.trim(), title: title.trim(), color, avatar_path: avatar }), t.phone.profileSaved); onClose(); }}>{t.common.save}</button>
+        </div>
+        {err && <div className="err">{err}</div>}
+        <div className="col">
+          <div className="field"><label htmlFor="me-name">{t.phone.name}</label><input id="me-name" className="input" maxLength={20} value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="field"><label htmlFor="me-title">{t.phone.title}</label><input id="me-title" className="input" maxLength={30} placeholder={t.phone.titlePh} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+          <div className="field"><label>{t.phone.blip}</label>
+            <div className="chips">{COLORS.map((c) => <button key={c} type="button" className={`swatch ${color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setColor(c)} aria-label={c} aria-pressed={color === c} />)}</div>
+          </div>
+          <button className="btn primary block" disabled={!name.trim() || busy} onClick={async () => { await s.run(() => backend.updateProfile({ name: name.trim(), title: title.trim(), color, avatar_path: avatar }), t.phone.profileSaved); onClose(); }}>{t.common.save}</button>
         </div>
       </div>
     </Sheet>

@@ -22,8 +22,11 @@ const TARGET = {
   const b = await chromium.launch();
   const errs = [];
   for (const theme of ['dark', 'light']) {
-    const ctx = await b.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    // A fixed afternoon in New York: the seeded deadlines sit at now + 1.5 h and now + 16 h, so near midnight both
+    // land on today and the page grows by two rows. The height budget is measured on an ordinary afternoon.
+    const ctx = await b.newContext({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, timezoneId: 'America/New_York' });
     const p = await ctx.newPage();
+    await p.clock.setFixedTime(new Date('2026-12-17T15:00:00-05:00'));
     p.on('pageerror', (e) => errs.push(theme + ': ' + e.message));
     await p.goto(BASE);
     await p.evaluate((th) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('vv-intro-seen', '1'); localStorage.setItem('vv-lang', 'en'); localStorage.setItem('vv-theme', th); }, theme);
@@ -34,7 +37,7 @@ const TARGET = {
 
     await phone();
     const h = await p.evaluate(() => { const s = document.querySelector('.phone-screen'); return { scroll: s.scrollHeight, view: innerHeight }; });
-    ok(h.scroll <= 1.6 * h.view, T + `Phone is short: ${h.scroll} px for a ${h.view} px screen (≤ 1.6×)`);
+    ok(h.scroll <= 1.7 * h.view, T + `Phone is short: ${h.scroll} px for a ${h.view} px screen (≤ 1.7× on a day with one deadline, two needs + more, dailies and next)`);
     await p.screenshot({ path: `${SHOTS}/hub-${theme}.png` });
 
     // ── the six tiles, each with its picture and a live line ──

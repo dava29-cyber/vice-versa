@@ -9,9 +9,9 @@ import { deviceTimeZone, exportMine, levelOf, roundCity } from '../game/privacy'
 import { LOCATION_LEVELS, type LocationLevel } from '../game/types';
 import { fill, useT } from '../i18n';
 
-/** Settings → Privacy: what the app keeps, who sees it, how precisely you share where you are,
- *  your city and clock, and your data to take away or delete. */
-export function PrivacySheet({ onClose }: { onClose: () => void }) {
+/** Settings → Privacy, as a page (Settings gives the title): what the app keeps, who sees it, how precisely
+ *  you share where you are, your city and clock, and your data to take away or delete. */
+export function PrivacyBody({ page }: { page?: boolean }) {
   const t = useT();
   const s = useStore();
   const me = s.me!;
@@ -33,9 +33,8 @@ export function PrivacySheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Sheet onClose={onClose}>
-      <div className="sheet-body privacy">
-        <div className="display" style={{ fontSize: 30 }}>{t.privacy.title}</div>
+      <div className={`${page ? 'page-body' : 'sheet-body'} privacy`}>
+        {!page && <div className="display" style={{ fontSize: 30 }}>{t.privacy.title}</div>}
         <p className="dim" style={{ marginTop: 4 }}>{t.privacy.intro}</p>
 
         <div className="section-title">{t.privacy.whereTitle}</div>
@@ -66,7 +65,6 @@ export function PrivacySheet({ onClose }: { onClose: () => void }) {
           {backend.mode === 'demo' && <p className="mute privacy-note">{t.privacy.deleteDemo}</p>}
         </div>
       </div>
-    </Sheet>
   );
 }
 
@@ -180,11 +178,11 @@ export function LocationAsk() {
 }
 
 /** Delete my account: first what stays with the partner (asked now, not at sign-up), then DELETE typed out. */
-function LeaveCard() {
+export function LeaveCard({ startOpen }: { startOpen?: boolean } = {}) {
   const t = useT();
   const s = useStore();
   const partner = s.partner;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!startOpen);
   const [keep, setKeep] = useState<boolean | null>(null);
   const [typed, setTyped] = useState('');
   const demo = backend.mode === 'demo';

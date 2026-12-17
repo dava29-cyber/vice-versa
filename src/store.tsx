@@ -111,6 +111,9 @@ interface Store {
   /** The chat, on the whole screen (`?chat`), and the partner's messages I have not read (its badge). */
   chatOpen: boolean;
   openChat: (open: boolean) => void;
+  /** Settings, pushed over the tabs from the Phone's gear (or ?settings / ?privacy in the address) */
+  settingsOpen: boolean;
+  openSettings: (open: boolean) => void;
   chatUnread: number;
   setChatUnread: (n: number) => void;
   /** Live chat events while the app runs (one connection for the whole app). Returns the way to stop listening. */
@@ -170,6 +173,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [safehouse, setSafehouse] = useState(() => /[?&]safehouse\b/.test(location.search));
   const [activityOpen, setActivityOpen] = useState(() => /[?&]activity\b/.test(location.search));
   const [chatOpen, setChatOpen] = useState(() => /[?&]chat\b/.test(location.search));
+  const [settingsOpen, setSettingsOpen] = useState(() => /[?&](settings|privacy)\b/.test(location.search));
   const [chatUnread, setChatUnread] = useState(0);
   const chatOpenRef = useRef(chatOpen);
   chatOpenRef.current = chatOpen;
@@ -566,6 +570,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const q = new URLSearchParams(url.split('?')[1] ?? '');
     setActivityOpen(false);
     if (q.has('chat')) { setChatOpen(true); return; }
+    if (q.has('settings') || q.has('privacy')) { setSettingsOpen(true); if (!q.has('privacy')) return; }
     if (q.get('mission')) { openMission(q.get('mission')); return; }
     if (q.get('game')) { setArcade({ view: 'match', id: q.get('game') as string }); return; }
     if (q.has('safehouse')) { setSafehouse(true); return; }
@@ -591,6 +596,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     arcade, openArcade: (r) => { if (r && !arcade) sfx.open(); setArcade(r); },
     pick, pickLocation, placeDraft, startAddPlace, editPlace: setPlaceDraft,
     activityOpen, openActivity: (open) => { if (open) sfx.open(); setActivityOpen(open); }, unread, navKey, go, mood, showMood,
+    settingsOpen, openSettings: (open) => { if (open) { sfx.open(); setActivityOpen(false); } setSettingsOpen(open); },
     chatOpen, openChat: (open) => { if (open) { sfx.open(); setActivityOpen(false); } setChatOpen(open); },
     chatUnread, setChatUnread,
     onChat: (fn) => { chatHandlers.current.add(fn); return () => { chatHandlers.current.delete(fn); }; },
