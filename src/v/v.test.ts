@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { linkParts } from './text';
 import { DEFAULT_LOOK, parseLook, randomLook, V_PRESETS, SKINS, HAIRS } from '../art/vAvatar';
 import { calledV } from './call';
 import { createVDemo } from './demo';
@@ -132,5 +133,14 @@ describe('the phone shows V only when it can answer', () => {
     expect(await live.available()).toBe(false);
     (globalThis as { fetch: unknown }).fetch = async () => { throw new Error('offline'); };
     expect(await live.available()).toBe(false);
+  });
+});
+
+describe('links in V\'s replies', () => {
+  it('only http and https become links, trailing punctuation stays text', () => {
+    expect(linkParts('See https://bar.one/menu. Or javascript:alert(1)')).toEqual([
+      { text: 'See ' }, { text: 'https://bar.one/menu', href: 'https://bar.one/menu' }, { text: '. Or javascript:alert(1)' },
+    ]);
+    expect(linkParts('no links here')).toEqual([{ text: 'no links here' }]);
   });
 });

@@ -8,12 +8,15 @@ import { fmtDate } from '../../i18n/format';
 import { DEFAULT_LOOK, vAvatarUrl, vFaceUrl, type VLook } from '../../art/vAvatar';
 import type { VBackend, VMsg, VReminder, VThread } from '../../v/types';
 import { calledV } from '../../v/call';
+import { linkParts } from '../../v/text';
 
 const MAX = 2000;
 
-/** V writes plain text; **bold** is the only mark it may use. */
+/** V writes plain text; **bold** is the only mark it may use, and web links (search sources) open in a new tab. */
 function richText(s: string): ReactNode {
-  return s.split(/(\*\*[^*\n]+\*\*)/g).map((part, i) => (part.startsWith('**') && part.endsWith('**') && part.length > 4 ? <b key={i}>{part.slice(2, -2)}</b> : <Fragment key={i}>{part}</Fragment>));
+  return linkParts(s).map((p, j) => (p.href
+    ? <a key={j} href={p.href} target="_blank" rel="noopener noreferrer nofollow" className="v-link">{p.text}</a>
+    : <Fragment key={j}>{p.text.split(/(\*\*[^*\n]+\*\*)/g).map((part, i) => (part.startsWith('**') && part.endsWith('**') && part.length > 4 ? <b key={i}>{part.slice(2, -2)}</b> : <Fragment key={i}>{part}</Fragment>))}</Fragment>));
 }
 
 export function VThreadView({ vb, thread, me, names, look, sharedOn, onBack, onMenu, toast }: {

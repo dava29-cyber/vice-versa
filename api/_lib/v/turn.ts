@@ -1,9 +1,9 @@
 // One answer from V, from the checks to the saved line. Everything outside (database, model, clock) comes in
 // through TurnDeps, so tests run the real flow against in-memory fakes. Logs carry codes only, never text.
-import { costMicro, nearCap, worstCaseMicro, type Limits } from './budget.js';
+import { costMicro, nearCap, SEARCHES_PER_ANSWER, worstCaseMicro, type Limits } from './budget.js';
 import { buildRequest, IsolationError } from './prompt.js';
 import { reminderCard, REMINDER_TOOL, type ReminderCard } from './reminders.js';
-import type { Form, Lang, Persona, Provider, Usage, VMessage, VThread } from './types.js';
+import type { Form, Lang, Persona, Provider, Source, Usage, VMessage, VThread } from './types.js';
 
 export type Reserve = 'ok' | 'budget' | 'day' | 'minute';
 
@@ -39,6 +39,24 @@ export type TurnEvent =
 export interface TurnInput { thread_id: string; regenerate?: boolean; lang?: string }
 
 const LANGS = ['en', 'uk', 'ru'] as const;
+const SOURCES: Record<Lang, string> = { en: 'Sources:', uk: 'Джерела:', ru: 'Источники:' };
+
+/** The search sources under an answer: http(s) only, one line each, no repeats, at most five. */
+export function sourcesText(items: Source[], lang: Lang): string {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const s of items) {
+    let url: URL;
+    try { url = new URL(s.url); } catch { continue; }
+    if (!/^https?:$/.test(url.protocol) || seen.has(url.href)) continue;
+    seen.add(url.href);
+    const title = (s.title ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80) || url.hostname;
+    lines.push(`${title}: ${url.href}`);
+    if (lines.length === 5) break;
+  }
+  return lines.length ? `${SOURCES[lang]}\n${lines.join('\n')}` : '';
+}
+
 const CARD_LINE: Record<Lang, string> = {
   en: 'Here is a reminder: confirm it on the card.',
   uk: 'Пропоную нагадування: підтвердьте його на картці.',
@@ -88,7 +106,8 @@ export async function runTurn(d: TurnDeps, input: TurnInput, emit: (e: TurnEvent
 
   let req;
   try {
-    req = buildRequest(thread, msgs, { persona, lang, now, timeZone, speakers, tools: [REMINDER_TOOL], maxTokens: d.limits.maxTokens });
+    req = buildRequest(thread, msgs, { persona, lang, now, timeZone, speakers, tools: [REMINDER_TOOL], maxTokens: d.limits.maxTokens, webSearch: d.limits.webSearch });
+    if (d.limits.webSearch) req = { ...req, webSearch: { maxUses: SEARCHES_PER_ANSWER, timeZone } };
   } catch (e) {
     d.log(e instanceof IsolationError ? 'isolation' : 'build');
     return { status: e instanceof IsolationError ? 409 : 500, code: e instanceof IsolationError ? 'nothing_to_answer' : 'build' };
@@ -105,6 +124,7 @@ export async function runTurn(d: TurnDeps, input: TurnInput, emit: (e: TurnEvent
 
     let text = '';
     let card: ReminderCard | null = null;
+    const sources: Source[] = [];
     let usage: Usage | null = null;
     let stop = 'end_turn';
     let failed: string | null = null;
@@ -112,6 +132,7 @@ export async function runTurn(d: TurnDeps, input: TurnInput, emit: (e: TurnEvent
       for await (const ev of d.provider.stream(req, signal)) {
         if (ev.t === 'text') { text += ev.text; emit({ t: 'delta', text: ev.text }); }
         else if (ev.t === 'tool' && ev.name === REMINDER_TOOL.name && !card) card = reminderCard(ev.input, d.uid, now, timeZone);
+        else if (ev.t === 'sources') sources.push(...ev.items);
         else if (ev.t === 'done') { usage = ev.usage; stop = ev.stop; }
       }
     } catch {
@@ -120,6 +141,8 @@ export async function runTurn(d: TurnDeps, input: TurnInput, emit: (e: TurnEvent
     if (stop === 'refusal') failed = 'refusal';
 
     const status: 'done' | 'stopped' = signal.aborted || failed ? 'stopped' : 'done';
+    const links = !failed && !signal.aborted && text.trim() ? sourcesText(sources, lang) : '';
+    if (links) { const add = `\n\n${links}`; text = text.trimEnd() + add; emit({ t: 'delta', text: add }); }
     // The model sometimes proposes a card without a word; the conversation still gets a line.
     if (!text.trim() && card && !failed && !signal.aborted) { text = CARD_LINE[lang]; emit({ t: 'delta', text }); }
     const body = text.trim().slice(0, 8000);

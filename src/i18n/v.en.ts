@@ -9,7 +9,7 @@ export const vEn = {
   seesTitle: 'What V sees',
   sees: 'Only the conversation you’re in. Not your couple chat, money, location, calendar, photos, memories, missions or profiles.',
   goesTitle: 'Where your words go',
-  goes: 'To answer, the messages of that conversation are sent to an outside AI service. It may keep them for a limited time for safety checks; it doesn’t train on them. No online service can promise absolute privacy, so don’t share passwords or anything you couldn’t bear to have leak.',
+  goes: 'To answer, the messages of that conversation are sent to an outside AI service. It may keep them for a limited time for safety checks; it doesn’t train on them. No online service can promise absolute privacy, so don’t share passwords or anything you couldn’t bear to have leak. When you ask for something current, like places open tonight, V can search the web: only the search words go to the search, never names or details from your conversation.',
   goesDemo: 'In this preview nothing leaves your phone: V’s replies are an imitation written by the app, not AI.',
   memoryTitle: 'No hidden memory',
   memory: 'V remembers only the conversation itself. It’s deleted after the days you choose (30 by default), and you can delete it any time.',

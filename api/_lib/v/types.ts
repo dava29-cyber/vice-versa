@@ -37,13 +37,18 @@ export interface ModelRequest {
   messages: Turn[];
   tools: ToolDef[];
   maxTokens: number;
+  /** Set only when the owner turned web search on: the provider's own search, at most maxUses per answer. */
+  webSearch?: { maxUses: number; timeZone: string };
 }
 
-export interface Usage { input: number; cacheWrite: number; cacheRead: number; output: number }
+export interface Usage { input: number; cacheWrite: number; cacheRead: number; output: number; searches?: number }
+
+export interface Source { title: string; url: string }
 
 export type StreamEvent =
   | { t: 'text'; text: string }
   | { t: 'tool'; name: string; input: unknown }
+  | { t: 'sources'; items: Source[] }
   | { t: 'done'; stop: string; usage: Usage };
 
 export interface Provider {

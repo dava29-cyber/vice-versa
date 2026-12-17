@@ -5,6 +5,7 @@ import { localToUtc, reminderCard, reminderPush, REMINDER_TOOL } from './reminde
 import { costMicro, limitsFrom, nearCap, worstCaseMicro } from './budget.js';
 import { getProvider, vStatus } from './provider.js';
 import { mockProvider } from './mock.js';
+import { anthropicParams, sourcesOf } from './anthropic.js';
 import { personaOf, runTurn, type TurnDeps, type TurnEvent } from './turn.js';
 import type { ModelRequest, Provider, StreamEvent, VMessage, VThread } from './types.js';
 
@@ -74,6 +75,16 @@ describe('buildRequest keeps each conversation to itself', () => {
     expect(r.messages[1].content).toContain('proposed a reminder card: "Call mom"');
     expect(r.messages[2].content).toBe('what did my partner write?');
   });
+  it('the context says whether V can search the web', () => {
+    const t = personal(ALEX);
+    expect(buildRequest(t, [msg(t, ALEX, 'hi')], { ...opts, webSearch: true }).context).toContain('Web search: available');
+    expect(buildRequest(t, [msg(t, ALEX, 'hi')], opts).context).toContain('Web search: not available');
+  });
+  it('the prompt: informal "you" to one person, follow their lead, nothing personal in a search', () => {
+    expect(SYSTEM_CORE).toContain('informal singular');
+    expect(SYSTEM_CORE).toContain('follow them');
+    expect(SYSTEM_CORE).toMatch(/never put names/i);
+  });
   it('the system prompt is the same for everyone and holds nothing personal', () => {
     const a = buildRequest(personal(ALEX), [msg(personal(ALEX), ALEX, 'hi')], { ...opts, persona: { name: 'Nova', form: 'female' } });
     const b = buildRequest(shared, [msg(shared, SAM, 'hi', { to_v: true })], { ...opts, speakers: { [ALEX]: 'Alex', [SAM]: 'Sam' } });
@@ -140,6 +151,16 @@ describe('money and limits', () => {
     const tokens = Math.ceil((r.system.length + r.context.length + 2000) / 2);
     expect(worst).toBeGreaterThanOrEqual(costMicro('claude-haiku-5-5', { input: tokens, cacheWrite: 0, cacheRead: 0, output: 1200 }));
     expect(() => worstCaseMicro('some-new-model', r)).toThrow();
+  });
+  it('a web search costs a cent, and the reservation covers every allowed search', () => {
+    expect(costMicro('claude-haiku-5-5', { input: 0, cacheWrite: 0, cacheRead: 0, output: 0, searches: 2 })).toBe(20_000);
+    const req = buildRequest(personal(ALEX), [msg(personal(ALEX), ALEX, 'bars open now?')], opts);
+    expect(worstCaseMicro('claude-haiku-5-5', { ...req, webSearch: { maxUses: 3, timeZone: 'America/New_York' } }))
+      .toBeGreaterThanOrEqual(worstCaseMicro('claude-haiku-5-5', req) + 30_000);
+  });
+  it('web search is off unless V_WEB_SEARCH=1', () => {
+    expect(limitsFrom({}).webSearch).toBe(false);
+    expect(limitsFrom({ V_WEB_SEARCH: '1' }).webSearch).toBe(true);
   });
   it('limits default to $5 and cannot be raised past $20 by a setting', () => {
     expect(limitsFrom({})).toMatchObject({ capMicro: 5_000_000, perDay: 60, perMinute: 6, maxChars: 2000 });
@@ -360,6 +381,27 @@ describe('a turn', () => {
     expect(w.messages.at(-1)).toMatchObject({ body: said, card: { text: 'Call mom' } });
   });
 
+  it('with web search on, the call may search, near the person, and the links come after the answer', async () => {
+    const w = world();
+    w.messages.push(msg(w.threads[0], ALEX, 'quiet bars open now?'));
+    const p = fixed('Two options.', [{ t: 'sources', items: [
+      { title: 'Bar One', url: 'https://bar.one/' }, { title: 'Bar One again', url: 'https://bar.one/' }, { title: 'bad', url: 'javascript:alert(1)' },
+    ] }]);
+    const { d, seen } = deps(w, ALEX, p, { limits: { ...limitsFrom({}), webSearch: true } });
+    const r = await turn(d, { thread_id: 'pa', lang: 'ru' });
+    expect(seen[0].webSearch).toEqual({ maxUses: 3, timeZone: 'America/New_York' });
+    const said = r.events.filter((e) => e.t === 'delta').map((e) => (e as { text: string }).text).join('');
+    expect(said).toBe('Two options.\n\nИсточники:\nBar One: https://bar.one/');
+    expect(w.messages.at(-1)?.body).toBe(said);
+  });
+  it('with web search off, the call cannot search', async () => {
+    const w = world();
+    w.messages.push(msg(w.threads[0], ALEX, 'hi'));
+    const { d, seen } = deps(w, ALEX, fixed('Hi.'));
+    await turn(d, { thread_id: 'pa' });
+    expect(seen[0].webSearch).toBeUndefined();
+  });
+
   it('a refusal is not saved as a reminder and is reported', async () => {
     const w = world();
     w.messages.push(msg(w.threads[0], ALEX, 'hi'));
@@ -367,5 +409,23 @@ describe('a turn', () => {
     const r = await turn(deps(w, ALEX, refusing).d, { thread_id: 'pa' });
     expect(r.events.at(-1)).toEqual({ t: 'error', code: 'refusal' });
     expect(w.messages).toHaveLength(1);
+  });
+});
+
+describe('the Anthropic call', () => {
+  const req = buildRequest(personal(ALEX), [msg(personal(ALEX), ALEX, 'bars open now?')], opts);
+  it('adds the search tool only when web search is on, near the person, capped', () => {
+    const on = anthropicParams('claude-haiku-5-5', { ...req, webSearch: { maxUses: 3, timeZone: 'America/New_York' } });
+    expect(on.tools).toContainEqual({ type: 'web_search_20260318', name: 'web_search', max_uses: 3, user_location: { type: 'approximate', timezone: 'America/New_York' } });
+    const off = anthropicParams('claude-haiku-5-5', req);
+    expect(JSON.stringify(off.tools)).not.toContain('web_search');
+  });
+  it('reads the sources from the citations of the answer', () => {
+    const content = [
+      { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'x' } },
+      { type: 'text', text: 'Bar One is quiet.', citations: [{ type: 'web_search_result_location', url: 'https://bar.one/', title: 'Bar One', cited_text: '', encrypted_index: '' }] },
+      { type: 'text', text: 'Plain.' },
+    ];
+    expect(sourcesOf(content as never)).toEqual([{ title: 'Bar One', url: 'https://bar.one/' }]);
   });
 });
