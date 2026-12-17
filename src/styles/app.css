@@ -1319,7 +1319,7 @@ button.today-row:active { background: var(--surface-press); }
 .shop-ico { width: 44px; height: 44px; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 50%; }
 .shop-title { font: 600 var(--t-body)/1.2 var(--body); }
 .shop-desc { font-size: var(--t-meta); line-height: 1.3; color: var(--dim); }
-.shop-item .btn .game-cash { color: inherit; }
+.shop-item .btn .game-cash, .room-shop-row .btn .game-cash { color: inherit; }
 .shop-empty { grid-column: 1 / -1; padding: var(--s-3); font-size: var(--t-meta); }
 
 /* Settings, pushed over the tabs (Task 4 groups it) */

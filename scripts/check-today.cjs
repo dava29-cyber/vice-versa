@@ -7,8 +7,10 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
 
 (async () => {
   const b = await chromium.launch();
-  // New York time, where the couple lives: the seeded deadline (in 1.5 h) is still today there for most of the day
+  // New York time, where the couple lives, on a fixed afternoon: the seeded deadline (in 1.5 h) is then still today.
+  // (On the real clock it falls after midnight late in the evening, and the check failed then.)
   const ctx = await b.newContext({ ...devices['iPhone 13'], timezoneId: 'America/New_York' });
+  await ctx.clock.setFixedTime(new Date('2026-12-17T15:00:00-05:00'));
   const errs = [];
   const david = await ctx.newPage();
   david.on('pageerror', (e) => errs.push(e.message));

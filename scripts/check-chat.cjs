@@ -59,9 +59,9 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   const D = await open('D');
   await D.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('vv-intro-seen', '1'); localStorage.setItem('vv-lang', 'en'); });
   await go(D, 'tab=jobs');
-  await D.waitForSelector('.screen-header', { timeout: 20000 });
+  await D.waitForSelector('.screen-head', { timeout: 20000 });
   const A = await open('A', 'tab=jobs');
-  await A.waitForSelector('.screen-header', { timeout: 20000 });
+  await A.waitForSelector('.screen-head', { timeout: 20000 });
 
   // ── the badge and opening the chat ──
   await D.bringToFront();

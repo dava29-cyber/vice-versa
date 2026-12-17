@@ -30,7 +30,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   await p.screenshot({ path: out + 'v11-reject.png' });
   await p.click('.confirm >> text=Send back');
   await p.waitForTimeout(500);
-  await p.click('.seg-btn:has-text("Sent")').catch(() => p.click('text=/^Sent/'));
+  await p.click('.jobs-filter .chip:has-text("Sent")');
   await p.click('text=Flower Run >> visible=true');
   await p.waitForSelector('.sent-back', { timeout: 5000 }).catch(() => {});
   ok(await p.isVisible('.sent-back >> text=Both of us in the photo'), 'the sender sees the reason on the mission');
