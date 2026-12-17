@@ -15,3 +15,12 @@ $PSQL -d t -f supabase/test/stubs.sql
 $PSQL -d t -f supabase/schema.sql
 $PSQL -d t -f supabase/schema.sql   # must be re-runnable
 $PSQL -d t -f supabase/test/test.sql
+# Isolation between couples: a fresh database with what test.sql writes before its "leaving" part (which deletes
+# it), then a second couple, a person with no couple and an anonymous visitor attack all of it.
+$PSQL -c 'create database iso'
+$PSQL -d iso -f supabase/test/stubs.sql
+$PSQL -d iso -f supabase/schema.sql
+sed '/^-- ── privacy: leaving/,$d' supabase/test/test.sql > "$DIR/seed.sql"
+grep -q 'privacy: leaving' supabase/test/test.sql || { echo 'test.sql lost its "leaving" marker: fix the split above'; exit 1; }
+$PSQL -d iso -f "$DIR/seed.sql" > /dev/null
+$PSQL -d iso -f supabase/test/isolation.sql | sed -n '/isolation findings/,$p'

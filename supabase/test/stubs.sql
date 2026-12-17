@@ -1,5 +1,9 @@
 -- Minimal stand-ins for the Supabase-managed schemas so schema.sql can be tested on plain Postgres.
-create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+do $$ begin  -- roles belong to the cluster: a second test database in the same cluster reuses them
+  if not exists (select from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+end $$;
 create schema auth; create schema storage;
 create table auth.users (id uuid primary key, raw_user_meta_data jsonb default '{}'::jsonb);
 create function auth.uid() returns uuid language sql stable as
