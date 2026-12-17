@@ -39,6 +39,11 @@ export type TurnEvent =
 export interface TurnInput { thread_id: string; regenerate?: boolean; lang?: string }
 
 const LANGS = ['en', 'uk', 'ru'] as const;
+const CARD_LINE: Record<Lang, string> = {
+  en: 'Here is a reminder: confirm it on the card.',
+  uk: 'Пропоную нагадування: підтвердьте його на картці.',
+  ru: 'Предлагаю напоминание: подтвердите его на карточке.',
+};
 const langOf = (s: unknown): Lang | null => (LANGS as readonly string[]).includes(String(s).slice(0, 2)) ? String(s).slice(0, 2) as Lang : null;
 
 /** The name and grammatical form from a saved look; anything else in the look stays out of the model. */
@@ -115,6 +120,8 @@ export async function runTurn(d: TurnDeps, input: TurnInput, emit: (e: TurnEvent
     if (stop === 'refusal') failed = 'refusal';
 
     const status: 'done' | 'stopped' = signal.aborted || failed ? 'stopped' : 'done';
+    // The model sometimes proposes a card without a word; the conversation still gets a line.
+    if (!text.trim() && card && !failed && !signal.aborted) { text = CARD_LINE[lang]; emit({ t: 'delta', text }); }
     const body = text.trim().slice(0, 8000);
     let id: string | null = null;
     if (body || card) id = await d.saveV(thread.id, body, failed ? null : card, status);

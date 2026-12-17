@@ -95,13 +95,13 @@ export function buildRequest(thread: VThread, messages: VMessage[], o: BuildOpti
   const maxMessages = o.maxMessages ?? 24;
   const maxChars = o.maxChars ?? 12000;
 
-  const usable = messages.filter((m) => !(m.role === 'v' && (m.status === 'error' || !m.body.trim())));
+  const usable = messages.filter((m) => !(m.role === 'v' && (m.status === 'error' || (!m.body.trim() && !cardNote(m.card)))));
   let recent = usable.slice(-maxMessages);
   const size = (ms: VMessage[]) => ms.reduce((n, m) => n + m.body.length, 0);
   while (recent.length > 1 && size(recent) > maxChars) recent = recent.slice(1);
 
   const line = (m: VMessage): Turn => {
-    if (m.role === 'v') return { role: 'assistant', content: m.body + cardNote(m.card) };
+    if (m.role === 'v') return { role: 'assistant', content: (m.body + cardNote(m.card)).trim() };
     if (thread.kind === 'shared') {
       const who = cleanName(o.speakers![m.author!], 'Partner');
       return { role: 'user', content: `[${who}]${m.to_v ? ' (to V)' : ''}: ${m.body}` };

@@ -66,6 +66,14 @@ describe('buildRequest keeps each conversation to itself', () => {
     expect(r.messages).toEqual([{ role: 'user', content: 'a\n\nb' }]);
     expect(() => buildRequest(t, [msg(t, ALEX, 'a'), msg(t, null, 'answer')], opts)).toThrow(IsolationError);
   });
+  it('keeps a V line that is only a reminder card, so the reminder is not asked again', () => {
+    const t = personal(ALEX);
+    const card = { type: 'reminder', text: 'Call mom', local: '2026-12-19 09:00' };
+    const r = buildRequest(t, [msg(t, ALEX, 'remind me to call mom'), msg(t, null, '', { card }), msg(t, ALEX, 'what did my partner write?')], opts);
+    expect(r.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(r.messages[1].content).toContain('proposed a reminder card: "Call mom"');
+    expect(r.messages[2].content).toBe('what did my partner write?');
+  });
   it('the system prompt is the same for everyone and holds nothing personal', () => {
     const a = buildRequest(personal(ALEX), [msg(personal(ALEX), ALEX, 'hi')], { ...opts, persona: { name: 'Nova', form: 'female' } });
     const b = buildRequest(shared, [msg(shared, SAM, 'hi', { to_v: true })], { ...opts, speakers: { [ALEX]: 'Alex', [SAM]: 'Sam' } });
@@ -199,7 +207,7 @@ function deps(w: World, uid: string, provider: Provider, extra: Partial<TurnDeps
   return { d, logs, seen };
 }
 
-async function turn(d: TurnDeps, input: { thread_id: string; regenerate?: boolean }, signal = new AbortController().signal) {
+async function turn(d: TurnDeps, input: { thread_id: string; regenerate?: boolean; lang?: string }, signal = new AbortController().signal) {
   const events: TurnEvent[] = [];
   const r = await runTurn(d, input, (e) => events.push(e), signal);
   return { ...r, events };
@@ -336,6 +344,19 @@ describe('a turn', () => {
     const r = await turn(deps(w, SAM, p).d, { thread_id: shared.id });
     expect(r.events.at(-1)).toMatchObject({ t: 'done', card: { type: 'reminder', for: SAM, text: 'Buy flowers' } });
     expect(w.messages.at(-1)?.card).toMatchObject({ for: SAM });
+  });
+
+  it('a card with no words still gets a short line in the app language', async () => {
+    const w = world();
+    w.messages.push(msg(w.threads[0], ALEX, 'remind me tomorrow to call mom'));
+    const silent: Provider = { id: 'mock', model: 'mock', async *stream() {
+      yield { t: 'tool', name: 'propose_reminder', input: { text: 'Call mom', date: '2026-12-19', hour: 9 } };
+      yield { t: 'done', stop: 'tool_use', usage: { input: 1, cacheWrite: 0, cacheRead: 0, output: 1 } };
+    } };
+    const r = await turn(deps(w, ALEX, silent).d, { thread_id: 'pa', lang: 'ru' });
+    const said = r.events.filter((e) => e.t === 'delta').map((e) => (e as { text: string }).text).join('');
+    expect(said).toBe('Предлагаю напоминание: подтвердите его на карточке.');
+    expect(w.messages.at(-1)).toMatchObject({ body: said, card: { text: 'Call mom' } });
   });
 
   it('a refusal is not saved as a reminder and is reported', async () => {
