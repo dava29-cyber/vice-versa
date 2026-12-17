@@ -114,6 +114,7 @@ img { display: block; max-width: 100%; }
 .sunset-text { background: var(--sunset-ink); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .dim { color: var(--dim); }
 .mute { color: var(--mute); }
+.star-off { color: rgb(var(--fg) / 0.24); }
 .cash, .game-cash { color: var(--game-cash); font-family: var(--hud); font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
 /* game cash always carries its coin (real money never does) */
 .cash::before, .game-cash::before {

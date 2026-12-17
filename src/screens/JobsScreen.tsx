@@ -10,7 +10,7 @@ import type { Mission } from '../game/types';
 import { Icon } from '../components/Icon';
 import { Stars } from '../components/Stars';
 import { Photo } from '../components/Photo';
-import { formatCash } from '../game/progression';
+import { EmptyState, GameCash, ScreenHeader } from '../components/ui';
 import { useT } from '../i18n';
 import { Bell } from '../components/Bell';
 import { ChatButton } from '../components/ChatButton';
@@ -51,53 +51,41 @@ export function JobsScreen() {
   const card = (m: Mission) => <JobCard key={m.id} m={m} uid={uid} now={now} onClick={() => openMission(m.id)} />;
   const counts = { mine: groups.review.length + groups.incoming.length + groups.active.length, sent: groups.sent.length, history: groups.history.length };
 
+  const mineEmpty = groups.review.length + groups.incoming.length + groups.active.length === 0;
   return (
-    <div className="screen">
-      <div className="screen-header">
-        <h1 className="display">{t.jobs.title}</h1>
-        <div className="head-actions">
-          <ChatButton />
-          <Bell />
-          <button className="btn sm primary" onClick={() => openComposer()}><Icon name="plus" size={16} /> {t.jobs.new}</button>
-        </div>
-      </div>
+    <div className="screen jobs">
+      <ScreenHeader title={t.jobs.title} actions={<><ChatButton /><Bell /></>} />
       <div className="seg view-switch" role="tablist">
         {JOBS_VIEWS.map((v) => (
           <button key={v} role="tab" aria-selected={view === v} className={`seg-btn hud ${view === v ? 'on' : ''}`} onClick={() => pickView(v)}><Icon name={VIEW_ICON[v]} size={16} /> {t.jobs[v]}</button>
         ))}
       </div>
       {view === 'calendar' ? <CalendarView /> : view === 'plan' ? <PlanView onOpenDay={(day) => { focusCalendar(day); setView('calendar'); }} /> : <>
-      <div className="seg">
+      <div className="chips jobs-filter">
         {(['mine', 'sent', 'history'] as Filter[]).map((f) => (
-          <button key={f} className={`seg-btn hud ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>
-            {t.jobs[f]} <span className="seg-count">{counts[f]}</span>
+          <button key={f} aria-pressed={filter === f} className={`chip ${filter === f ? 'on' : ''}`} onClick={() => setFilter(f)}>
+            {t.jobs[f]} <span className="chip-count">{counts[f]}</span>
           </button>
         ))}
       </div>
 
-      {filter === 'mine' && (
-        <>
-          {groups.review.length > 0 && <><div className="section-title">{t.jobs.needsSignoff}</div><div className="col">{groups.review.map(card)}</div></>}
-          {groups.incoming.length > 0 && <><div className="section-title">{t.jobs.incoming}</div><div className="col">{groups.incoming.map(card)}</div></>}
-          <div className="section-title">{t.jobs.active}</div>
-          <div className="col">{groups.active.length ? groups.active.map(card) : <Empty text={t.jobs.emptyActive} />}</div>
+      {filter === 'mine' && (mineEmpty
+        ? <EmptyState icon="jobs" text={t.jobs.emptyActive} action={<button className="btn sm primary" onClick={() => openComposer()}><Icon name="plus" size={16} /> {t.nav.newMission}</button>} />
+        : <>
+          {groups.review.length > 0 && <><div className="section-title">{t.jobs.needsSignoff}</div><div className="col job-list">{groups.review.map(card)}</div></>}
+          {groups.incoming.length > 0 && <><div className="section-title">{t.jobs.incoming}</div><div className="col job-list">{groups.incoming.map(card)}</div></>}
+          {groups.active.length > 0 && <><div className="section-title">{t.jobs.active}</div><div className="col job-list">{groups.active.map(card)}</div></>}
         </>
       )}
-      {filter === 'sent' && (
-        <><div className="section-title">{t.jobs.waiting}</div>
-          <div className="col">{groups.sent.length ? groups.sent.map(card) : <Empty text={t.jobs.emptySent} />}</div></>
-      )}
-      {filter === 'history' && (
-        <><div className="section-title">{t.jobs.log}</div>
-          <div className="col">{groups.history.length ? groups.history.map(card) : <Empty text={t.jobs.emptyHistory} />}</div></>
-      )}
+      {filter === 'sent' && (groups.sent.length
+        ? <><div className="section-title">{t.jobs.waiting}</div><div className="col job-list">{groups.sent.map(card)}</div></>
+        : <EmptyState icon="send" text={t.jobs.emptySent} action={<button className="btn sm primary" onClick={() => openComposer()}><Icon name="plus" size={16} /> {t.nav.newMission}</button>} />)}
+      {filter === 'history' && (groups.history.length
+        ? <><div className="section-title">{t.jobs.log}</div><div className="col job-list">{groups.history.map(card)}</div></>
+        : <EmptyState icon="clock" text={t.jobs.emptyHistory} />)}
       </>}
     </div>
   );
-}
-
-function Empty({ text }: { text: string }) {
-  return <div className="card center dim hud" style={{ padding: 28 }}>{text}</div>;
 }
 
 export function JobCard({ m, uid, now, onClick }: { m: Mission; uid: string; now: number; onClick: () => void }) {
@@ -106,28 +94,34 @@ export function JobCard({ m, uid, now, onClick }: { m: Mission; uid: string; now
   const locked = isLocked(m, uid, now);
   const done = m.objectives.filter((o) => o.done).length;
   const closed = !['offered', 'active', 'review'].includes(m.status);
+  const status = t.jobs.status[m.status as keyof typeof t.jobs.status] ?? m.status;
   return (
     <button className={`job-row card ${closed ? 'closed' : ''} st-${m.status}`} style={{ ['--c' as string]: c.color }} onClick={onClick}>
-      <div className="job-row-stripe" />
-      <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div className="job-row-ico"><Icon name={locked ? 'lock' : c.icon} size={22} /></div>
-        <div className="grow">
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap', rowGap: 4 }}>
-            <span className="hud" style={{ fontSize: 12, color: c.color }}>{m.assignee === null ? t.jobs.coop : c.label}</span>
-            <span className={`status-tag hud st-${m.status}`}>{t.jobs.status[m.status as keyof typeof t.jobs.status] ?? m.status}</span>
+      {closed && m.proof_path
+        ? <Photo path={m.proof_path} className="job-row-ico job-thumb" />
+        : <span className="job-row-ico"><Icon name={locked ? 'lock' : c.icon} size={22} /></span>}
+      <span className="job-main">
+        <span className="job-top">
+          <span className="job-kicker hud">
+            <span className={`status-tag hud st-${m.status}`}>{status}</span>
             {m.is_secret && <span className="status-tag hud">{t.jobs.secret}</span>}
-          </div>
-          <div className="display ellipsis" style={{ fontSize: 20, margin: '4px 0 2px' }}>{locked ? t.jobs.classified : m.title}</div>
-          <div className="row hud dim" style={{ fontSize: 14, gap: 10, flexWrap: 'wrap' }}>
-            {!closed && <span><Icon name="clock" size={13} /> {timeLeftLabel(m.deadline, now)}</span>}
-            {m.place_name && !locked && <span><Icon name="pin" size={13} /> {m.place_name}</span>}
-            {m.objectives.length > 0 && !locked && <span><Icon name="check" size={13} /> {done}/{m.objectives.length}</span>}
-            <span style={{ color: 'var(--gold)' }}>+{m.xp_reward} XP</span>
-            <span className="cash">+{formatCash(m.cash_reward)}</span>
-          </div>
-        </div>
-        {!closed ? <Stars n={wantedStars(m, now)} size={11} label={t.jobs.urgency} /> : m.proof_path ? <Photo path={m.proof_path} className="job-thumb" /> : null}
-      </div>
+            <span className="job-cat">{m.assignee === null ? t.jobs.coop : c.label}</span>
+          </span>
+          {!closed && <Stars n={wantedStars(m, now)} size={11} label={t.jobs.urgency} />}
+        </span>
+        <span className="job-title display">{locked ? t.jobs.classified : m.title}</span>
+        <span className="job-bottom">
+          <span className="job-meta hud">
+            {!closed && <span className="job-meta-item"><Icon name="clock" size={13} /> {timeLeftLabel(m.deadline, now)}</span>}
+            {m.objectives.length > 0 && !locked && <span className="job-meta-item"><Icon name="check" size={13} /> {done}/{m.objectives.length}</span>}
+            {m.place_name && !locked && <span className="job-meta-item job-place"><Icon name="pin" size={13} /> <span className="job-place-name">{m.place_name}</span></span>}
+          </span>
+          <span className="job-reward">
+            <span className="job-xp hud">+{m.xp_reward} XP</span>
+            <GameCash n={m.cash_reward} sign="+" className="job-cash" />
+          </span>
+        </span>
+      </span>
     </button>
   );
 }

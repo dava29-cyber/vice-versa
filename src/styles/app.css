@@ -186,12 +186,6 @@
 .photo-preview .icon-btn { position: absolute; top: 8px; right: 8px; }
 
 /* ───────────── jobs ───────────── */
-.job-row { width: 100%; text-align: left; padding: 14px 14px 14px 18px; overflow: hidden; }
-.job-row-stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c); box-shadow: 0 0 14px var(--c); }
-.job-row-ico { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border-radius: 50%; }
-.job-row.closed { opacity: 0.78; }
-.job-row.st-failed .job-row-stripe, .job-row.st-declined .job-row-stripe, .job-row.st-cancelled .job-row-stripe { background: var(--mute); box-shadow: none; }
-.job-thumb { width: 54px; height: 54px; object-fit: cover; flex: none; border-radius: var(--r-sm); }
 .status-tag { font-size: 12px; padding: 2px 7px; background: rgb(var(--fg) / 0.08); color: var(--dim); }
 .status-tag.st-offered { background: rgba(255, 46, 136, 0.18); color: var(--pink); }
 .status-tag.st-review { background: rgba(255, 210, 63, 0.16); color: var(--gold); }
@@ -372,9 +366,7 @@
 .obj-box { border-radius: 50%; }
 .objective.done .obj-box { background: var(--green); }
 .photo-drop { border-radius: var(--r); }
-.job-row { padding-left: 16px; }
-.job-row-stripe { width: 4px; top: 16px; bottom: 16px; left: 0; border-radius: 0 4px 4px 0; }
-.job-row-ico, .shop-ico, .ach-ico { border-radius: 16px; }
+.shop-ico, .ach-ico { border-radius: 16px; }
 .status-tag { border-radius: 999px; padding: 2px 9px; }
 .cat-tile { border-radius: 18px; }
 .cat-tile.on { box-shadow: 0 8px 24px color-mix(in srgb, var(--c) 30%, transparent); }
@@ -1550,3 +1542,42 @@ button.today-row:active { background: var(--surface-press); }
   .month-top > .grow { flex-basis: 100%; }
   .month-side { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); text-align: left; }
 }
+
+/* ───── Jobs (Phase 2): one control, filter chips, quiet mission rows ───── */
+.jobs-filter { flex-wrap: nowrap; gap: var(--s-2); margin: 0 0 var(--s-1); }
+.jobs-filter .chip { flex: 0 1 auto; min-width: 0; padding: 8px 12px; letter-spacing: 0.04em; white-space: nowrap; }
+.chip-count { font-size: var(--t-label); opacity: 0.7; font-variant-numeric: tabular-nums; }
+.job-list { gap: var(--s-2); }
+/* glyph tile | three lines: status · category … urgency / title / when · objectives · where … reward */
+.job-row {
+  width: 100%; text-align: left; display: grid; grid-template-columns: 44px minmax(0, 1fr);
+  gap: var(--s-3); align-items: start; padding: var(--s-3); border-radius: var(--r-m);
+}
+.job-row-ico {
+  width: 44px; height: 44px; display: grid; place-items: center; color: var(--c);
+  background: color-mix(in srgb, var(--c) 16%, transparent); border-radius: var(--r-s);
+}
+.job-thumb { object-fit: cover; padding: 0; }
+.job-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.job-top, .job-bottom { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.job-top .stars { flex: none; margin-left: auto; }
+.job-kicker { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-2); flex: 1; min-width: 0; height: 20px; font-size: var(--t-label); color: var(--dim); white-space: nowrap; overflow: hidden; }
+.job-kicker .status-tag { flex: none; }
+.job-cat { flex: 1 1 0; min-width: 56px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.08em; text-transform: uppercase; }
+.job-title { font-size: var(--t-title); line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* items that do not fit wrap onto a hidden second line instead of being cut in half; the place shrinks with an ellipsis first */
+.job-meta {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s-3); flex: 1; min-width: 0;
+  height: 20px; line-height: 20px; overflow: hidden; font-size: var(--t-meta); color: var(--dim); white-space: nowrap;
+}
+.job-meta-item { display: inline-flex; align-items: center; gap: var(--s-1); flex: none; height: 20px; }
+.job-meta-item svg { flex: none; }
+.job-place { flex: 1 1 0; min-width: 72px; }
+.job-place-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.job-reward { display: flex; align-items: baseline; gap: var(--s-2); flex: none; }
+.job-cash { font-size: var(--t-body); font-variant-numeric: tabular-nums; }
+.job-xp { font-size: var(--t-label); color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) { .job-xp { display: none; } }
+.job-row.closed { opacity: 0.78; }
+.job-row.st-failed .job-row-ico, .job-row.st-declined .job-row-ico, .job-row.st-cancelled .job-row-ico { color: var(--mute); background: rgb(var(--fg) / 0.06); }
+.jobs .empty-state { padding-top: var(--s-6); }

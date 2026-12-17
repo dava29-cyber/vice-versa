@@ -170,7 +170,7 @@ export function Composer() {
           <div className="row diff-row">
             {[1, 2, 3, 4, 5].map((d) => (
               <button key={d} onClick={() => { sfx.tap(); setDifficulty(d); }} aria-label={plural(t.composer.stars, d)}>
-                <Star size={30} strokeWidth={2.4} color={d <= difficulty ? c.color : 'rgba(255,255,255,.22)'} fill={d <= difficulty ? c.color : 'transparent'} />
+                <Star size={30} strokeWidth={2.4} className={d <= difficulty ? undefined : 'star-off'} color={d <= difficulty ? c.color : 'currentColor'} fill={d <= difficulty ? c.color : 'transparent'} />
               </button>
             ))}
           </div>
