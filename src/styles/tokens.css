@@ -43,6 +43,9 @@
   --coin-edge: #c98a1a;
   --money-in: #6ff2b2;
   --money-out: #ff7a8a;
+  /* the Bank's own pair: blue = made and saved, red = spent (the charts use them too); -ink is for text */
+  --made: #2fa8d0; --made-ink: #7fd6f2; --made-strong: #17789b;
+  --spent: #ef6d6d; --spent-ink: #ff8f8f; --spent-strong: #c43c4c;
   /* chat */
   --bubble-out: #b8457f;
   --bubble-out-top: #c95590;
@@ -61,6 +64,8 @@
   --coin-edge: #b07a12;
   --money-in: #12805a;
   --money-out: #c42c45;
+  --made-ink: #0a6585;
+  --spent-ink: #b3263d;
   --bubble-out: #f9d6e7;
   --bubble-out-top: #fbe2ee;
   --bubble-out-text: #3b0f2a;

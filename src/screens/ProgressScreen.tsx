@@ -69,16 +69,16 @@ export function ProgressScreen() {
       <div className="level-hero card rise">
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <div className="grow">
-            <div className="hud dim" style={{ fontSize: 13 }}>{t.progress.rank}</div>
+            <div className="hud dim" style={{ fontSize: 14 }}>{t.progress.rank}</div>
             <div className="display sunset-text" style={{ fontSize: 40 }}>{rankTitle(lv.level)}</div>
           </div>
           <div className="level-num">
             <div className="hud dim" style={{ fontSize: 12 }}>{t.progress.level}</div>
-            <div className="display" style={{ fontSize: 64 }}>{lv.level}</div>
+            <div className="display" style={{ fontSize: 56 }}>{lv.level}</div>
           </div>
         </div>
         <XpBar progress={lv.progress} height={10} />
-        <div className="row hud dim" style={{ fontSize: 13, justifyContent: 'space-between', marginTop: 6 }}>
+        <div className="row hud dim" style={{ fontSize: 14, justifyContent: 'space-between', marginTop: 6 }}>
           <span>{totals.xp} XP</span><span>{fill(t.progress.toLevel, { xp: lv.next - totals.xp, n: lv.level + 1 })}</span>
         </div>
       </div>
@@ -90,10 +90,10 @@ export function ProgressScreen() {
             {[{ p: me, x: totals }, { p: partner, x: pt }].map(({ p, x }) => (
               <div key={p.id} className="h2h-side">
                 <Avatar p={p} size={56} level={x.level.level} />
-                <div className="hud" style={{ fontSize: 18 }}>{p.name}</div>
-                <div className="display" style={{ fontSize: 30, color: p.color }}>{x.xp}</div>
+                <div className="hud" style={{ fontSize: 20 }}>{p.name}</div>
+                <div className="display" style={{ fontSize: 28, color: p.color }}>{x.xp}</div>
                 <div className="hud dim" style={{ fontSize: 12 }}>XP</div>
-                <div className="hud dim" style={{ fontSize: 13 }}>{fill(t.progress.doneCash, { n: x.completed, cash: formatCash(x.cash) })}</div>
+                <div className="hud dim" style={{ fontSize: 14 }}>{fill(t.progress.doneCash, { n: x.completed, cash: formatCash(x.cash) })}</div>
               </div>
             ))}
             <div className="h2h-bar">
@@ -113,13 +113,13 @@ export function ProgressScreen() {
               <div className="grow">
                 <div className="display" style={{ fontSize: 20 }}>{c.title}</div>
                 <div className="dim" style={{ fontSize: 14 }}>{c.desc}</div>
-                <div className="hud" style={{ fontSize: 13, marginTop: 4 }}><span style={{ color: 'var(--gold)' }}>+{c.xp} XP</span> <span className="cash">+{formatCash(c.cash)}</span></div>
+                <div className="hud" style={{ fontSize: 14, marginTop: 4 }}><span style={{ color: 'var(--gold)' }}>+{c.xp} XP</span> <span className="cash">+{formatCash(c.cash)}</span></div>
               </div>
               {done ? <span className="daily-check"><Icon name="check" size={22} /></span> : <button className="btn sm good" onClick={() => completeDaily(c.key, c.xp, c.cash)}>{t.common.done}</button>}
             </div>
           );
         })}
-        {partner && <div className="hud dim center" style={{ fontSize: 13 }}>{fill(t.progress.partnerToday, { name: partner.name, n: partnerToday })}</div>}
+        {partner && <div className="hud dim center" style={{ fontSize: 14 }}>{fill(t.progress.partnerToday, { name: partner.name, n: partnerToday })}</div>}
       </div>
 
       <div className="section-title">{t.progress.career}</div>
@@ -211,7 +211,7 @@ function GiftSheet({ a, recipient, recipientName, onClose }: { a: Achievement; r
             <input className="input" maxLength={80} placeholder={t.progress.giftPh} value={text} onChange={(e) => setText(e.target.value)} /></div>
           <div className="toggle-row" onClick={() => setSurprise(!surprise)}>
             <Icon name="eye" />
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.progress.keepSurprise}</div><div className="dim" style={{ fontSize: 13 }}>{fill(t.progress.surpriseHint, { name: recipientName })}</div></div>
+            <div className="grow"><div style={{ fontWeight: 600 }}>{t.progress.keepSurprise}</div><div className="dim" style={{ fontSize: 14 }}>{fill(t.progress.surpriseHint, { name: recipientName })}</div></div>
             <span className={`toggle ${surprise ? 'on' : ''}`} />
           </div>
           <button className="btn primary block" disabled={!text.trim() || busy} onClick={save}>{existing ? t.progress.saveGift : t.progress.promiseGift}</button>
@@ -225,7 +225,7 @@ function GiftSheet({ a, recipient, recipientName, onClose }: { a: Achievement; r
 function Stat({ label, value, accent }: { label: string; value: string | number; accent?: string }) {
   return (
     <div className="stat card">
-      <div className="display" style={{ fontSize: 30, color: accent }}>{value}</div>
+      <div className="display" style={{ fontSize: 28, color: accent }}>{value}</div>
       <div className="hud dim" style={{ fontSize: 12 }}>{label}</div>
     </div>
   );

@@ -292,7 +292,7 @@ export function TaskSheet({ task, onClose, day: day0, goalId }: { task: Task | n
         {day && (
           <button className="toggle-row" style={{ marginTop: 12, width: '100%', textAlign: 'left' }} role="switch" aria-checked={remind} onClick={() => setRemind(!remind)}>
             <Icon name="bell" />
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.planner.remind}</div><div className="dim" style={{ fontSize: 13 }}>{t.planner.remindHint}</div></div>
+            <div className="grow"><div style={{ fontWeight: 600 }}>{t.planner.remind}</div><div className="dim" style={{ fontSize: 14 }}>{t.planner.remindHint}</div></div>
             <span className={`toggle ${remind ? 'on' : ''}`} />
           </button>
         )}
@@ -308,7 +308,7 @@ export function TaskSheet({ task, onClose, day: day0, goalId }: { task: Task | n
         {task && state === 'open' && (
           <button className="card make-mission" onClick={makeMission} disabled={!valid}>
             <Icon name="target" />
-            <div className="grow" style={{ textAlign: 'left' }}><div className="hud">{t.planner.makeMission}</div><div className="dim" style={{ fontSize: 13 }}>{t.planner.makeMissionHint}</div></div>
+            <div className="grow" style={{ textAlign: 'left' }}><div className="hud">{t.planner.makeMission}</div><div className="dim" style={{ fontSize: 14 }}>{t.planner.makeMissionHint}</div></div>
             <Icon name="chevron" />
           </button>
         )}

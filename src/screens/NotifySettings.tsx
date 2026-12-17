@@ -31,7 +31,7 @@ export function NotifyBody({ page }: { page?: boolean }) {
   const cats = CATEGORIES;
   return (
       <div className={`${page ? 'page-body' : 'sheet-body'} notify-settings`}>
-        {!page && <div className="display" style={{ fontSize: 30 }}>{t.activity.set.title}</div>}
+        {!page && <div className="display" style={{ fontSize: 28 }}>{t.activity.set.title}</div>}
         <p className="dim" style={{ margin: '4px 0 14px' }}>{t.activity.set.intro}</p>
         {p && (
           <>
@@ -53,7 +53,7 @@ export function NotifyBody({ page }: { page?: boolean }) {
             <button className="toggle-row notify-quiet" role="switch" aria-checked={p.quiet} onClick={() => save({ ...p, quiet: !p.quiet })}>
               <Icon name="moon" />
               <div className="grow"><div style={{ fontWeight: 600 }}>{t.activity.set.quiet}</div>
-                <div className="dim" style={{ fontSize: 13 }}>{fill(t.activity.set.quietHint, { from: hh(p.quiet_from), to: hh(p.quiet_to) })}</div></div>
+                <div className="dim" style={{ fontSize: 14 }}>{fill(t.activity.set.quietHint, { from: hh(p.quiet_from), to: hh(p.quiet_to) })}</div></div>
               <span className={`toggle ${p.quiet ? 'on' : ''}`} />
             </button>
             {p.quiet && (
@@ -71,7 +71,7 @@ export function NotifyBody({ page }: { page?: boolean }) {
                 <button className="toggle-row notify-important" style={{ marginTop: 8 }} role="switch" aria-checked={p.quiet_important} onClick={() => save({ ...p, quiet_important: !p.quiet_important })}>
                   <Icon name="alert" />
                   <div className="grow"><div style={{ fontWeight: 600 }}>{t.activity.set.quietImportant}</div>
-                    <div className="dim" style={{ fontSize: 13 }}>{t.activity.set.quietImportantHint}</div></div>
+                    <div className="dim" style={{ fontSize: 14 }}>{t.activity.set.quietImportantHint}</div></div>
                   <span className={`toggle ${p.quiet_important ? 'on' : ''}`} />
                 </button>
               </>
@@ -83,7 +83,7 @@ export function NotifyBody({ page }: { page?: boolean }) {
                 <button key={v} className={`card level-card preview-card ${p.preview === v ? 'on' : ''}`} data-preview={v} role="radio" aria-checked={p.preview === v} onClick={() => save({ ...p, preview: v })}>
                   <Icon name={PREVIEW_ICON[v]} />
                   <div className="grow"><div style={{ fontWeight: 600 }}>{t.activity.set.preview[v]}</div>
-                    <div className="dim" style={{ fontSize: 13 }}>{t.activity.set.preview[`${v}Hint` as const]}</div></div>
+                    <div className="dim" style={{ fontSize: 14 }}>{t.activity.set.preview[`${v}Hint` as const]}</div></div>
                   {p.preview === v && <Icon name="check" />}
                 </button>
               ))}

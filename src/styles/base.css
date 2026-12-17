@@ -163,8 +163,8 @@ img { display: block; max-width: 100%; }
 .btn:disabled { opacity: 0.4; pointer-events: none; }
 .btn.primary { background: var(--sunset); color: #2a0c25; box-shadow: var(--glow); }
 .btn.good { background: var(--green); color: #05301a; box-shadow: 0 8px 24px rgba(111, 242, 178, 0.3); }
-.btn.made { background: #2fa8d0; color: #fff; box-shadow: 0 8px 24px rgba(47, 168, 208, 0.35); }
-.btn.spent { background: #ef6d6d; color: #fff; box-shadow: 0 8px 24px rgba(239, 109, 109, 0.35); }
+.btn.made, .btn.saved { background: var(--made-strong); color: #fff; box-shadow: 0 8px 24px rgba(47, 168, 208, 0.3); }
+.btn.spent { background: var(--spent-strong); color: #fff; box-shadow: 0 8px 24px rgba(239, 109, 109, 0.3); }
 .btn.bad { background: rgba(255, 122, 138, 0.16); color: var(--red); }
 .btn.ghost { background: transparent; border: 1px solid var(--line-2); }
 .btn.block { width: 100%; }
@@ -213,7 +213,7 @@ textarea.input { min-height: 96px; resize: none; line-height: 1.45; }
     var(--bg);
 }
 .screen-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.screen-header h1 { margin: 0; font-size: clamp(34px, 11vw, 44px); min-width: 0; }
+.screen-header h1 { margin: 0; font-size: var(--t-screen); line-height: 1; min-width: 0; }
 .screen-header > .btn { flex: none; }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

@@ -117,8 +117,8 @@ export function JobCard({ m, uid, now, onClick }: { m: Mission; uid: string; now
             <span className={`status-tag hud st-${m.status}`}>{t.jobs.status[m.status as keyof typeof t.jobs.status] ?? m.status}</span>
             {m.is_secret && <span className="status-tag hud">{t.jobs.secret}</span>}
           </div>
-          <div className="display ellipsis" style={{ fontSize: 24, margin: '4px 0 2px' }}>{locked ? t.jobs.classified : m.title}</div>
-          <div className="row hud dim" style={{ fontSize: 13, gap: 10, flexWrap: 'wrap' }}>
+          <div className="display ellipsis" style={{ fontSize: 20, margin: '4px 0 2px' }}>{locked ? t.jobs.classified : m.title}</div>
+          <div className="row hud dim" style={{ fontSize: 14, gap: 10, flexWrap: 'wrap' }}>
             {!closed && <span><Icon name="clock" size={13} /> {timeLeftLabel(m.deadline, now)}</span>}
             {m.place_name && !locked && <span><Icon name="pin" size={13} /> {m.place_name}</span>}
             {m.objectives.length > 0 && !locked && <span><Icon name="check" size={13} /> {done}/{m.objectives.length}</span>}

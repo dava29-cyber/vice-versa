@@ -34,7 +34,7 @@ export function PrivacyBody({ page }: { page?: boolean }) {
 
   return (
       <div className={`${page ? 'page-body' : 'sheet-body'} privacy`}>
-        {!page && <div className="display" style={{ fontSize: 30 }}>{t.privacy.title}</div>}
+        {!page && <div className="display" style={{ fontSize: 28 }}>{t.privacy.title}</div>}
         <p className="dim" style={{ marginTop: 4 }}>{t.privacy.intro}</p>
 
         <div className="section-title">{t.privacy.whereTitle}</div>
@@ -48,7 +48,7 @@ export function PrivacyBody({ page }: { page?: boolean }) {
           <Icon name="clock" />
           <div className="grow">
             <div style={{ fontWeight: 600 }}>{me.time_zone ?? deviceTimeZone() ?? '—'}</div>
-            <div className="dim" style={{ fontSize: 13 }}>{t.privacy.clockHint}</div>
+            <div className="dim" style={{ fontSize: 14 }}>{t.privacy.clockHint}</div>
           </div>
         </div>
 
@@ -100,14 +100,14 @@ function CityPicker() {
           <Icon name="pin" />
           <div className="grow" style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600 }}>{me.city || t.privacy.cityNone}</div>
-            <div className="dim" style={{ fontSize: 13 }}>{t.privacy.cityHint}</div>
+            <div className="dim" style={{ fontSize: 14 }}>{t.privacy.cityHint}</div>
           </div>
           {me.city && (
             <button className="btn sm ghost" onClick={() => void s.run(() => backend.updateProfile({ city: '', city_lat: null, city_lng: null }), t.privacy.saved)}>{t.privacy.cityClear}</button>
           )}
         </div>
         <input className="input" value={q} placeholder={t.privacy.cityPh} aria-label={t.privacy.cityPh} onChange={(e) => setQ(e.target.value)} />
-        {busy && <div className="mute" style={{ fontSize: 13 }}>{t.privacy.searching}</div>}
+        {busy && <div className="mute" style={{ fontSize: 14 }}>{t.privacy.searching}</div>}
         {results.map((r, i) => (
           <button key={i} className="city-result" onClick={() => void choose(r)}>
             <span style={{ fontWeight: 600 }}>{r.name}</span>
@@ -196,7 +196,7 @@ export function LeaveCard({ startOpen }: { startOpen?: boolean } = {}) {
   }
   return (
     <div className="card leave-card col" style={{ gap: 10 }}>
-      <div className="display" style={{ fontSize: 22 }}>{t.privacy.deleteTitle}</div>
+      <div className="display" style={{ fontSize: 20 }}>{t.privacy.deleteTitle}</div>
       {partner && (<>
         <div className="section-title" style={{ margin: 0 }}>{fill(t.privacy.deleteChoice, { name })}</div>
         <div className="col" role="radiogroup" aria-label={fill(t.privacy.deleteChoice, { name })} style={{ gap: 8 }}>
@@ -217,7 +217,7 @@ export function LeaveCard({ startOpen }: { startOpen?: boolean } = {}) {
         <label htmlFor="leave-type">{t.privacy.deleteType}</label>
         <input id="leave-type" className="input" placeholder="DELETE" maxLength={12} autoCapitalize="characters" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
-      {partner && keep === null && typed.trim() && <div className="mute" style={{ fontSize: 13 }}>{t.privacy.deletePick}</div>}
+      {partner && keep === null && typed.trim() && <div className="mute" style={{ fontSize: 14 }}>{t.privacy.deletePick}</div>}
       {demo ? <p className="mute privacy-note" style={{ margin: 0 }}>{t.privacy.deleteDemoFinal}</p> : null}
       <div className="sheet-actions" style={{ marginTop: 0 }}>
         <button className="btn ghost" onClick={() => { setOpen(false); setKeep(null); setTyped(''); }}>{t.common.cancel}</button>

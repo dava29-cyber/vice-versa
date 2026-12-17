@@ -407,7 +407,7 @@ function PickOverlay({ map }: { map: React.RefObject<maplibregl.Map | null> }) {
                 map.current?.flyTo({ center: [r.lng, r.lat], zoom: 16 });
               }}>
                 <div style={{ fontWeight: 600 }}>{r.name}</div>
-                <div className="dim" style={{ fontSize: 13 }}>{r.detail}</div>
+                <div className="dim" style={{ fontSize: 14 }}>{r.detail}</div>
               </button>
             ))}
           </div>
@@ -415,7 +415,7 @@ function PickOverlay({ map }: { map: React.RefObject<maplibregl.Map | null> }) {
       </div>
       <div className="pick-cross"><Icon name="target" size={44} /></div>
       <div className="pick-bottom">
-        <div className="hud dim center" style={{ fontSize: 13, marginBottom: 10 }}>{tr().map.dragHint}</div>
+        <div className="hud dim center" style={{ fontSize: 14, marginBottom: 10 }}>{tr().map.dragHint}</div>
         <div className="row">
           {position && (
             <button className="btn ghost" onClick={() => map.current?.flyTo({ center: [position.lng, position.lat], zoom: 16 })}>

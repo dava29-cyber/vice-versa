@@ -133,12 +133,16 @@ export function MonthsCompared({ world, month, view }: { world: World; month: st
   const t = useT();
   const series = useMemo(() => monthSeries(world, month, view, 6), [world, month, view]);
   const changes = useMemo(() => categoryChange(world, month, view).slice(0, 5), [world, month, view]);
+  const [open, setOpen] = useState(false);
   if (!series.some((m) => m.made || m.spent)) return null;
   const max = Math.max(1, ...series.flatMap((m) => [m.made, m.spent]));
   return (
     <>
-      <div className="section-title">{t.finance.compare}</div>
-      <div className="card compare-card">
+      <button className="repeat-toggle compare-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="hud">{t.finance.compare}</span>
+        <Icon name="chevron" size={16} className="repeat-chev" />
+      </button>
+      {open && <div className="card compare-card">
         <div className="chart-head">
           <span />
           <span className="legend hud"><span className="dot" style={{ background: SAVED_COLOR }} />{t.finance.incomeLegend} <span className="dot" style={{ background: OVERSPENT_COLOR, marginLeft: 10 }} />{t.finance.spentLegend}</span>
@@ -177,7 +181,7 @@ export function MonthsCompared({ world, month, view }: { world: World; month: st
             </div>
           </>
         )}
-      </div>
+      </div>}
     </>
   );
 }

@@ -243,7 +243,7 @@ function EditSheet({ goal, world, uid, onClose }: { goal: FutureGoal | null; wor
     <button key={key} role="radio" aria-checked={on} className={`level-card card ${on ? 'on' : ''}`} onClick={pick}>
       <div className="grow" style={{ textAlign: 'left', minWidth: 0 }}>
         <div className="hud" style={{ fontSize: 14 }}>{head}</div>
-        <div className="dim" style={{ fontSize: 13 }}>{hint}</div>
+        <div className="dim" style={{ fontSize: 14 }}>{hint}</div>
       </div>
       <span className={`radio ${on ? 'on' : ''}`} />
     </button>
@@ -286,7 +286,7 @@ function EditSheet({ goal, world, uid, onClose }: { goal: FutureGoal | null; wor
               <input className="input" inputMode="decimal" placeholder="10000" value={target} onChange={(e) => setTarget(amountInput(e.target.value))} />
             </div>
           )}
-          <div className="mute hud" style={{ fontSize: 11, marginTop: 6 }}>{t.future.moneyShared}</div>
+          <div className="mute hud" style={{ fontSize: 12, marginTop: 6 }}>{t.future.moneyShared}</div>
         </div>
         {goal ? (
           <div className="sheet-actions">

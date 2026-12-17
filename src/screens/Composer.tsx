@@ -122,7 +122,7 @@ export function Composer() {
         <button className="icon-btn" onClick={s.closeComposer} aria-label={t.common.close}><Icon name="x" /></button>
         <div className="grow center">
           <div className="hud dim" style={{ fontSize: 12 }}>{coop ? t.composer.forBoth : fill(t.composer.forPartner, { name: partner?.name ?? t.common.partner })}</div>
-          <div className="display" style={{ fontSize: 26 }}>{t.composer.title}</div>
+          <div className="display" style={{ fontSize: 28 }}>{t.composer.title}</div>
         </div>
         <button className="icon-btn" onClick={surprise} aria-label={t.composer.surprise}><Icon name="dice" /></button>
       </div>
@@ -174,7 +174,7 @@ export function Composer() {
               </button>
             ))}
           </div>
-          <div className="row hud" style={{ gap: 14, fontSize: 15 }}>
+          <div className="row hud" style={{ gap: 14, fontSize: 16 }}>
             <span style={{ color: 'var(--gold)' }}>+{r.xp} XP</span>
             <span className="cash">+{formatCash(r.cash)}</span>
             <span className="dim">{coop ? t.composer.each : fill(t.composer.forName, { name: partner?.name ?? t.common.partner })}</span>
@@ -227,7 +227,7 @@ export function Composer() {
             </div>
           )}
           {loc && (
-            <div className="row hud dim" style={{ fontSize: 13 }}>
+            <div className="row hud dim" style={{ fontSize: 14 }}>
               {t.composer.arrivalZone}
               {[75, 150, 400].map((x) => <button key={x} className={`chip ${radius === x ? 'on' : ''}`} onClick={() => setRadius(x)}>{fill(t.composer.meters, { n: x })}</button>)}
             </div>
@@ -237,11 +237,11 @@ export function Composer() {
         <div className="field">
           <label>{t.composer.rules}</label>
           <div className="toggle-row" onClick={() => setProof(!proof)}>
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.composer.proof}</div><div className="dim" style={{ fontSize: 13 }}>{t.composer.proofHint}</div></div>
+            <div className="grow"><div style={{ fontWeight: 600 }}>{t.composer.proof}</div><div className="dim" style={{ fontSize: 14 }}>{t.composer.proofHint}</div></div>
             <span className={`toggle ${proof ? 'on' : ''}`} />
           </div>
           <div className="toggle-row" onClick={() => setSecret(!secret)}>
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.composer.secret}</div><div className="dim" style={{ fontSize: 13 }}>{t.composer.secretHint}</div></div>
+            <div className="grow"><div style={{ fontWeight: 600 }}>{t.composer.secret}</div><div className="dim" style={{ fontSize: 14 }}>{t.composer.secretHint}</div></div>
             <span className={`toggle ${secret ? 'on' : ''}`} />
           </div>
           {secret && (

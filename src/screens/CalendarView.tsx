@@ -111,7 +111,7 @@ function Row({ it, onOpen }: { it: CalItem; onOpen: () => void }) {
     return (
       <div className="card cal-row ann">
         <span className="cal-time hud"><Icon name="star" size={16} /></span>
-        <div className="grow"><div style={{ fontWeight: 600 }}>{plural(t.calendar.together, it.years)}</div><div className="dim" style={{ fontSize: 13 }}>{t.calendar.anniversary}</div></div>
+        <div className="grow"><div style={{ fontWeight: 600 }}>{plural(t.calendar.together, it.years)}</div><div className="dim" style={{ fontSize: 14 }}>{t.calendar.anniversary}</div></div>
       </div>
     );
   }
@@ -120,7 +120,7 @@ function Row({ it, onOpen }: { it: CalItem; onOpen: () => void }) {
     return (
       <button className="card cal-row" style={{ ['--c' as string]: c?.color }} onClick={onOpen}>
         <span className="cal-time hud">{fmtClock(it.time)}</span>
-        <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{it.mission.title}</div><div className="dim" style={{ fontSize: 13 }}>{t.calendar.deadline}</div></div>
+        <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{it.mission.title}</div><div className="dim" style={{ fontSize: 14 }}>{t.calendar.deadline}</div></div>
         <Icon name="chevron" />
       </button>
     );
@@ -131,7 +131,7 @@ function Row({ it, onOpen }: { it: CalItem; onOpen: () => void }) {
     return (
       <button className="card cal-row todo" onClick={onOpen}>
         <span className="cal-time hud">{it.time ? fmtClock(it.time) : <Icon name={x.repeat === 'none' ? 'circle' : 'repeat'} size={16} />}</span>
-        <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{x.title}</div><div className="dim ellipsis" style={{ fontSize: 13 }}>{sub || t.planner.todo}</div></div>
+        <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{x.title}</div><div className="dim ellipsis" style={{ fontSize: 14 }}>{sub || t.planner.todo}</div></div>
         <Icon name="chevron" />
       </button>
     );
@@ -141,7 +141,7 @@ function Row({ it, onOpen }: { it: CalItem; onOpen: () => void }) {
     return (
       <button className={`card cal-row bill ${b.kind}`} onClick={onOpen}>
         <span className="cal-time hud"><Icon name={b.kind === 'made' ? 'cash' : 'receipt'} size={16} /></span>
-        <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{b.name}</div><div className="dim" style={{ fontSize: 13 }}>{b.kind === 'made' ? t.planner.income : t.planner.bill} · ≈{formatMoney(b.amount)}</div></div>
+        <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{b.name}</div><div className="dim" style={{ fontSize: 14 }}>{b.kind === 'made' ? t.planner.income : t.planner.bill} · ≈{formatMoney(b.amount)}</div></div>
         <Icon name="chevron" />
       </button>
     );
@@ -153,7 +153,7 @@ function Row({ it, onOpen }: { it: CalItem; onOpen: () => void }) {
   return (
     <button className="card cal-row ev" onClick={onOpen} data-invite={e.invite ?? undefined}>
       <span className="cal-time hud">{e.at_time ? fmtClock(e.at_time) : t.calendar.allDay}</span>
-      <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{e.title}</div>{sub && <div className="dim ellipsis" style={{ fontSize: 13 }}>{sub}</div>}
+      <div className="grow" style={{ minWidth: 0 }}><div className="ellipsis" style={{ fontWeight: 600 }}>{e.title}</div>{sub && <div className="dim ellipsis" style={{ fontSize: 14 }}>{sub}</div>}
         {e.invite && (e.invitee === me?.id
           ? <div className={`invite-chip hud ${e.invite}`}>{e.invite === 'pending' ? fill(t.calendar.inviteFrom, { name: other }) : e.invite === 'yes' ? t.activity.answeredYes : t.activity.answeredNo}</div>
           : <InviteChip ev={e} name={other} />)}</div>
@@ -225,7 +225,7 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
             <div className="grow" style={{ fontWeight: 600 }}>{t.calendar.allDay}</div><span className={`toggle ${allDay ? 'on' : ''}`} />
           </div>
           <div className="toggle-row" onClick={() => setYearly(!yearly)}>
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.calendar.everyYear}</div><div className="dim" style={{ fontSize: 13 }}>{t.calendar.yearlyHint}</div></div><span className={`toggle ${yearly ? 'on' : ''}`} />
+            <div className="grow"><div style={{ fontWeight: 600 }}>{t.calendar.everyYear}</div><div className="dim" style={{ fontSize: 14 }}>{t.calendar.yearlyHint}</div></div><span className={`toggle ${yearly ? 'on' : ''}`} />
           </div>
           {world.places.length > 0 && (
             <div className="field"><label>{t.calendar.where}</label>
@@ -239,7 +239,7 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
             <textarea className="input" rows={2} maxLength={300} placeholder={t.common.optional} value={note} onChange={(e) => setNote(e.target.value)} /></div>
           {!event && partner && (
             <div className="toggle-row invite-toggle" onClick={() => setInvite(!invite)}>
-              <div className="grow"><div style={{ fontWeight: 600 }}>{fill(t.calendar.invite, { name: partner.name })}</div><div className="dim" style={{ fontSize: 13 }}>{fill(t.calendar.inviteHint, { name: partner.name })}</div></div><span className={`toggle ${invite ? 'on' : ''}`} />
+              <div className="grow"><div style={{ fontWeight: 600 }}>{fill(t.calendar.invite, { name: partner.name })}</div><div className="dim" style={{ fontSize: 14 }}>{fill(t.calendar.inviteHint, { name: partner.name })}</div></div><span className={`toggle ${invite ? 'on' : ''}`} />
             </div>
           )}
           {live?.invite && live.invitee === s.me?.id && (
@@ -251,7 +251,7 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
           {live?.invite && live.invitee !== s.me?.id && (
             <div className={`card invite-box ${live.invite}`}>
               <InviteChip ev={live} name={inviteeName} />
-              {live.invite !== 'pending' && live.invite_note && <div className="dim invite-note" style={{ fontSize: 13, fontStyle: 'italic' }}>{live.invite_note}</div>}
+              {live.invite !== 'pending' && live.invite_note && <div className="dim invite-note" style={{ fontSize: 14, fontStyle: 'italic' }}>{live.invite_note}</div>}
               {live.invite === 'pending' && live.created_by === s.me?.id && (
                 <button className="btn sm ghost invite-cancel" onClick={() => void cancelInvite()}>{t.calendar.inviteCancel}</button>
               )}

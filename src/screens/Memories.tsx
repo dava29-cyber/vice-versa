@@ -108,7 +108,7 @@ function ListView({ items, world, tab, filter, place, onTab, onFilter, onPlace, 
   return (
     <>
       <div className="row decide-head-row">
-        <div className="display" style={{ fontSize: 30 }}>{t.memories.title}</div>
+        <div className="display" style={{ fontSize: 28 }}>{t.memories.title}</div>
         <button className="btn sm primary" onClick={onNew}><Icon name="plus" size={15} /> {t.memories.add}</button>
       </div>
       <div className="seg mem-tabs" role="tablist">
@@ -266,7 +266,7 @@ function Lightbox({ photos, i, title, world, onClose }: { photos: string[]; i: n
     <div className="lightbox mem-lightbox" onClick={onClose}>
       <Photo path={p} />
       <div className="lightbox-cap" onClick={(e) => e.stopPropagation()}>
-        {title && <div className="display" style={{ fontSize: 22 }}>{title}</div>}
+        {title && <div className="display" style={{ fontSize: 20 }}>{title}</div>}
         <div className="row mem-lb-nav">
           {photos.length > 1 && <button className="icon-btn" aria-label="←" disabled={at === 0} onClick={() => setAt(at - 1)}><Icon name="chevron" className="flip" /></button>}
           {photos.length > 1 && <span className="hud dim">{fill(t.memories.photoOf, { i: at + 1, n: photos.length })}</span>}

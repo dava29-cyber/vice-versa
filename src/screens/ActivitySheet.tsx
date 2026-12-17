@@ -99,7 +99,7 @@ export function ActivitySheet() {
     <Sheet tall onClose={() => s.openActivity(false)}>
       <div className="sheet-body activity">
         <div className="row act-head">
-          <div className="display grow" style={{ fontSize: 30 }}>{t.activity.title}</div>
+          <div className="display grow" style={{ fontSize: 28 }}>{t.activity.title}</div>
           <button className="icon-btn act-settings" aria-label={t.activity.settings} onClick={() => setSettings(true)}><Icon name="settings" /></button>
         </div>
         {lines.some((a) => !a.read_at) && <button className="btn ghost sm act-mark" onClick={markAll}>{t.activity.markAll}</button>}

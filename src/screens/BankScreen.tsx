@@ -29,6 +29,7 @@ export { SAVED_COLOR, OVERSPENT_COLOR } from './bank/common';
 import { SAVED_COLOR, OVERSPENT_COLOR } from './bank/common';
 import { Bell } from '../components/Bell';
 import { ChatButton } from '../components/ChatButton';
+import { Group, ScreenHeader } from '../components/ui';
 
 type BankTab = 'day' | 'month' | 'bills' | 'goals';
 const BANK_TABS: BankTab[] = ['day', 'month', 'bills', 'goals'];
@@ -80,17 +81,7 @@ export function BankScreen() {
 
   return (
     <div className="screen">
-      <div className="screen-header">
-        <div>
-          <div className="hud dim" style={{ fontSize: 13 }}>{t.bank.realLife}</div>
-          <h1 className="display">{t.bank.title}</h1>
-        </div>
-        <div className="head-actions">
-          <div className="hud dim ellipsis" style={{ fontSize: 13, textAlign: 'right', maxWidth: 110 }}>{world.crew.name}</div>
-          <ChatButton />
-          <Bell />
-        </div>
-      </div>
+      <ScreenHeader title={t.bank.title} eyebrow={t.bank.realLife} actions={<><ChatButton /><Bell /></>} />
 
       <div className="seg bank-tabs" role="tablist" aria-label={t.finance.tabsAria}>
         {BANK_TABS.map((k) => (
@@ -104,8 +95,8 @@ export function BankScreen() {
         <div className="day-nav">
           <button className="icon-btn" aria-label={t.bank.prevDay} onClick={() => setDay(shiftDay(day, -1))}><Icon name="chevron" style={{ transform: 'rotate(180deg)' }} /></button>
           <div className="grow center">
-            <div className="display" style={{ fontSize: 26 }}>{prettyDay(day, today)}</div>
-            {day !== today && <button className="hud dim" style={{ fontSize: 12 }} onClick={() => setDay(today)}>{t.bank.backToday}</button>}
+            <div className="display day-title">{prettyDay(day, today)}</div>
+            {day !== today && <button className="hud dim day-back" onClick={() => setDay(today)}>{t.bank.backToday}</button>}
           </div>
           <button className="icon-btn" aria-label={t.bank.nextDay} disabled={day >= today} style={{ opacity: day >= today ? 0.3 : 1 }} onClick={() => setDay(shiftDay(day, 1))}><Icon name="chevron" /></button>
         </div>
@@ -127,45 +118,43 @@ export function BankScreen() {
             return (
               <div key={p.id} className="person-row">
                 <Avatar p={p} size={28} />
-                <span className="hud grow" style={{ fontSize: 15 }}>{p.id === uid ? fill(t.bank.meSuffix, { name: p.name }) : p.name}</span>
-                <span className="hud dim" style={{ fontSize: 14 }}>{t.bank.madeSmall} <b className="tnum">{formatMoney(pt.made)}</b></span>
-                <span className="hud dim" style={{ fontSize: 14 }}>{t.bank.spentSmall} <b className="tnum">{formatMoney(pt.spent)}</b></span>
+                <span className="hud grow person-name">{p.id === uid ? fill(t.bank.meSuffix, { name: p.name }) : p.name}</span>
+                <span className="hud dim person-amt">{t.bank.madeSmall} <b className="tnum">{formatMoney(pt.made)}</b></span>
+                <span className="hud dim person-amt">{t.bank.spentSmall} <b className="tnum">{formatMoney(pt.spent)}</b></span>
               </div>
             );
           })}
         </div>
 
-        <div className="row" style={{ marginTop: 14 }}>
+        <div className="row money-actions">
           <button className="btn made grow" onClick={() => { sfx.tap(); setAdding('made'); }}><Icon name="plus" size={18} /> {t.bank.iMade}</button>
           <button className="btn spent grow" onClick={() => { sfx.tap(); setAdding('spent'); }}><Icon name="cash" size={18} /> {t.bank.iSpent}</button>
         </div>
       </div>
 
       {dt.entries.length > 0 && (
-        <div className="col" style={{ gap: 6, marginTop: 10 }}>
+        <Group className="day-entries" footer={t.bank.tapOwn}>
           {dt.entries.map((e) => {
             const who = world.profiles.find((p) => p.id === e.user_id) ?? null;
             const mine = e.user_id === uid;
             return (
-              <button key={e.id} className="entry-row" disabled={!mine} aria-label={mine ? fill(t.bank.change, { what: e.note || categoryLabel(e.kind, e.category, world.categories) }) : undefined}
+              <button key={e.id} className="row-item entry-row" disabled={!mine} aria-label={mine ? fill(t.bank.change, { what: e.note || categoryLabel(e.kind, e.category, world.categories) }) : undefined}
                 onClick={() => { if (mine) { sfx.tap(); setEditing(e); } }}>
-                <Avatar p={who} size={26} />
-                <div className="grow" style={{ textAlign: 'left' }}>
-                  <div style={{ fontWeight: 600 }}>{e.note || categoryLabel(e.kind, e.category, world.categories)}</div>
-                  <div className="dim hud" style={{ fontSize: 12 }}>
+                <Avatar p={who} size={32} />
+                <span className="row-main">
+                  <span className="row-title">{e.note || categoryLabel(e.kind, e.category, world.categories)}</span>
+                  <span className="row-detail">
                     {categoryLabel(e.kind, e.category, world.categories)} · {who?.name}
-                    {scopeOf(e) === 'shared' && <span className="own-tag shared" style={{ marginLeft: 6 }}>{t.finance.sharedTag}</span>}
-                    {e.private && <Icon name="lock" size={12} style={{ marginLeft: 6, verticalAlign: -1 }} aria-label={t.finance.onlyMe} />}
-                    {e.recurring_id && <Icon name="repeat" size={12} style={{ marginLeft: 6, verticalAlign: -1 }} aria-label={t.finance.fromBill} />}
-                  </div>
-                </div>
+                    {scopeOf(e) === 'shared' && <span className="own-tag shared">{t.finance.sharedTag}</span>}
+                    {e.private && <Icon name="lock" size={12} className="entry-flag" aria-label={t.finance.onlyMe} />}
+                    {e.recurring_id && <Icon name="repeat" size={12} className="entry-flag" aria-label={t.finance.fromBill} />}
+                  </span>
+                </span>
                 <span className={`entry-amt tnum ${e.kind}`}>{e.kind === 'made' ? '+' : '−'}{formatMoney(e.amount)}</span>
-                {mine && <Icon name="edit" size={14} className="entry-edit" />}
               </button>
             );
           })}
-          <div className="mute hud center" style={{ fontSize: 11 }}>{t.bank.tapOwn}</div>
-        </div>
+        </Group>
       )}
 
       </>}
@@ -180,17 +169,17 @@ export function BankScreen() {
             <div className="label">{summary.saved >= 0 ? t.bank.leftMonth : t.bank.overMonth}</div>
             <div className="display money-hero">{formatMoney(Math.abs(summary.saved))}</div>
           </div>
-          <div style={{ textAlign: 'right' }}>
-            <div className="hud dim" style={{ fontSize: 13 }}>{t.bank.made} <b className="tnum">{formatMoney(summary.made)}</b></div>
-            <div className="hud dim" style={{ fontSize: 13 }}>{t.bank.spent} <b className="tnum">{formatMoney(summary.spent)}</b></div>
-            {summary.made > 0 && <div className="hud dim" style={{ fontSize: 13 }}>{t.bank.kept} <b>{Math.round(summary.savingsRate * 100)}%</b></div>}
+          <div className="month-side">
+            <div className="hud dim">{t.bank.made} <b className="tnum">{formatMoney(summary.made)}</b></div>
+            <div className="hud dim">{t.bank.spent} <b className="tnum">{formatMoney(summary.spent)}</b></div>
+            {summary.made > 0 && <div className="hud dim">{t.bank.kept} <b>{Math.round(summary.savingsRate * 100)}%</b></div>}
           </div>
         </div>
         {(flow.expectedIn > 0 || flow.expectedOut > 0) && (
           <div className="projection" aria-label={t.finance.projection}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span className="label">{t.finance.projection}</span>
-              <span className="hud dim" style={{ fontSize: 11 }}>{t.finance.notReal}</span>
+              <span className="hud dim proj-note">{t.finance.notReal}</span>
             </div>
             <div className="row hud proj-line"><span className="grow dim">{t.finance.expectedIn}</span><span className="tnum">+{formatMoney(flow.expectedIn)}</span></div>
             <div className="row hud proj-line"><span className="grow dim">{t.finance.expectedOut}</span><span className="tnum">−{formatMoney(flow.expectedOut)}</span></div>
@@ -200,9 +189,9 @@ export function BankScreen() {
         {view !== 'all' ? null : goal ? (
           <div style={{ marginTop: 12 }}>
             <XpBar progress={Math.max(0, summary.saved) / goal} height={8} color="linear-gradient(90deg,#2fa8d0,#7fe0ff)" />
-            <div className="row hud dim" style={{ fontSize: 12, justifyContent: 'space-between', marginTop: 6 }}>
+            <div className="row hud dim month-goal">
               <span>{summary.saved >= goal ? t.bank.goalReached : fill(t.bank.toGo, { amt: formatMoney(Math.max(0, goal - summary.saved)) })}</span>
-              <button className="hud" style={{ color: 'var(--text)' }} onClick={() => setGoalOpen(true)}>{fill(t.bank.goalBtn, { amt: formatMoney(goal) })}</button>
+              <button className="hud month-goal-btn" onClick={() => setGoalOpen(true)}>{fill(t.bank.goalBtn, { amt: formatMoney(goal) })}</button>
             </div>
           </div>
         ) : (
@@ -216,27 +205,22 @@ export function BankScreen() {
       <button className="btn sm ghost block cats-btn" style={{ marginTop: 12 }} onClick={() => setCatsOpen(true)}><Icon name="tag" size={15} /> {t.finance.manageCategories}</button>
 
       {past.length > 0 && (
-        <>
-          <div className="section-title">{t.bank.reports}</div>
-          <div className="col" style={{ gap: 8 }}>
-            {past.map((m) => {
-              const sm = monthSummary(world, m);
-              return (
-                <button key={m} className="card report-row" onClick={() => s.showMonthRecap(m)}>
-                  <Icon name="calendar" size={22} />
-                  <div className="grow" style={{ textAlign: 'left' }}>
-                    <div className="display" style={{ fontSize: 22 }}>{monthLabel(m)}</div>
-                    <div className="hud dim" style={{ fontSize: 12 }}>{fill(t.bank.reportLine, { made: formatMoney(sm.made), spent: formatMoney(sm.spent) })}</div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div className="label">{sm.saved >= 0 ? t.bank.leftOver : t.bank.over}</div>
-                    <div className="row hud" style={{ gap: 6, fontSize: 18 }}><span className="dot" style={{ background: sm.saved >= 0 ? SAVED_COLOR : OVERSPENT_COLOR }} /><span className="tnum">{formatMoney(Math.abs(sm.saved))}</span></div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </>
+        <Group label={t.bank.reports} className="reports">
+          {past.map((m) => {
+            const sm = monthSummary(world, m);
+            return (
+              <button key={m} className="row-item report-row" onClick={() => s.showMonthRecap(m)}>
+                <span className="row-ico" style={{ ['--c' as string]: sm.saved >= 0 ? SAVED_COLOR : OVERSPENT_COLOR }}><Icon name="calendar" size={18} /></span>
+                <span className="row-main">
+                  <span className="row-title">{monthLabel(m)}</span>
+                  <span className="row-detail">{sm.saved >= 0 ? t.bank.leftOver : t.bank.over}</span>
+                </span>
+                <span className={`tnum report-amt ${sm.saved >= 0 ? 'made' : 'spent'}`}>{formatMoney(Math.abs(sm.saved))}</span>
+                <Icon name="chevron" size={18} className="row-chev" />
+              </button>
+            );
+          })}
+        </Group>
       )}
       </>}
 
@@ -361,7 +345,7 @@ function AddMoney({ kind: initial, day: initialDay, entry, onClose }: { kind: Mo
         {scope === 'personal' && s.partner && (
           <button className="toggle-row only-me" style={{ marginTop: 10, width: '100%', textAlign: 'left' }} role="switch" aria-checked={onlyMe} onClick={() => setOnlyMe(!onlyMe)}>
             <Icon name="lock" />
-            <div className="grow"><div style={{ fontWeight: 600 }}>{t.finance.onlyMe}</div><div className="dim" style={{ fontSize: 13 }}>{fill(onlyMe ? t.finance.onlyMeOn : t.finance.onlyMeOff, { name: s.partner.name })}</div></div>
+            <div className="grow"><div style={{ fontWeight: 600 }}>{t.finance.onlyMe}</div><div className="dim" style={{ fontSize: 14 }}>{fill(onlyMe ? t.finance.onlyMeOn : t.finance.onlyMeOff, { name: s.partner.name })}</div></div>
             <span className={`toggle ${onlyMe ? 'on' : ''}`} />
           </button>
         )}
@@ -446,7 +430,7 @@ function SavingsCard({ world, uid, onUpdate, onEdit }: { world: World; uid: stri
         </div>
       )}
 
-      <button className="btn block" style={{ marginTop: 14, background: SAVED_COLOR, color: '#fff' }} onClick={onUpdate}><Icon name="piggy" size={18} /> {t.bank.updateBalance}</button>
+      <button className="btn block saved" style={{ marginTop: 14 }} onClick={onUpdate}><Icon name="piggy" size={18} /> {t.bank.updateBalance}</button>
 
       {recent.length > 0 && (
         <details className="savings-history">

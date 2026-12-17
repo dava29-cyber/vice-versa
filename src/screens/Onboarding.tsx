@@ -30,7 +30,7 @@ export function Boot() {
       <Logo size={78} />
       <div className="boot-bottom">
         <div className="loading-bar"><span /></div>
-        <div className="hud dim" style={{ fontSize: 13 }}>{tip}</div>
+        <div className="hud dim" style={{ fontSize: 14 }}>{tip}</div>
       </div>
     </div>
   );
@@ -46,7 +46,7 @@ export function OfflineBoot({ onRetry }: { onRetry: () => void }) {
       <CoverHeart size={156} className="boot-heart" />
       <Logo size={64} />
       <div className="boot-bottom">
-        <div className="hud center" style={{ fontSize: 15 }}>{t.onboarding.offline}</div>
+        <div className="hud center" style={{ fontSize: 16 }}>{t.onboarding.offline}</div>
         <div className="dim center" style={{ fontSize: 14 }}>{t.onboarding.offlineHint}</div>
         <button className="btn primary block" onClick={onRetry}>{t.onboarding.tryAgain}</button>
       </div>
@@ -135,7 +135,7 @@ export function CrewSetup() {
       <div className="boot-sun small" />
       <Logo size={52} />
       <div className="panel onboard-card" style={{ marginTop: 26 }}>
-        <div className="display" style={{ fontSize: 30, marginBottom: 4 }}>{t.onboarding.formCrew}</div>
+        <div className="display" style={{ fontSize: 28, marginBottom: 4 }}>{t.onboarding.formCrew}</div>
         <p className="dim" style={{ marginTop: 0 }}>{t.onboarding.formCrewHint}</p>
         <div className="seg" style={{ marginBottom: 14 }}>
           <button className={`seg-btn hud ${mode === 'create' ? 'on' : ''}`} onClick={() => setMode('create')}>{t.onboarding.startACrew}</button>

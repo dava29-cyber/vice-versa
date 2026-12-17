@@ -9,16 +9,16 @@ const SCREENS = list('SCREENS', 'phone,settings,map,chat');
 const LANGS = list('LANGS', 'en');
 const THEMES = list('THEMES', 'dark,light');
 const WIDTHS = list('WIDTHS', '390').map(Number);
-const ROUTE = { phone: 'tab=phone', settings: 'tab=phone&settings', map: 'tab=map', chat: 'chat', jobs: 'tab=jobs', bank: 'tab=bank', progress: 'tab=progress' };
+const ROUTE = { phone: 'tab=phone', settings: 'tab=phone&settings', map: 'tab=map', chat: 'chat', jobs: 'tab=jobs', bank: 'tab=bank&bank=day', 'bank-month': 'tab=bank&bank=month', 'bank-bills': 'tab=bank&bank=bills', 'bank-goals': 'tab=bank&bank=goals', progress: 'tab=progress' };
 // what the screen is, once it is ready
-const READY = { phone: '.phone-screen', settings: '.settings', map: '.map-screen .hud-top', chat: '.chat .chat-list', jobs: '.screen', bank: '.screen', progress: '.screen' };
+const READY = { phone: '.phone-screen', settings: '.settings', map: '.map-screen .hud-top', chat: '.chat .chat-list', jobs: '.screen', bank: '.bank-tabs', 'bank-month': '.bank-tabs', 'bank-bills': '.bank-tabs', 'bank-goals': '.bank-tabs', progress: '.screen' };
 
 // the rules, run inside the page
 function audit() {
   const TYPE = [12, 14, 16, 20, 28, 40, 56];
   const RADII = [8, 12, 20];
   // not part of the app's own chrome: the map's drawing, art, the games, the cutscenes
-  const EXEMPT = '.maplibregl-canvas-container, .maplibregl-ctrl, .maplibregl-ctrl-attrib, canvas, .arcade, .ov, .intro, .recap, .mood, .safehouse-stage, .toasts';
+  const EXEMPT = '.chart-plot, .maplibregl-canvas-container, .maplibregl-ctrl, .maplibregl-ctrl-attrib, canvas, .arcade, .ov, .intro, .recap, .mood, .safehouse-stage, .toasts';
   const MARKER = '.maplibregl-marker';
   const out = { type: [], radius: [], tap: [], overflow: [], contrast: [] };
   const vis = (e) => {

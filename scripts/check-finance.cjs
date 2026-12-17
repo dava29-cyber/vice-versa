@@ -29,6 +29,22 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   const savingsBefore = JSON.stringify(before.savings);
   ok(before.recurring.length > 0 && before.goals.length > 0 && before.budgets.length > 0, 'the demo couple has bills, goals and budgets');
 
+  // ── the redesign: real money never shows a coin, the everyday buttons are big, bills are short rows ──
+  for (const tab of ['day', 'month', 'bills', 'goals']) {
+    await open(david, tab);
+    ok(await david.locator('.screen .game-cash').count() === 0, `real money only in Bank › ${tab}: no game-cash coin`);
+  }
+  await open(david, 'day');
+  const hs = await david.locator('.bank-day .btn.made, .bank-day .btn.spent').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  ok(hs.length === 2 && hs.every((h) => h >= 48), `«I made» and «I spent» are at least 48 px high (${hs.map(Math.round)})`);
+  ok(await david.locator('.group .entry-row').count() >= 1, 'the day’s entries are one grouped list');
+  await open(david, 'bills');
+  const dueHs = await david.locator('.due-row').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  ok(dueHs.length > 0 && Math.max(...dueHs) <= 72, `each bill due is one short row (tallest ${Math.round(Math.max(...dueHs))} px)`);
+  ok(await david.locator('.repeat-row').count() === 0, 'the repeating list is folded away at first');
+  await david.click('.repeat-toggle');
+  ok(await david.locator('.repeat-row').count() > 0, '…and opens in place');
+
   // ── a new shared bill, added by David, shows up on Aislinn's phone ──
   await david.click('button.btn.spent:has-text("Bill")');
   await david.fill('.recurring-sheet input[placeholder^="Rent"]', 'Gym membership');
@@ -43,7 +59,7 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
 
   // ── Aislinn pays it (a bit more than usual): a real shared entry, linked to that due date ──
   const row = aislinn.locator('.due-row:has-text("Gym membership")');
-  await row.locator('button:has-text("Paid")').click();
+  await row.click();
   await aislinn.fill('.settle-sheet .amount-input', '64.5');
   await aislinn.click('.settle-sheet .btn.block');
   await aislinn.waitForTimeout(400);
@@ -56,9 +72,10 @@ const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) f
   ok(await david.locator('.due-row:has-text("Gym membership")').count() === 0, 'David no longer sees it due (synced)');
 
   // ── the partner's own bill has no buttons; David skips his own streaming once ──
-  ok(await david.locator('.due-row:has-text("Phone plan") button').count() === 0, 'David cannot settle Aislinn’s own phone plan');
+  ok(await david.locator('.due-row:has-text("Phone plan")').evaluateAll((els) => els.every((e) => e.tagName !== 'BUTTON' && !e.querySelector('button'))), 'David cannot settle Aislinn’s own phone plan');
   const stream = david.locator('.due-row:has-text("Streaming")').first();
-  await stream.locator('button:has-text("Skip")').click();
+  await stream.click();
+  await david.click('.settle-sheet button:has-text("Skip")');
   await david.locator('.confirm .btn:has-text("Skip")').click();
   await david.waitForTimeout(400);
   w = await db(david);

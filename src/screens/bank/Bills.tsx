@@ -5,6 +5,7 @@ import { useStore } from '../../store';
 import { backend } from '../../backend';
 import { Icon } from '../../components/Icon';
 import { Sheet } from '../../components/Sheet';
+import { Group } from '../../components/ui';
 import { confirmAsk } from '../../components/Confirm';
 import { useBusy } from '../../lib/useBusy';
 import { sfx } from '../../lib/sound';
@@ -31,54 +32,60 @@ export function BillsTab({ world, uid, today }: { world: World; uid: string; tod
     await s.run(() => backend.settleRecurring(d.recurring.id, d.due, null, today), fill(t.finance.skipped, { name: d.recurring.name }));
   });
   const mayAct = (r: Recurring) => r.owner == null || r.owner === uid;
-  const row = (d: DueItem) => (
-    <div key={d.recurring.id + d.due} className={`due-row ${d.late ? 'late' : ''} ${d.first ? '' : 'later'}`}>
-      <span className={`due-icon ${d.recurring.kind}`}><Icon name={d.recurring.kind === 'made' ? 'cash' : 'receipt'} size={18} /></span>
-      <div className="grow">
-        <div className="row" style={{ gap: 6 }}><b className="due-name">{d.recurring.name}</b><OwnerTag owner={d.recurring.owner} world={world} uid={uid} /></div>
-        <div className="hud dim due-when">{dueLabel(d.due, today)} · <span className="tnum">{fill(t.finance.estimate, { amt: formatMoney(d.recurring.amount) })}</span></div>
-      </div>
-      {d.first && mayAct(d.recurring) ? (
-        <div className="row due-actions">
-          <button className="btn sm ghost" disabled={busy} onClick={() => skip(d)}>{t.finance.skip}</button>
-          <button className={`btn sm ${d.recurring.kind}`} disabled={busy} onClick={() => { sfx.tap(); setSettling(d); }}>{d.recurring.kind === 'made' ? t.finance.received : t.finance.paid}</button>
-        </div>
-      ) : !d.first ? <span className="hud dim due-after">{t.finance.afterPrevious}</span> : null}
-    </div>
-  );
+  // one line per bill: tap your own (or a shared) one to pay or receive it, or skip it this time
+  const row = (d: DueItem) => {
+    const can = d.first && mayAct(d.recurring);
+    const body = (
+      <>
+        <span className={`due-icon ${d.recurring.kind}`}><Icon name={d.recurring.kind === 'made' ? 'cash' : 'receipt'} size={18} /></span>
+        <span className="row-main">
+          <span className="row-title due-name">{d.recurring.name}</span>
+          <span className="row-detail due-when">
+            <OwnerTag owner={d.recurring.owner} world={world} uid={uid} /> {dueLabel(d.due, today)}{!d.first && <> · {t.finance.afterPrevious}</>}
+          </span>
+        </span>
+        <span className={`due-amt tnum ${d.recurring.kind}`}>{fill(t.finance.estimate, { amt: formatMoney(d.recurring.amount) })}</span>
+        {can && <Icon name="chevron" size={18} className="row-chev" />}
+      </>
+    );
+    const cls = `row-item due-row ${d.late ? 'late' : ''} ${d.first ? '' : 'later'}`;
+    return can
+      ? <button key={d.recurring.id + d.due} className={cls} disabled={busy} aria-label={`${d.recurring.kind === 'made' ? t.finance.received : t.finance.paid}: ${d.recurring.name}`} onClick={() => { sfx.tap(); setSettling(d); }}>{body}</button>
+      : <div key={d.recurring.id + d.due} className={cls}>{body}</div>;
+  };
+  const [allOpen, setAllOpen] = useState(false);
   return (
     <>
       <div className="card bills-summary">
-        <div className="hud dim" style={{ fontSize: 13 }}>{t.finance.billsHint}</div>
         {coming.length > 0 && (
           <div className="row bills-totals">
-            <div><div className="label">{t.finance.expectedOut}</div><div className="display tnum" style={{ fontSize: 26 }}>≈ {formatMoney(sum('spent'))}</div></div>
-            <div><div className="label">{t.finance.expectedIn}</div><div className="display tnum" style={{ fontSize: 26 }}>≈ {formatMoney(sum('made'))}</div></div>
+            <div><div className="label">{t.finance.expectedOut}</div><div className="display tnum bills-total">≈ {formatMoney(sum('spent'))}</div></div>
+            <div><div className="label">{t.finance.expectedIn}</div><div className="display tnum bills-total">≈ {formatMoney(sum('made'))}</div></div>
           </div>
         )}
-        <div className="hud dim" style={{ fontSize: 11, marginTop: 6 }}>{t.finance.upcomingNote}</div>
+        <p className="bills-hint">{t.finance.billsHint} {t.finance.upcomingNote}</p>
+        <div className="row money-actions">
+          <button className="btn spent grow" onClick={() => setEditing('spent')}><Icon name="plus" size={16} /> {t.finance.addBill}</button>
+          <button className="btn made grow" onClick={() => setEditing('made')}><Icon name="plus" size={16} /> {t.finance.addIncome}</button>
+        </div>
       </div>
 
-      {late.length > 0 && (
-        <>
-          <div className="section-title" style={{ color: OVERSPENT_COLOR }}><Icon name="alert" size={16} /> {t.finance.late}</div>
-          <div className="col" style={{ gap: 8 }}>{late.map(row)}</div>
-        </>
-      )}
-      <div className="section-title">{t.finance.upcoming}</div>
-      {coming.length ? <div className="col" style={{ gap: 8 }}>{coming.map(row)}</div> : <div className="card empty-card dim">{t.finance.nothingDue}</div>}
+      {late.length > 0 && <Group className="dues late-group" label={<><Icon name="alert" size={14} /> {t.finance.late}</>}>{late.map(row)}</Group>}
+      {coming.length
+        ? <Group className="dues" label={t.finance.upcoming}>{coming.map(row)}</Group>
+        : <Group className="dues" label={t.finance.upcoming}><div className="row-item dim">{t.finance.nothingDue}</div></Group>}
 
-      <div className="section-title row" style={{ justifyContent: 'space-between' }}>
-        <span>{t.finance.repeating}</span>
-      </div>
-      <RepeatList title={t.finance.billsList} empty={t.finance.noBills} list={bills} world={world} uid={uid} onEdit={setEditing} />
-      <RepeatList title={t.finance.incomeList} empty={t.finance.noIncome} list={incomes} world={world} uid={uid} onEdit={setEditing} />
-      <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn spent grow" onClick={() => setEditing('spent')}><Icon name="plus" size={16} /> {t.finance.addBill}</button>
-        <button className="btn made grow" onClick={() => setEditing('made')}><Icon name="plus" size={16} /> {t.finance.addIncome}</button>
-      </div>
+      <button className="repeat-toggle" aria-expanded={allOpen} onClick={() => { sfx.tap(); setAllOpen(!allOpen); }}>
+        <span className="hud">{t.finance.repeating}</span>
+        <span className="hud dim">{bills.length + incomes.length}</span>
+        <Icon name="chevron" size={16} className="repeat-chev" />
+      </button>
+      {allOpen && <>
+        <RepeatList title={t.finance.billsList} empty={t.finance.noBills} list={bills} world={world} uid={uid} onEdit={setEditing} />
+        <RepeatList title={t.finance.incomeList} empty={t.finance.noIncome} list={incomes} world={world} uid={uid} onEdit={setEditing} />
+      </>}
 
-      {settling && <SettleSheet item={settling} today={today} onClose={() => setSettling(null)} />}
+      {settling && <SettleSheet item={settling} today={today} onClose={() => setSettling(null)} onSkip={() => { const d = settling; setSettling(null); skip(d); }} />}
       {editing && <RecurringSheet r={typeof editing === 'string' ? null : editing} kind={typeof editing === 'string' ? editing : editing.kind} uid={uid} today={today} onClose={() => setEditing(null)} />}
     </>
   );
@@ -87,30 +94,29 @@ export function BillsTab({ world, uid, today }: { world: World; uid: string; tod
 function RepeatList({ title, empty, list, world, uid, onEdit }: { title: string; empty: string; list: Recurring[]; world: World; uid: string; onEdit: (r: Recurring) => void }) {
   const t = useT();
   return (
-    <div className="card repeat-card">
-      <div className="label">{title}</div>
-      {list.length === 0 && <div className="dim" style={{ fontSize: 14, marginTop: 6 }}>{empty}</div>}
+    <Group label={title} className="repeat-card">
+      {list.length === 0 && <div className="row-item dim">{empty}</div>}
       {list.map((r) => {
         const next = nextDue(r);
         const mine = r.owner == null || r.owner === uid;
         return (
-          <button key={r.id} className="repeat-row" disabled={!mine} onClick={() => onEdit(r)}>
-            <div className="grow" style={{ textAlign: 'left' }}>
-              <div className="row" style={{ gap: 6 }}><b>{r.name}</b><OwnerTag owner={r.owner} world={world} uid={uid} /></div>
-              <div className="hud dim" style={{ fontSize: 12 }}>
+          <button key={r.id} className="row-item repeat-row" disabled={!mine} onClick={() => onEdit(r)}>
+            <span className="row-main">
+              <span className="row-title">{r.name} <OwnerTag owner={r.owner} world={world} uid={uid} /></span>
+              <span className="row-detail">
                 {t.finance.cadence[r.cadence]} · {next ? fill(t.finance.nextOn, { day: shortDay(next) }) : t.finance.ended} · {categoryLabel(r.kind, r.category, world.categories)}
-              </div>
-            </div>
-            <span className="hud tnum">≈ {formatMoney(r.amount)}</span>
-            {mine && <Icon name="edit" size={14} className="entry-edit" />}
+              </span>
+            </span>
+            <span className={`due-amt tnum ${r.kind}`}>≈ {formatMoney(r.amount)}</span>
+            {mine && <Icon name="chevron" size={18} className="row-chev" />}
           </button>
         );
       })}
-    </div>
+    </Group>
   );
 }
 
-function SettleSheet({ item, today, onClose }: { item: DueItem; today: string; onClose: () => void }) {
+function SettleSheet({ item, today, onClose, onSkip }: { item: DueItem; today: string; onClose: () => void; onSkip: () => void }) {
   const t = useT();
   const s = useStore();
   const r = item.recurring;
@@ -141,6 +147,7 @@ function SettleSheet({ item, today, onClose }: { item: DueItem; today: string; o
           <div className="field" style={{ width: 150 }}><label>{made ? t.finance.receivedOn : t.finance.paidOn}</label><input className="input" type="date" max={dayKey(Date.now())} value={day} onChange={(e) => e.target.value && setDay(e.target.value)} /></div>
         </div>
         <button className={`btn block ${r.kind}`} style={{ marginTop: 16 }} disabled={!valid || busy} onClick={save}>{fill(t.finance.settleBtn, { amt: valid ? formatMoney(value) : '' }).trim()}</button>
+        <button className="btn ghost block settle-skip" style={{ marginTop: 8 }} disabled={busy} onClick={onSkip}>{t.finance.skip}</button>
       </div>
     </Sheet>
   );
@@ -209,7 +216,7 @@ function RecurringSheet({ r, kind: initialKind, uid, today, onClose }: { r: Recu
         </div>
         <button className="toggle-row" style={{ marginTop: 12, width: '100%', textAlign: 'left' }} role="switch" aria-checked={remind} onClick={() => setRemind(!remind)}>
           <Icon name="bell" />
-          <div className="grow"><div style={{ fontWeight: 600 }}>{t.finance.remind}</div><div className="dim" style={{ fontSize: 13 }}>{t.finance.remindHint}</div></div>
+          <div className="grow"><div style={{ fontWeight: 600 }}>{t.finance.remind}</div><div className="dim" style={{ fontSize: 14 }}>{t.finance.remindHint}</div></div>
           <span className={`toggle ${remind ? 'on' : ''}`} />
         </button>
         {r ? (

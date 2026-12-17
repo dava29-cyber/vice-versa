@@ -74,7 +74,7 @@ function ListView({ world, uid, onOpen, onNew }: { world: World; uid: string; on
   return (
     <>
       <div className="row decide-head-row">
-        <div className="display" style={{ fontSize: 30 }}>{t.decide.title}</div>
+        <div className="display" style={{ fontSize: 28 }}>{t.decide.title}</div>
         <button className="btn sm primary" onClick={onNew}><Icon name="plus" size={15} /> {t.decide.new}</button>
       </div>
       <div className="dim" style={{ fontSize: 14, marginTop: 6 }}>{t.decide.cardLine}</div>
@@ -236,7 +236,7 @@ function OptionCard({ r, shown, answered, partnerName, canRemove, onRemove }: {
       <div className="row" style={{ alignItems: 'flex-start', gap: 8 }}>
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="option-title">{o.title}</div>
-          {o.note && <div className="dim" style={{ fontSize: 13 }}>{o.note}</div>}
+          {o.note && <div className="dim" style={{ fontSize: 14 }}>{o.note}</div>}
         </div>
         {o.cost != null && <span className="hud option-cost-tag">{costLabel(o.cost, t.decide.free)}</span>}
         {canRemove && <button className="icon-btn sm" aria-label={`${t.decide.deleteOption}: ${o.title}`} onClick={onRemove}><Icon name="x" size={14} /></button>}
@@ -336,7 +336,7 @@ function AnswerView({ d, world, uid, partnerName, onBack }: { d: Decision; world
       <div className="field"><label>{t.decide.maxCost}</label>
         <input className="input" inputMode="decimal" placeholder={t.decide.costPh} value={maxCost} onChange={(e) => setMaxCost(amountInput(e.target.value))} />
       </div>
-      <div className="mute hud" style={{ fontSize: 11, marginTop: 8 }}>{fill(t.decide.sendHint, { name: partnerName })}</div>
+      <div className="mute hud" style={{ fontSize: 12, marginTop: 8 }}>{fill(t.decide.sendHint, { name: partnerName })}</div>
       <div className="sheet-actions">
         <button className="btn ghost" disabled={busy} onClick={() => save(false)}>{t.decide.saveDraft}</button>
         <button className="btn grow primary" disabled={busy} onClick={() => save(true)}><Icon name="send" size={16} /> {t.decide.send}</button>

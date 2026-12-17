@@ -44,7 +44,7 @@ export function GoalsTab({ world, uid, today }: { world: World; uid: string; tod
       <div className="col" style={{ gap: 10 }}>
         {open.map((v) => <GoalCard key={v.goal.id} v={v} world={world} uid={uid} onEdit={() => setEditing(v.goal)} onMove={() => { sfx.tap(); setMoving(v.goal); }} />)}
       </div>
-      {open.length > 0 && <div className="mute hud center" style={{ fontSize: 11, marginTop: 8 }}>{t.finance.estimateNote}</div>}
+      {open.length > 0 && <div className="mute hud center" style={{ fontSize: 12, marginTop: 8 }}>{t.finance.estimateNote}</div>}
       {done.length > 0 && (
         <details className="done-goals">
           <summary className="hud dim">{t.finance.doneGoals} · {done.length}</summary>
@@ -102,7 +102,7 @@ function GoalCard({ v, world, uid, onEdit, onMove }: { v: GoalView; world: World
       {g.note && <div className="dim goal-note">{g.note}</div>}
       {canMove && (
         <div className="goal-actions">
-          <button className="btn sm grow" style={{ background: SAVED_COLOR, color: '#fff' }} onClick={onMove}><Icon name="piggy" size={16} /> {t.finance.putAside}</button>
+          <button className="btn sm grow saved" onClick={onMove}><Icon name="piggy" size={16} /> {t.finance.putAside}</button>
           {share}
         </div>
       )}
@@ -173,7 +173,7 @@ function GoalSheet({ goal, uid, onClose }: { goal: SavingsGoal | null; uid: stri
               <button key={k} role="radio" aria-checked={tracks === k} className={`level-card card ${tracks === k ? 'on' : ''}`} onClick={() => setTracks(k)}>
                 <div className="grow" style={{ textAlign: 'left' }}>
                   <div className="hud" style={{ fontSize: 14 }}>{t.finance.tracks[k]}</div>
-                  <div className="dim" style={{ fontSize: 13 }}>{t.finance.tracksHint[k]}</div>
+                  <div className="dim" style={{ fontSize: 14 }}>{t.finance.tracksHint[k]}</div>
                 </div>
                 <span className={`radio ${tracks === k ? 'on' : ''}`} />
               </button>

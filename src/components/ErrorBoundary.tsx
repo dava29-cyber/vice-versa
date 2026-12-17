@@ -11,7 +11,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     const t = tr();
     return (
       <div className="crash-screen" role="alert">
-        <div className="display" style={{ fontSize: 30 }}>{t.crash.title}</div>
+        <div className="display" style={{ fontSize: 28 }}>{t.crash.title}</div>
         <p className="dim">{t.crash.body}</p>
         <button className="btn primary" onClick={() => location.reload()}>{t.crash.reload}</button>
       </div>

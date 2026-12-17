@@ -58,7 +58,7 @@ export function MissionSheet() {
           <span className="cat-pill hud"><Icon name={locked ? 'lock' : c.icon} size={14} /> {m.assignee === null ? t.mission.coopHeist : c.label}</span>
           {m.is_secret && <span className="cat-pill hud ghost"><Icon name="eye" size={14} /> {t.jobs.secret}</span>}
           <span className="grow" />
-          <span className="hud dim" style={{ fontSize: 11 }}>{t.jobs.urgency}</span>
+          <span className="hud dim" style={{ fontSize: 12 }}>{t.jobs.urgency}</span>
           <Stars n={wantedStars(m, now)} size={14} label={t.jobs.urgency} />
         </div>
         <h2 className="display mission-title">{locked ? t.jobs.classified : m.title}</h2>
@@ -74,7 +74,7 @@ export function MissionSheet() {
           <div><div className="label">XP</div><div className="display" style={{ fontSize: 28, color: 'var(--gold)' }}>+{m.xp_reward}</div></div>
           <div><div className="label">{t.mission.cash}</div><div className="display cash" style={{ fontSize: 28 }}>+{formatCash(m.cash_reward)}</div></div>
           <div><div className="label">{t.composer.difficulty}</div><Stars n={m.difficulty} size={16} color={c.color} label={t.composer.difficulty} /></div>
-          <div><div className="label">{t.mission.time}</div><div className="hud" style={{ fontSize: 17 }}>{m.status === 'completed' ? t.mission.done : timeLeftLabel(m.deadline, now)}</div></div>
+          <div><div className="label">{t.mission.time}</div><div className="hud" style={{ fontSize: 16 }}>{m.status === 'completed' ? t.mission.done : timeLeftLabel(m.deadline, now)}</div></div>
         </div>
         {m.reward_text && !locked && (
           <div className="bonus card"><Icon name="gift" size={18} /> <span><span className="label">{t.mission.bonus}</span><br />{m.reward_text}</span></div>
@@ -82,7 +82,7 @@ export function MissionSheet() {
 
         {locked ? (
           <div className="card classified">
-            <div className="display" style={{ fontSize: 22 }}>{t.mission.classifiedTitle}</div>
+            <div className="display" style={{ fontSize: 20 }}>{t.mission.classifiedTitle}</div>
             <p className="dim">
               {m.unlock_at
                 ? fill(t.mission.unlocksAt, { when: fmtDate(m.unlock_at, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) })
@@ -115,7 +115,7 @@ export function MissionSheet() {
             <Icon name="pin" size={22} color={c.color} />
             <div className="grow">
               <div style={{ fontWeight: 600 }}>{locked ? t.mission.markedLocation : m.place_name || t.mission.markedLocation}</div>
-              <div className="dim hud" style={{ fontSize: 13 }}>{dist != null ? fill(t.mission.away, { d: formatDistance(dist) }) : t.mission.onMap}</div>
+              <div className="dim hud" style={{ fontSize: 14 }}>{dist != null ? fill(t.mission.away, { d: formatDistance(dist) }) : t.mission.onMap}</div>
             </div>
             <a className="btn sm ghost" href={directionsUrl(m.lat, m.lng!, locked ? '' : m.place_name)} target="_blank" rel="noreferrer"><Icon name="nav" size={16} /> {t.mission.route}</a>
           </div>
