@@ -103,6 +103,62 @@ const GROUPS = ['profile', 'couple', 'notify', 'privacy', 'appearance', 'languag
   await p.click('.tabbar .tab:has-text("Phone")');
   ok(await p.locator('.settings').count() === 0, 'and they stay closed when the Phone comes back');
 
+  // ── the photo everywhere; without one, or when it can't load, the letter with its colour ring ──
+  const A = await ctx.newPage();
+  A.on('pageerror', (e) => errs.push('A: ' + e.message));
+  await A.addInitScript(() => sessionStorage.setItem('vv-demo-player', 'demo-aislinn'));
+  const clear = async (q) => {
+    await q.waitForTimeout(800);
+    for (let i = 0; i < 8 && await q.locator('.ov, .recap').first().isVisible().catch(() => false); i++) {
+      const btn = q.locator('.ov .btn.primary, .recap .btn.primary').first();
+      if (await btn.isVisible().catch(() => false)) await btn.click().catch(() => {}); else await q.locator('.ov').first().click({ position: { x: 10, y: 10 } }).catch(() => {});
+      await q.waitForTimeout(500);
+    }
+  };
+  const setPhoto = async (path, url) => {
+    const d = await db();
+    d.profiles.find((x) => x.id === 'demo-david').avatar_path = path;
+    await p.evaluate(([d, path, url]) => { localStorage.setItem('vv-demo-db-v3', JSON.stringify(d)); if (path) localStorage.setItem('vv-photo-' + path, url); }, [d, path, url]);
+  };
+  // David's avatar in each place: his Phone card, his marker on the map, the Stats head-to-head; her chat header and feed
+  const places = async () => {
+    const at = async (q, query, ready, sel) => {
+      await q.goto(BASE + '&' + query); await clear(q);
+      await q.waitForSelector(ready, { timeout: 20000 });
+      const el = q.locator(sel).first();
+      await el.waitFor({ timeout: 8000 }).catch(() => {});
+      await q.waitForTimeout(700);
+      const photo = await el.getAttribute('data-photo').catch(() => null);
+      const img = await el.locator('img').count().catch(() => 0);
+      const letter = (await el.innerText().catch(() => '')).trim();
+      return photo === 'true' && img === 1 ? 'photo' : photo === 'false' && img === 0 && /^D/.test(letter) ? 'letter' : `broken(${photo},${img},${letter})`;
+    };
+    return {
+      phone: await at(p, 'tab=phone', '.phone-screen', '.me-card .avatar'),
+      map: await at(p, 'tab=map', '.map-screen .hud-top', '.player-blip.self .avatar'),
+      stats: await at(p, 'tab=progress', '.h2h', '.h2h-side:has-text("Dave") .avatar'),
+      chat: await at(A, 'chat', '.chat .chat-list', '.chat-head .avatar'),
+      feed: await at(A, 'activity', '.sheet-body.activity', '.act-row:has-text("Dave") .avatar'),
+    };
+  };
+  // something of his in her feed: a plan he adds
+  await p.goto(BASE + '&tab=jobs&calendar'); await clear(p);
+  await p.waitForSelector('.calendar', { timeout: 20000 });
+  await p.click('.cal-day-head .btn.primary');
+  await p.fill('.event-sheet input[data-autofocus]', 'Avatar night');
+  await p.click('.event-sheet .btn.primary.block');
+  await p.waitForTimeout(600);
+  const jpeg64 = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#2fa8d0'; g.fillRect(0, 0, 64, 64); return c.toDataURL('image/jpeg', 0.9); });
+  await setPhoto('avatar-ok.jpg', jpeg64);
+  let seen = await places();
+  ok(Object.values(seen).every((v) => v === 'photo'), 'his photo shows on the Phone, the map, Stats, her chat and her feed ' + JSON.stringify(seen));
+  await setPhoto(null);
+  seen = await places();
+  ok(Object.values(seen).every((v) => v === 'letter'), 'without a photo, the letter shows in all of them ' + JSON.stringify(seen));
+  await setPhoto('avatar-broken.jpg', 'data:image/jpeg;base64,AAAA');
+  seen = await places();
+  ok(Object.values(seen).every((v) => v === 'letter'), 'a photo that cannot load falls back to the letter, never a broken image ' + JSON.stringify(seen));
+
   ok(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close();
   console.log(failed ? `${failed} FAILED` : 'ALL OK');

@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { backend } from '../backend';
 
-export function usePhotoUrl(path: string | null | undefined) {
+export function usePhotoUrl(path: string | null | undefined, onFail?: () => void) {
   const [url, setUrl] = useState<string | null>(null);
+  const fail = useRef(onFail);
+  fail.current = onFail;
   useEffect(() => {
     let live = true;
     setUrl(null);
-    if (path) backend.photoUrl(path).then((u) => live && setUrl(u)).catch(() => {});
+    if (path) backend.photoUrl(path).then((u) => { if (live) { if (u) setUrl(u); else fail.current?.(); } }).catch(() => { if (live) fail.current?.(); });
     return () => { live = false; };
   }, [path]);
   return url;

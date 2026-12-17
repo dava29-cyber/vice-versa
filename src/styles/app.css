@@ -55,9 +55,10 @@
 .map-mode-tag { position: absolute; top: calc(var(--safe-top) + 92px); left: 50%; transform: translateX(-50%); font-size: 12px; padding: 6px 12px; background: rgba(255, 210, 63, 0.15); color: var(--gold); border: 1px solid rgba(255, 210, 63, 0.4); z-index: 5; white-space: nowrap; }
 
 .avatar { position: relative; flex: none; border-radius: 50%; padding: 2px; background: conic-gradient(var(--c), color-mix(in srgb, var(--c) 30%, #000), var(--c)); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 55%, transparent); }
-.avatar-in { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: var(--avatar-bg); display: grid; place-items: center; color: var(--c); }
+.avatar-in { position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: var(--avatar-bg); display: grid; place-items: center; color: var(--c); }
 :root[data-theme="light"] .avatar-in { color: color-mix(in srgb, var(--c) 45%, #1a1233); }
 .avatar-in img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-in img.avatar-loading { position: absolute; inset: 0; opacity: 0; }
 .avatar-lvl { position: absolute; right: -4px; bottom: -4px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--badge-bg); border: 2px solid var(--c); color: var(--text); font-size: 13px; display: grid; place-items: center; letter-spacing: 0; }
 
 .xpbar { width: 100%; background: rgb(var(--fg) / 0.1); overflow: hidden; border-radius: 99px; }
