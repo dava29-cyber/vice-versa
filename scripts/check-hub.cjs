@@ -36,8 +36,11 @@ const TARGET = {
     const T = `[${theme}] `;
 
     await phone();
-    const h = await p.evaluate(() => { const s = document.querySelector('.phone-screen'); return { scroll: s.scrollHeight, view: innerHeight }; });
-    ok(h.scroll <= 1.7 * h.view, T + `Phone is short: ${h.scroll} px for a ${h.view} px screen (≤ 1.7× on a day with one deadline, two needs + more, dailies and next)`);
+    // V's contact row is counted apart: it is the one way into V (the owner wants V as a contact in the phone),
+    // and in the real app it exists only once V is switched on. Everything else keeps the 1.7-screen budget.
+    const h = await p.evaluate(() => { const s = document.querySelector('.phone-screen'); const v = document.querySelector('.phone-v'); return { scroll: s.scrollHeight, view: innerHeight, v: v ? v.getBoundingClientRect().height : 0 }; });
+    ok(h.scroll - h.v <= 1.7 * h.view, T + `Phone is short: ${h.scroll - h.v} px (+ ${h.v} px V row) for a ${h.view} px screen (≤ 1.7× on a day with one deadline, two needs + more, dailies and next)`);
+    ok(h.v > 0 && h.v <= 72, T + `V is one contact row in the phone (${h.v} px)`);
     await p.screenshot({ path: `${SHOTS}/hub-${theme}.png` });
 
     // ── the six tiles, each with its picture and a live line ──
