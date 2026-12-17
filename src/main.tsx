@@ -11,6 +11,7 @@ import './styles/fonts-cyrillic.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';
+import './styles/v.css';
 import './lib/theme';
 import { StoreProvider } from './store';
 import App from './App';

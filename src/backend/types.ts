@@ -1,3 +1,4 @@
+import type { VBackend } from '../v/types';
 import type { GameKind, GameMatch } from '../arcade/types';
 import type { SeaMove, Ship } from '../arcade/sea';
 import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, NotificationPrefs, CardType, ChatMessage, ChatReaction, ChatRead } from '../game/types';
@@ -41,6 +42,8 @@ export type ChatEvent = { type: 'change'; table?: string } | { type: 'typing'; u
 
 export interface Backend {
   mode: 'demo' | 'live';
+  /** V, the optional AI companion: its own storage, apart from everything else. null when V is not set up. */
+  v: VBackend | null;
   getSession(): Promise<Session | null>;
   onAuthChange(cb: (s: Session | null) => void): () => void;
   signIn(email: string, password: string): Promise<void>;

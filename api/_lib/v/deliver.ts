@@ -25,7 +25,7 @@ export async function deliverReminders(admin: SupabaseClient, now = new Date()):
       admin.from('v_settings').select('look').eq('user_id', r.user_id).maybeSingle(),
     ]);
     const text = reminderPush(langOf(who?.locale), prefs?.preview === 'full', String(r.text), personaOf(v?.look).name);
-    sent += await pushToUser(admin, r.user_id as string, { ...text, url: '/?v', tag: `v-reminder-${r.id}` });
+    sent += await pushToUser(admin, r.user_id as string, { ...text, url: '/?tab=phone&v', tag: `v-reminder-${r.id}` });
   }
   return sent;
 }

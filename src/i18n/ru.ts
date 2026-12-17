@@ -1,5 +1,6 @@
 // Русский. Typed as Dict: every key from en.ts must be here.
 import type { Dict } from './en';
+import { vRu } from './v.ru';
 
 export const ru: Dict = {
   common: {
@@ -1751,4 +1752,5 @@ export const ru: Dict = {
     goal: 'Наша цель',
     daysLeft: { one: 'остался {n} день', few: 'осталось {n} дня', many: 'осталось {n} дней', other: 'осталось {n} дня' },
   },
+  v: vRu,
 };

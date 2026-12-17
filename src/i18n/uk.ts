@@ -1,5 +1,6 @@
 // Українська. Typed as Dict: every key from en.ts must be here.
 import type { Dict } from './en';
+import { vUk } from './v.uk';
 
 export const uk: Dict = {
   common: {
@@ -1751,4 +1752,5 @@ export const uk: Dict = {
     goal: 'Наша ціль',
     daysLeft: { one: 'лишився {n} день', few: 'лишилося {n} дні', many: 'лишилося {n} днів', other: 'лишилося {n} дня' },
   },
+  v: vUk,
 };

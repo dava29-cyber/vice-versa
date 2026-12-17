@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, Session } from './types';
+import { createVLive } from '../v/live';
 import type { GameMatch } from '../arcade/types';
 import type { Budget, CalEvent, Crew, Gift, GoalMove, Mission, MoneyCategoryRow, MoneyEntry, Profile, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, World, Activity, NotificationPrefs, ChatMessage, ChatReaction, ChatRead } from '../game/types';
 import { DEFAULT_PREFS } from '../game/types';
@@ -40,6 +41,8 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
 
   const backend: Backend = {
     mode: 'live',
+    // V stays hidden in the live app until its tables exist and the owner turns it on for this build
+    v: import.meta.env.VITE_V_ENABLED === '1' ? createVLive(sb, { me: uid, crewId: async () => (await backend.myProfile())?.crew_id ?? null }) : null,
 
     async getSession() {
       const { data, error } = await sb.auth.getSession();

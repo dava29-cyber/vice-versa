@@ -21,21 +21,26 @@ import { Today } from './Today';
 import { EditProfile } from './Settings';
 import { PlacesSheet } from './phone/PlacesSheet';
 import { RewardsSheet } from './phone/RewardsSheet';
+import { VApp, useVSummary } from './v/VApp';
+import { backend } from '../backend';
+import { vFaceUrl } from '../art/vAvatar';
 import { fill, plural, useT } from '../i18n';
 import { fmtNum } from '../i18n/format';
 import { Bell } from '../components/Bell';
 import { ChatButton } from '../components/ChatButton';
 
-type Open = null | 'profile' | 'places' | 'rewards' | 'decide';
+type Open = null | 'profile' | 'places' | 'rewards' | 'decide' | 'v';
 
 /** ?decide in the address opens the Decision Center. Read once: the address forgets it, so coming back to the
  *  Phone later does not open it again. */
 const initialOpen = (): Open => {
   const q = new URLSearchParams(location.search);
-  if (!q.has('decide')) return null;
+  const which = q.has('decide') ? 'decide' : q.has('v') && backend.v ? 'v' : null;
+  if (!which) return null;
   q.delete('decide');
+  q.delete('v');
   history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
-  return 'decide';
+  return which;
 };
 
 export function PhoneScreen() {
@@ -43,6 +48,7 @@ export function PhoneScreen() {
   const s = useStore();
   const { world, session, me, partner, totals } = s;
   const [open, setOpen] = useState<Open>(initialOpen);
+  const v = useVSummary();
   const uid = session?.userId ?? '';
   const today = dayKey(Date.now());
   const news = useMemo(() => (world ? arcadeNews(world.games, uid, partner?.name ?? t.common.partner) : null), [world, uid, partner]);
@@ -129,12 +135,17 @@ export function PhoneScreen() {
         <Row className="phone-rewards" icon="gift" tint="var(--game-cash)" title={t.phone.rewards}
           detail={toCashIn ? plural(t.phone.rewardsWaiting, toCashIn) : t.phone.rewardsHint}
           value={<GameCash n={totals?.cash ?? 0} />} chevron onClick={() => setOpen('rewards')} />
+        {v && (
+          <Row className="phone-v" lead={<img className="v-ava" src={vFaceUrl(v.look)} alt="" width={30} height={30} />}
+            title={v.enabled ? v.look.name : t.v.contact} detail={v.enabled ? t.v.contactLine : t.v.contactOff} chevron onClick={() => setOpen('v')} />
+        )}
       </Group>
 
       {open === 'decide' && <DecisionCenter onClose={close} />}
       {open === 'profile' && <EditProfile onClose={close} />}
       {open === 'places' && <PlacesSheet onClose={close} />}
       {open === 'rewards' && <RewardsSheet onClose={close} />}
+      {open === 'v' && <VApp onClose={close} />}
     </div>
   );
 }

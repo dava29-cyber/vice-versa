@@ -1,3 +1,4 @@
+import { createVDemo } from '../v/demo';
 import type { Backend } from './types';
 import type { Decision, DecisionAnswer, DecisionOption, FutureGoal, Memory, GoalMove, Mission, MoneyEntry, Recurring, SavingsGoal, SavingsSnapshot, Task, TaskList, World, NotificationPrefs, ChatMessage, ChatReaction, ChatRead } from '../game/types';
 import { CHAT_MAX, DEFAULT_PREFS, MAX_MEMORY_PHOTOS, MEMORY_KINDS, REACTIONS } from '../game/types';
@@ -565,6 +566,7 @@ export function createDemoBackend(): Backend {
 
   return {
     mode: 'demo',
+    v: createVDemo({ me, crewId: () => read().crew?.id ?? null, members: () => read().profiles.filter((p) => p.crew_id === read().crew?.id).map((p) => p.id) }),
     async getSession() { return session(); },
     onAuthChange(cb) { authListeners.add(cb); return () => authListeners.delete(cb); },
     async signIn() {},

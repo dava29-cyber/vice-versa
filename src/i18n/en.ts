@@ -2,6 +2,7 @@
 // the build. Placeholders are {name}; plurals are { one, other } here and { one, few, many, other } in uk/ru.
 // User content (mission titles, plans, notes, places, names) never goes in here.
 import type { Plural } from './index';
+import { vEn, type VDict } from './v.en';
 
 const p = (x: Plural): Plural => x;
 
@@ -1758,6 +1759,7 @@ export const en = {
     goal: 'Our goal',
     daysLeft: p({ one: '{n} day left', other: '{n} days left' }),
   },
+  v: vEn as VDict,
 };
 
 export type Dict = typeof en;

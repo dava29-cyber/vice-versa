@@ -162,7 +162,7 @@ export function Settings() {
 }
 
 /** An on/off switch with a full 44 px target. */
-function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" onClick={() => onChange(!on)}>
       <span className={`toggle ${on ? 'on' : ''}`} />
