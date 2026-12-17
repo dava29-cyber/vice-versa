@@ -556,6 +556,11 @@ Sea Battle (морской бой 10×10), 8-Ball (пул по правилам 
 - **В Vercel (Production и Preview) заданы:** `V_PROVIDER=anthropic`, `V_MODEL=claude-haiku-5-5`, `V_MONTHLY_CAP_USD=5`, `V_ENABLED=1`, `VITE_V_ENABLED=1`.
 - **Не хватает только `ANTHROPIC_API_KEY`.** Его создаёт и вписывает в Vercel владелец: я не вижу значений и не покупаю кредиты.
 - **`GET /api/v` → `{on}`.** Телефон показывает контакт V, только когда сервер может ответить: есть провайдер, ключ и настройки базы. Пока ключа нет, в реальном приложении V не видно, сломанного V не бывает.
+- **Прод, 17.12.2026:** `dpl_9VeDqBQPXv5skfUnGKKFZ5k2N5Ym`, `main` = `ai-companion` = `e1d6f8d`. Откат — `dpl_GszBv2syQGXDeWaBCYinsftNAXG8` (UI/UX-рефакторинг); таблицы V откату не мешают.
+- **Проверено на проде:**
+  - `GET /api/v` → `{"on":false}`, `POST` → 503 `not_configured`, `/api/cron` без секрета → 401;
+  - в демо прошли check-v, check-hub, check-today, check-chat, check-settings, e2e-features;
+  - md5 живых таблиц после проверок те же.
 - **После того как ключ появится:**
   1. передеплоить прод: переменные окружения Vercel подхватывает только новый деплой;
   2. проверить на временном тестовом аккаунте и удалить его.
