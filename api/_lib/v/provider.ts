@@ -12,3 +12,11 @@ export function getProvider(env: Record<string, string | undefined>): Provider |
   if (which === 'mock' && env.NODE_ENV === 'test' && !env.VERCEL) return mockProvider();
   return null;
 }
+
+/** Whether V can answer here: a provider with its key and the database settings. The phone shows V only then.
+ *  Says nothing about which provider or model. */
+export function vStatus(env: Record<string, string | undefined>): { on: boolean } {
+  const url = env.SUPABASE_URL ?? env.VITE_SUPABASE_URL;
+  const anon = env.SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_ANON_KEY;
+  return { on: !!(getProvider(env) && url && anon && env.SUPABASE_SERVICE_ROLE_KEY) };
+}

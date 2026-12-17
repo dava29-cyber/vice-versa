@@ -111,3 +111,22 @@ describe('V in the demo keeps the four spaces apart', () => {
     expect((await vb.shared()).on).toBe(false);
   });
 });
+
+describe('the phone shows V only when it can answer', () => {
+  it('the demo always can (its replies are a labelled imitation)', async () => {
+    expect(await vb.available()).toBe(true);
+  });
+  it('the real app asks the server, and hides V when the server says no, errs or is unreachable', async () => {
+    const { createVLive } = await import('./live');
+    const live = createVLive({} as never, { me: async () => D, crewId: async () => CREW });
+    const answer = (r: unknown) => { (globalThis as { fetch: unknown }).fetch = async () => r; };
+    answer({ ok: true, json: async () => ({ on: true }) });
+    expect(await live.available()).toBe(true);
+    answer({ ok: true, json: async () => ({ on: false }) });
+    expect(await live.available()).toBe(false);
+    answer({ ok: false, json: async () => ({ error: 'not_configured' }) });
+    expect(await live.available()).toBe(false);
+    (globalThis as { fetch: unknown }).fetch = async () => { throw new Error('offline'); };
+    expect(await live.available()).toBe(false);
+  });
+});

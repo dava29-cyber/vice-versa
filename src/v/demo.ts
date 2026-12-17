@@ -42,6 +42,7 @@ export function createVDemo(ctx: { me: () => string; crewId: () => string | null
 
   const api: VBackend = {
     demo: true,
+    async available() { return true; }, // the demo always has its labelled imitation
     async settings() { return read().settings[ctx.me()] ?? { ...defaults }; },
     async saveSettings(patch) {
       const db = read();

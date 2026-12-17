@@ -15,6 +15,12 @@ export function createVLive(sb: SupabaseClient, ctx: { me: () => Promise<string>
   const msgCols = 'id, thread_id, role, author, body, to_v, card, status, created_at';
   return {
     demo: false,
+    async available() {
+      try {
+        const r = await fetch('/api/v', { cache: 'no-store' });
+        return r.ok && (await r.json()).on === true;
+      } catch { return false; } // offline: hide V rather than show one that can't answer
+    },
     async settings(): Promise<VSettings> {
       const uid = await ctx.me();
       const row = check(await sb.from('v_settings').select('enabled, consent_at, history_days, look').eq('user_id', uid).maybeSingle());

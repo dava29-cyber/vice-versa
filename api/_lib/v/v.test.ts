@@ -3,7 +3,7 @@ import { buildRequest, cleanName, IsolationError, localNow, SYSTEM_CORE } from '
 import { LIBRARY } from './library.js';
 import { localToUtc, reminderCard, reminderPush, REMINDER_TOOL } from './reminders.js';
 import { costMicro, limitsFrom, nearCap, worstCaseMicro } from './budget.js';
-import { getProvider } from './provider.js';
+import { getProvider, vStatus } from './provider.js';
 import { mockProvider } from './mock.js';
 import { personaOf, runTurn, type TurnDeps, type TurnEvent } from './turn.js';
 import type { ModelRequest, Provider, StreamEvent, VMessage, VThread } from './types.js';
@@ -142,6 +142,15 @@ describe('money and limits', () => {
 });
 
 describe('V stays off until the owner turns it on', () => {
+  it('the phone shows V only when the server could answer: provider, key and database settings all present', () => {
+    const full = { V_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k', VITE_SUPABASE_URL: 'u', VITE_SUPABASE_ANON_KEY: 'a', SUPABASE_SERVICE_ROLE_KEY: 's' };
+    expect(vStatus(full)).toEqual({ on: true });
+    expect(vStatus({ ...full, ANTHROPIC_API_KEY: undefined })).toEqual({ on: false });
+    expect(vStatus({ ...full, V_PROVIDER: undefined })).toEqual({ on: false });
+    expect(vStatus({ ...full, SUPABASE_SERVICE_ROLE_KEY: undefined })).toEqual({ on: false });
+    expect(vStatus({})).toEqual({ on: false });
+    expect(JSON.stringify(vStatus(full))).not.toMatch(/anthropic|haiku|k"/); // says nothing about which provider or key
+  });
   it('no provider by default, nor with only a key', () => {
     expect(getProvider({})).toBeNull();
     expect(getProvider({ ANTHROPIC_API_KEY: 'k' })).toBeNull();

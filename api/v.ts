@@ -1,4 +1,5 @@
 // Vercel serverless function: POST /api/v  { thread_id, regenerate?, lang? }   Authorization: Bearer <user JWT>
+// GET /api/v → {on}: whether V can answer here (the phone hides V otherwise).
 // V answers the latest message in one of the caller's own V conversations. Reads go through the caller's own
 // session, so the database decides what they can see; the admin key only writes V's line, the lock and the
 // spend counters. Streams NDJSON: {"t":"delta","text"} … then {"t":"done",…} or {"t":"error","code"}.
@@ -7,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createClient } from '@supabase/supabase-js';
 import { adminClient } from './_lib/push.js';
 import { limitsFrom } from './_lib/v/budget.js';
-import { getProvider } from './_lib/v/provider.js';
+import { getProvider, vStatus } from './_lib/v/provider.js';
 import { runTurn, type Reserve, type TurnEvent } from './_lib/v/turn.js';
 import type { VMessage, VThread } from './_lib/v/types.js';
 
@@ -32,11 +33,12 @@ async function readBody(req: Req): Promise<Record<string, unknown>> {
 }
 
 export default async function handler(req: Req, res: ServerResponse) {
-  if (req.method !== 'POST') return send(res, 405, { error: 'post_only' });
-  const provider = getProvider(env);
-  const url = env.SUPABASE_URL ?? env.VITE_SUPABASE_URL;
-  const anon = env.SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_ANON_KEY;
-  if (!provider || !url || !anon || !env.SUPABASE_SERVICE_ROLE_KEY) return send(res, 503, { error: 'not_configured' });
+  if (req.method === 'GET') return send(res, 200, vStatus(env)); // the phone asks whether to show V at all
+  if (req.method !== 'POST') return send(res, 405, { error: 'post_or_get' });
+  if (!vStatus(env).on) return send(res, 503, { error: 'not_configured' });
+  const provider = getProvider(env)!;
+  const url = (env.SUPABASE_URL ?? env.VITE_SUPABASE_URL)!;
+  const anon = (env.SUPABASE_ANON_KEY ?? env.VITE_SUPABASE_ANON_KEY)!;
 
   const auth = String(req.headers.authorization ?? '');
   const jwt = auth.startsWith('Bearer ') ? auth.slice(7) : '';

@@ -61,6 +61,8 @@ export interface VBackend {
   cancelReminder(id: string): Promise<void>;
   /** live changes in V's tables (the partner writing in the shared talk) */
   subscribe(on: () => void): () => void;
+  /** whether V can answer here at all (the server has a provider and key); the phone hides V otherwise */
+  available(): Promise<boolean>;
   /** Everything of mine: my talks, reminders, settings and my agreement to the shared talk. */
   deleteAll(): Promise<void>;
 }

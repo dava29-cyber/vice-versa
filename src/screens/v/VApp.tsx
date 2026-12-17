@@ -27,13 +27,18 @@ const vRoot = () => document.querySelector('.app') ?? document.body;
 export function useVSummary(): { enabled: boolean; look: VLook } | null {
   const vb = backend.v;
   const [s, setS] = useState<{ enabled: boolean; look: VLook } | null>(null);
+  const [up, setUp] = useState(false);
   useEffect(() => {
     if (!vb) return;
-    const load = () => vb.settings().then((x) => setS({ enabled: x.enabled, look: x.look ?? DEFAULT_LOOK })).catch(() => {});
+    let live = true;
+    void vb.available().then((ok) => { if (live) setUp(ok); });
+    const load = () => vb.settings().then((x) => { if (live) setS({ enabled: x.enabled, look: x.look ?? DEFAULT_LOOK }); }).catch(() => {});
     void load();
-    return vb.subscribe(() => void load());
+    const off = vb.subscribe(() => void load());
+    return () => { live = false; off(); };
   }, [vb]);
-  return vb ? s ?? { enabled: false, look: DEFAULT_LOOK } : null;
+  // no contact until the server says V can answer: a V that only shows errors is worse than none
+  return vb && up ? s ?? { enabled: false, look: DEFAULT_LOOK } : null;
 }
 
 export function VApp({ onClose }: { onClose: () => void }) {
