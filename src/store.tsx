@@ -1,6 +1,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
+import { focusCalendar } from './lib/calendarFocus';
 import { friendlyError, isNetworkError } from './lib/errors';
 import { backend, type NewMission, type Session } from './backend';
 import type { ChatEvent } from './backend/types';
@@ -56,7 +57,9 @@ function arcadeFromUrl(): ArcadeRoute | null {
   return q.has('arcade') ? { view: 'hub' } : null;
 }
 
-export interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info' }
+export interface Toast { id: number; text: string; tone?: 'good' | 'bad' | 'info'; action?: ToastAction }
+/** A button on a toast, e.g. «Open chat» after sharing. */
+export interface ToastAction { label: string; run: () => void }
 
 /** A place being added or edited in the place sheet. */
 export interface PlaceDraft { id?: string; name: string; kind: PlaceKind; lat: number; lng: number; address: string }
@@ -93,7 +96,8 @@ interface Store {
   memories: MemoriesRoute | null;
   openMemories: (r: MemoriesRoute | null) => void;
   /** The map, in Memory lane, at this spot (from a memory). `at` makes the same spot fly again. */
-  mapFocus: { lat: number; lng: number; at: number } | null;
+  /** Where the map flies next; with placeId it opens that place's card (memory lane stays off). */
+  mapFocus: { lat: number; lng: number; at: number; placeId?: string } | null;
   showOnMap: (lat: number, lng: number) => void;
   /** The arcade: the games menu, one game, or solo practice. Opens over everything (the safehouse too). */
   arcade: ArcadeRoute | null;
@@ -130,7 +134,7 @@ interface Store {
   dismissOverlay: () => void;
   showMonthRecap: (month: string) => void;
   toasts: Toast[];
-  toast: (text: string, tone?: Toast['tone']) => void;
+  toast: (text: string, tone?: Toast['tone'], action?: ToastAction) => void;
   /** Push to a partner, written in THEIR language: `build` gets their dictionary (formats follow it too). */
   notify: (to: string | null | undefined, build: (t: Dict) => [string, string], url?: string, tag?: string) => void;
   refresh: () => Promise<void>;
@@ -200,11 +204,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const savingNow = useRef(0);
   const locationSentAt = useRef(0);
 
-  const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'info', action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    // One message at a time: a newer one replaces the last, and each stays just long enough to read.
-    setToasts([{ id, text, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), Math.min(4200, 2200 + text.length * 25));
+    // One message at a time: a newer one replaces the last, and each stays just long enough to read
+    // (a little longer when it offers a button).
+    setToasts([{ id, text, tone, action }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), Math.min(4200, 2200 + text.length * 25) + (action ? 1800 : 0));
   }, []);
 
   /** Compare the fresh world with what this player has already seen and queue overlays. */
@@ -574,7 +579,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (q.get('mission')) { openMission(q.get('mission')); return; }
     if (q.get('game')) { setArcade({ view: 'match', id: q.get('game') as string }); return; }
     if (q.has('safehouse')) { setSafehouse(true); return; }
-    if (q.has('memories')) { setMemories({}); return; }
+    if (q.has('memories')) { setMemories(q.get('memory') ? { id: 'memory:' + q.get('memory') } : {}); return; }
+    // a place: the map, flown to it, with its card open
+    const placeId = q.get('place');
+    const place = placeId ? worldRef.current?.places.find((p) => p.id === placeId) : null;
+    if (place) { setMemories(null); setSafehouse(false); setTab('map'); setMapFocus({ lat: place.lat, lng: place.lng, at: Date.now(), placeId: place.id }); return; }
+    // a day in the calendar
+    const day = q.get('day');
+    if (day && /^\d{4}-\d\d-\d\d$/.test(day)) focusCalendar(day);
     // the screens read their view (calendar, plan, future, decide) from the address when they open
     history.replaceState(history.state, '', `${location.pathname}?${q.toString()}`);
     const t = q.get('tab') as Tab | null;

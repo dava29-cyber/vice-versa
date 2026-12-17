@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ShareToChat } from '../components/ShareToChat';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { Icon } from '../components/Icon';
@@ -164,6 +165,7 @@ function Hub() {
               <div className="cabinet-actions">
                 {!g && <button className="btn primary" disabled={busy !== null} onClick={() => void challenge(kind)}>{busy === kind ? t.composer.sending : kind === 'skyline' ? t.arcade.challenge : fill(t.arcade.challengeName, { name: partner?.name ?? t.common.partner })}</button>}
                 {g && <MatchStatus g={g} uid={uid} partner={partner} onOpen={() => s.openArcade({ view: 'match', id: g.id })} onAnswer={(a) => void answer(g, a)} />}
+                {g && !(g.status === 'invited' && g.opponent === uid) && <ShareToChat type="game" id={g.id} title={GAME_NAMES[kind]} className="icon-only" />}
                 {kind === 'skyline' && (
                   <button className="btn ghost" onClick={() => s.openArcade({ view: 'practice', game: 'skyline' })}>
                     {t.arcade.practice}{best > 0 ? ` · ${fill(t.arcade.bestN, { n: best })}` : ''}

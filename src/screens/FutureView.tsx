@@ -1,6 +1,7 @@
 // Future Together: the couple's bigger goals. A goal has a date, notes, steps (planner to-dos with who takes care
 // of each, which can turn into missions) and, if it costs money, one of their shared savings goals from the Bank.
 // Nothing here is scored: no XP for income or saving, and nothing is lost when a date slips.
+import { ShareToChat } from '../components/ShareToChat';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { backend } from '../backend';
@@ -136,6 +137,7 @@ function GoalSheet({ v, world, uid, today, onClose, onEdit, onStep }: {
           <button className="icon-btn" aria-label={t.future.edit} onClick={onEdit}><Icon name="edit" size={18} /></button>
         </div>
         {g.note && <div className="dim future-note">{g.note}</div>}
+        <div className="sheet-share"><ShareToChat type="future" id={g.id} title={g.title} /></div>
         <div className="future-progress">
           <XpBar progress={v.pct / 100} height={12} />
           <div className="display tnum" aria-label={fill(t.future.progressAria, { n: v.pct })}>{v.pct}%</div>

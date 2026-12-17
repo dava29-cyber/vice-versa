@@ -283,6 +283,85 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   ok(await D.locator('.bubble.flash:has-text("Carbone")').count() === 1, 'a tap on the result shows the message, lit up');
   await shot(D, 'chat-08-search');
 
+  // ── live cards and «share to chat» ──
+  const card = (p, type, text) => p.locator(`.chat-card[data-type="${type}"]:has-text("${text}")`).last();
+  const share = async (p, caption) => {
+    await p.locator('.share-chat:visible').first().click();
+    await p.waitForSelector('.share-caption', { timeout: 3000 });
+    if (caption) await p.fill('.share-caption', caption);
+    await p.click('.confirm .btn.primary');
+    await p.waitForTimeout(700);
+  };
+  await closeChat(D).catch(() => {});
+  // 1. a date invitation shows as a card in both chats
+  await go(D, 'tab=jobs&calendar');
+  await D.waitForSelector('.calendar', { timeout: 20000 });
+  await D.click('.cal-day-head .btn.primary');
+  await D.fill('.event-sheet input[data-autofocus]', 'Jazz at Smalls');
+  await D.click('.invite-toggle');
+  await D.click('.event-sheet .btn.primary.block');
+  await D.waitForTimeout(600);
+  await go(D, 'chat'); await D.waitForSelector('.chat .chat-list'); await D.waitForTimeout(600);
+  ok(await card(D, 'plan', 'Jazz at Smalls').isVisible().catch(() => false), 'a date invitation shows as a plan card in my chat');
+  await go(A, 'chat'); await A.waitForSelector('.chat .chat-list'); await A.waitForTimeout(600);
+  const inv = card(A, 'plan', 'Jazz at Smalls');
+  ok(await inv.isVisible().catch(() => false) && await inv.locator('.invite-no').count() === 1, '…and in hers, with the answer buttons');
+  await shot(A, 'chat-09-plan-card');
+  // 2. «can't» with a note, from the card
+  await inv.locator('.invite-no').click();
+  await A.fill('.invite-why', 'Working late');
+  await A.click('.invite-send');
+  ok(await A.waitForSelector('.mood[data-mood="sad"]', { timeout: 4000 }).then(() => true).catch(() => false), 'answering no in the card shows the sad face');
+  await A.locator('.mood').click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await A.waitForTimeout(1500);
+  const noLine = (p) => p.locator('.chat-sys[data-system="date.no"]:has-text("Working late")');
+  ok(await noLine(A).count() >= 1, 'her chat shows the answer line with the note');
+  await D.waitForTimeout(1500);
+  ok(await noLine(D).count() >= 1, '…and so does mine');
+  // 3. a place, with a caption; «Open» takes her to it on the map
+  await go(D, 'tab=map'); await D.waitForSelector('.map-screen .hud-top', { timeout: 20000 }); await D.waitForTimeout(1500);
+  await D.locator('.place-pin[aria-label="Office"]').evaluate((e) => e.click());
+  await D.waitForSelector('.place-card');
+  await share(D, 'Lunch here?');
+  ok(/chat/i.test(await D.locator('.toast').last().innerText().catch(() => '')) && await D.locator('.toast .toast-action').count() === 1, 'sharing says it went to the chat and offers to open it');
+  await go(A, 'chat'); await A.waitForSelector('.chat .chat-list'); await A.waitForTimeout(800);
+  const office = card(A, 'place', 'Office');
+  ok(await office.isVisible().catch(() => false), 'she gets the place card');
+  ok(await A.locator('.bubble:has(.chat-card[data-type="place"]):has-text("Lunch here?")').count() >= 1, '…with the caption');
+  await office.locator('.card-open').click();
+  await A.waitForTimeout(1500);
+  ok(await A.locator('.chat').count() === 0 && await A.locator('.place-card:has-text("Office")').isVisible().catch(() => false), '«Open» closes the chat and shows the place on the map');
+  // 4. a mission offered to her: she accepts it from the card
+  const fixture = await db(D);
+  const roof = fixture.missions.find((m) => m.title === 'Rooftop Rendezvous');
+  Object.assign(roof, { status: 'offered', accepted_at: null });
+  await D.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [DB, fixture]);
+  await go(D, `mission=${roof.id}`); await D.waitForSelector('.mission-sheet, .sheet', { timeout: 8000 }); await D.waitForTimeout(500);
+  await share(D, '');
+  await go(A, 'chat'); await A.waitForSelector('.chat .chat-list'); await A.waitForTimeout(800);
+  const roofCard = card(A, 'mission', 'Rooftop Rendezvous');
+  ok(await roofCard.locator('.card-accept').count() === 1, 'an offered mission comes with Accept');
+  await roofCard.locator('.card-accept').click();
+  await A.waitForTimeout(1200);
+  ok((await db(A)).missions.find((m) => m.id === roof.id).status === 'active', 'Accept in the card starts the mission');
+  // 5. a private goal has no share button; a shared one does
+  await go(A, 'tab=bank&bank=goals'); await A.waitForSelector('.goal-card:has-text("New camera")', { timeout: 10000 });
+  ok(await A.locator('.goal-card:has-text("New camera") .share-chat').count() === 0, 'her private goal has no share button');
+  ok(await A.locator('.goal-card .share-chat').count() >= 1, '…a shared goal does');
+  // 6. a shared plan is deleted: the card says so
+  const gone = await db(D);
+  gone.events = gone.events.filter((e) => e.title !== 'Jazz at Smalls');
+  await D.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [DB, gone]);
+  await go(D, 'chat'); await D.waitForSelector('.chat .chat-list'); await D.waitForTimeout(800);
+  ok(/deleted/i.test(await D.locator('.chat-card.gone').last().innerText().catch(() => '')), 'a deleted plan’s card says it is gone');
+  await shot(D, 'chat-10-cards');
+  // 7. my data export holds my chat messages, only mine
+  await closeChat(D).catch(() => {});
+  await go(D, 'settings'); await D.waitForSelector('.settings');
+  const [dl] = await Promise.all([D.waitForEvent('download'), D.click('.settings .export-row')]);
+  const data = JSON.parse(require('node:fs').readFileSync(await dl.path(), 'utf8'));
+  ok(Array.isArray(data.chat_messages) && data.chat_messages.length > 0 && data.chat_messages.every((m) => m.sender === 'demo-david'), `the export holds my chat messages, only mine (${data.chat_messages?.length})`);
+
   // ── a narrow phone in Russian, and an empty chat ──
   const n = await b.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
   const N = await n.newPage();
@@ -307,6 +386,27 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   await N.waitForSelector('.chat-empty', { timeout: 20000 });
   ok(/тихо/i.test(await N.locator('.chat-empty').innerText()) && /Aislinn/.test(await N.locator('.chat-empty').innerText()), 'an empty chat invites you to write, in Russian');
   await shot(N, 'chat-05-empty-ru');
+  // «share to chat» never crowds a narrow phone
+  const uk = await db(N); for (const pr of uk.profiles) if (pr.id === 'demo-david') pr.locale = 'uk';
+  await N.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [DB, uk]);
+  await N.goto(BASE + '&tab=map&lang=uk'); await clearOv(N);
+  await N.waitForSelector('.map-screen .hud-top', { timeout: 20000 }); await N.waitForTimeout(1500);
+  await N.locator('.place-pin[aria-label="Office"]').evaluate((e) => e.click());
+  await N.waitForSelector('.place-card');
+  const planH = await N.locator('.place-card-actions .btn.primary').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+  const planTxt = await N.locator('.place-card-actions .btn.primary').innerText();
+  ok(/Запланувати/i.test(planTxt) && await N.locator('.place-card .share-chat').count() === 1 && planH === 1, `on the map, «plan» stays on one line next to «share», in Ukrainian (${planH} line(s))`);
+  await N.goto(BASE + '&tab=bank&bank=goals&lang=ru'); await clearOv(N);
+  await N.waitForSelector('.goal-card', { timeout: 20000 });
+  ok(await N.locator('.goal-card .share-chat.icon-only').count() >= 1 && await N.locator('.goal-card .share-chat:not(.icon-only)').count() === 0, 'a goal shares with a small icon, not a whole row');
+  await N.goto(BASE + '&arcade&lang=ru'); await clearOv(N);
+  await N.waitForSelector('.cabinet', { timeout: 20000 });
+  await N.click('.cabinet-skyline .btn.primary'); await N.waitForSelector('.game-skyline');
+  const fits = await N.evaluate(() => { const g = document.querySelector('.arcade-game .arcade-top .grow'); const t = g.querySelector('.arcade-title'); return t.scrollWidth <= g.clientWidth + 1; });
+  ok(fits, 'the game title fits its header on a 320 px phone');
+  await N.locator('.arcade-game .arcade-top .icon-btn').first().click();
+  await N.waitForSelector('.cabinet-skyline');
+  ok(await N.locator('.cabinet-skyline .share-chat').count() === 1, 'a game in progress is shared from its cabinet');
 
   ok(errs.length === 0, `no page errors ${errs.join(' | ')}`);
   console.log(failed ? `\n${failed} FAILED` : '\nALL CHAT CHECKS PASSED');

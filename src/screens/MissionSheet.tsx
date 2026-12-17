@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ShareToChat } from '../components/ShareToChat';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { Sheet } from '../components/Sheet';
@@ -65,6 +66,7 @@ export function MissionSheet() {
           <span className="row" style={{ gap: 6 }}><Avatar p={creator} size={22} /> {fill(t.mission.from, { name: creator?.id === uid ? t.mission.you : creator?.name ?? t.common.partner })}</span>
           <span>→ {assignees.map((p) => (p!.id === uid ? t.mission.you : p!.name)).join(' & ')}</span>
         </div>
+        {!locked && <div className="mission-share"><ShareToChat type="mission" id={m.id} title={m.title} /></div>}
       </div>
 
       <div className="sheet-body">

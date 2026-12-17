@@ -23,6 +23,7 @@ import { MessageMenu } from './chat/MessageMenu';
 import { MediaViewer } from './chat/MediaViewer';
 import { SearchBar } from './chat/Search';
 import { useChatWallpaper } from '../lib/chatWallpaper';
+import { Card } from './chat/Card';
 
 const PAGE = 50;
 const TYPING_MS = 5000;
@@ -369,6 +370,14 @@ export function Chat() {
         {rows.map((r) => {
           if (r.kind === 'day') return <div key={'d' + r.day} className="chat-day hud"><span>{dayLabel(t, r.day)}</span></div>;
           const m = r.m;
+          // a date invitation is the plan's live card, on the side of the one who asked; the answers are lines
+          if (m.system === 'date.invited' && m.card_id) {
+            return (
+              <div key={m.id} className={`bubble-row ${m.sender === me ? 'mine' : 'theirs'} first last`}>
+                <div className="bubble has-card" data-id={m.id} data-system={m.system} data-first="true" data-last="true"><Card m={{ ...m, card_type: 'plan' }} /></div>
+              </div>
+            );
+          }
           if (m.system) return <div key={m.id} className="chat-sys" data-id={m.id} data-system={m.system}>{systemText(t, m, w, me, nameOf)}</div>;
           const mine = !!m.sender && m.sender === me;
           const out = m.id.startsWith('out:') ? outbox.items.find((o) => 'out:' + o.client_id === m.id) : undefined;

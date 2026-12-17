@@ -1,6 +1,7 @@
 // Decision Center: deciding something together. Options (with what they cost), then each partner answers on their
 // own: a score per option, what matters, what worries them, a compromise, the most to spend. The server keeps an
 // answer private until both are in; then both see both, side by side, and make the call. No scores to win, no AI.
+import { ShareToChat } from '../components/ShareToChat';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { backend } from '../backend';
@@ -142,6 +143,8 @@ function DecisionView({ d, world, uid, onBack, onEdit, onAnswer }: {
       <div className="row decision-meta" style={{ marginTop: 6 }}>
         <span className={`stage-pill hud st-${stage}`}>{stageText(stage, t, pName)}</span>
         {d.due_day && !d.decided_at && <span className="hud dim">{fill(t.decide.byDate, { date: longDay(d.due_day) })}</span>}
+        <span className="grow" />
+        <ShareToChat type="decision" id={d.id} title={d.title} />
       </div>
       {d.note && <div className="dim decision-note">{d.note}</div>}
 

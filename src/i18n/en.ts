@@ -1712,6 +1712,16 @@ export const en = {
     noHits: 'Nothing found',
     closeSearch: 'Close search',
     loadingOlder: 'Loading earlier messages…',
+    share: 'Share to chat',
+    shareTitle: 'Send to the chat: “{title}”',
+    shareCaption: 'Caption',
+    shareCaptionPh: 'A few words (optional)',
+    shareSend: 'Send',
+    shared: 'Sent to the chat',
+    openChat: 'Open chat',
+    cardOpen: 'Open',
+    cardAccept: 'Accept',
+    cardTypes: { plan: 'Plan', mission: 'Mission', place: 'Place', memory: 'Memory', game: 'Game', gift: 'Gift', goal: 'Goal', decision: 'Decision', future: 'Future' },
     // the date invitation and its answer, written by the app into the chat
     sys: {
       invited: '{name} asks you on a date: “{title}”',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { A, B, mkMission, mkWorld } from './fixtures';
-import { exportMine, guardLocation, isTimeZone, levelOf, roundApprox, roundCity } from './privacy';
+import { collectChat, exportMine, guardLocation, isTimeZone, levelOf, roundApprox, roundCity } from './privacy';
+import type { ChatMessage } from './types';
 
 describe('location levels', () => {
   it('reads the level, and falls back to the old switch for older data', () => {
@@ -55,6 +56,29 @@ describe('download my data', () => {
       max_cost: null, submitted_at: '2026-12-01T00:00:00Z', created_at: '', updated_at: '' });
     const out = exportMine(mkWorld({ decisionAnswers: [answer(A), answer(B)] }), A) as { decision_answers: { user_id: string }[] };
     expect(out.decision_answers.map((a) => a.user_id)).toEqual([A]);
+  });
+});
+
+describe('my chat in the download', () => {
+  const msg = (id: string, sender: string | null, at: string): ChatMessage => ({ id, crew_id: 'c1', sender, body: id, media: null, media_kind: null, media_w: null, media_h: null,
+    reply_to: null, card_type: null, card_id: null, system: null, client_id: null, created_at: at, edited_at: null, deleted_at: null });
+  it('holds the messages I wrote, not my partner\'s', () => {
+    const chat = [msg('m1', A, '2026-12-01T10:00:00Z'), msg('m2', B, '2026-12-01T10:01:00Z'), msg('m3', A, '2026-12-01T10:02:00Z')];
+    const out = exportMine(mkWorld({}), A, new Date(), chat) as { chat_messages: ChatMessage[] };
+    expect(out.chat_messages.map((m) => m.id)).toEqual(['m1', 'm3']);
+    expect((exportMine(mkWorld({}), A) as { chat_messages: ChatMessage[] }).chat_messages).toEqual([]);
+  });
+  it('reads the whole conversation page by page, oldest first', async () => {
+    const all = Array.from({ length: 7 }, (_, i) => msg('m' + i, A, `2026-12-01T10:0${i}:00Z`));
+    const asked: (string | undefined)[] = [];
+    const page = async (before?: string, limit = 3) => {
+      asked.push(before);
+      const older = all.filter((m) => !before || m.created_at < before);
+      return { messages: older.slice(-limit) };
+    };
+    const got = await collectChat(page, 3);
+    expect(got.map((m) => m.id)).toEqual(all.map((m) => m.id));
+    expect(asked).toEqual([undefined, all[4].created_at, all[1].created_at]);
   });
 });
 

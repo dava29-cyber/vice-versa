@@ -1,5 +1,6 @@
 // Rewards, opened from the Phone: the partner's shop and mine, the vouchers and gifts to cash in, and what I owe.
 // Moved here unchanged from the Phone screen; stocking a reward is a view inside this sheet, not a second sheet.
+import { ShareToChat } from '../../components/ShareToChat';
 import { useState } from 'react';
 import { useBusy } from '../../lib/useBusy';
 import { useStore } from '../../store';
@@ -69,6 +70,7 @@ export function RewardsSheet({ onClose }: { onClose: () => void }) {
             <div key={g.id} className="voucher gift">
               <Icon name="gift" size={22} color="var(--game-cash)" />
               <div className="grow"><div className="voucher-title">{g.text}</div><div className="voucher-sub">{fill(t.phone.giftFrom, { name: partnerName })}</div></div>
+              <ShareToChat type="gift" id={g.id} title={g.text} className="icon-only" />
               <button className="btn sm primary" onClick={() => cashInGift(g.id, g.text, g.giver)}>{t.phone.cashIn}</button>
             </div>
           ))}
@@ -83,6 +85,7 @@ export function RewardsSheet({ onClose }: { onClose: () => void }) {
             <div key={g.id} className="voucher gift owed">
               <Icon name="gift" size={22} color="var(--accent)" />
               <div className="grow"><div className="voucher-title">{g.text}</div><div className="voucher-sub">{fill(t.phone.earnedGift, { name: partnerName })}</div></div>
+              <ShareToChat type="gift" id={g.id} title={g.text} className="icon-only" />
             </div>
           ))}
           {owed.map((p) => (

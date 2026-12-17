@@ -1,6 +1,6 @@
 // Privacy helpers shared by the store, the map and the Privacy screen. The server applies the same
 // rounding (supabase/schema.sql, profiles_location_guard), so an old or tampered phone can't do better.
-import type { LocationLevel, Profile, World } from './types';
+import type { ChatMessage, LocationLevel, Profile, World } from './types';
 
 type Point = { lat: number; lng: number };
 
@@ -49,7 +49,7 @@ export function deviceTimeZone(): string | null {
 
 /** Everything the app shows me, as one JSON document: my own profile in full, the couple's shared
  *  records, and only my partner's id and name (their location and city are theirs to download). */
-export function exportMine(w: World, me: string, now = new Date()): object {
+export function exportMine(w: World, me: string, now = new Date(), chat: ChatMessage[] = []): object {
   const mine = w.profiles.find((p) => p.id === me) ?? null;
   const partner = w.profiles.find((p) => p.id !== me);
   return {
@@ -82,7 +82,22 @@ export function exportMine(w: World, me: string, now = new Date()): object {
     // my own answers only: my partner's are theirs to download
     decision_answers: (w.decisionAnswers ?? []).filter((a) => a.user_id === me),
     memories: w.memories ?? [],
+    // the messages I wrote (the chat is not in the world: the caller reads it with collectChat)
+    chat_messages: chat.filter((m) => m.sender === me),
   };
+}
+
+/** The whole conversation, oldest first, read a page at a time from the newest back. */
+export async function collectChat(page: (before?: string, limit?: number) => Promise<{ messages: ChatMessage[] }>, limit = 200): Promise<ChatMessage[]> {
+  const out: ChatMessage[] = [];
+  let before: string | undefined;
+  for (let i = 0; i < 1000; i++) {
+    const { messages } = await page(before, limit);
+    out.unshift(...messages);
+    if (messages.length < limit) break;
+    before = messages[0].created_at;
+  }
+  return out;
 }
 
 type LocFields = { share_location: boolean; location_level?: LocationLevel; lat: number | null; lng: number | null; location_at: string | null };

@@ -19,7 +19,7 @@ import { LanguagePicker } from '../components/LanguagePicker';
 import { LeaveCard, PrivacyBody } from './PrivacySheet';
 import { NotifyBody } from './NotifySettings';
 import { setThemePref, THEME_PREFS, useTheme } from '../lib/theme';
-import { exportMine, levelOf } from '../game/privacy';
+import { collectChat, exportMine, levelOf } from '../game/privacy';
 import { rankTitle } from '../game/progression';
 import { RELATIONSHIP_MODES } from '../game/types';
 import { fill, setLang, tr, useT } from '../i18n';
@@ -74,8 +74,10 @@ export function Settings() {
   const titles: Record<Exclude<Page, null>, string> = { notify: t.activity.set.title, privacy: t.privacy.title, leave: t.settings.deleteAccount };
   const demo = backend.mode === 'demo';
 
-  function download() {
-    const data = exportMine(s.world!, me!.id);
+  async function download() {
+    // the chat is not in the world: read all of it first (a failure leaves it out rather than blocking the download)
+    const chat = await collectChat((before, limit) => backend.chatPage(before, limit)).catch(() => []);
+    const data = exportMine(s.world!, me!.id, new Date(), chat);
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;

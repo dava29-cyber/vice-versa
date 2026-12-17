@@ -1429,3 +1429,30 @@ button.today-row:active { background: var(--surface-press); }
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--wall-ink);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' shape-rendering='crispEdges'%3E%3Crect x='0' y='132' width='14' height='28'/%3E%3Crect x='16' y='116' width='10' height='44'/%3E%3Crect x='28' y='140' width='18' height='20'/%3E%3Crect x='48' y='104' width='8' height='56'/%3E%3Crect x='58' y='126' width='20' height='34'/%3E%3Crect x='80' y='112' width='12' height='48'/%3E%3Crect x='94' y='134' width='22' height='26'/%3E%3Crect x='118' y='120' width='10' height='40'/%3E%3Crect x='130' y='130' width='16' height='30'/%3E%3Crect x='148' y='110' width='12' height='50'/%3E%3Crect x='51' y='96' width='2' height='8'/%3E%3Crect x='12' y='14' width='2' height='2'/%3E%3Crect x='44' y='30' width='2' height='2'/%3E%3Crect x='70' y='8' width='2' height='2'/%3E%3Crect x='102' y='22' width='2' height='2'/%3E%3Crect x='138' y='12' width='2' height='2'/%3E%3Crect x='24' y='58' width='2' height='2'/%3E%3Crect x='88' y='52' width='2' height='2'/%3E%3Crect x='124' y='70' width='2' height='2'/%3E%3Crect x='150' y='40' width='2' height='2'/%3E%3Crect x='60' y='78' width='2' height='2'/%3E%3Crect x='27' y='36' width='8' height='2'/%3E%3Crect x='30' y='33' width='2' height='8'/%3E%3Crect x='111' y='46' width='8' height='2'/%3E%3Crect x='114' y='43' width='2' height='8'/%3E%3C/svg%3E") 0 0 / 160px 160px repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' shape-rendering='crispEdges'%3E%3Crect x='0' y='132' width='14' height='28'/%3E%3Crect x='16' y='116' width='10' height='44'/%3E%3Crect x='28' y='140' width='18' height='20'/%3E%3Crect x='48' y='104' width='8' height='56'/%3E%3Crect x='58' y='126' width='20' height='34'/%3E%3Crect x='80' y='112' width='12' height='48'/%3E%3Crect x='94' y='134' width='22' height='26'/%3E%3Crect x='118' y='120' width='10' height='40'/%3E%3Crect x='130' y='130' width='16' height='30'/%3E%3Crect x='148' y='110' width='12' height='50'/%3E%3Crect x='51' y='96' width='2' height='8'/%3E%3Crect x='12' y='14' width='2' height='2'/%3E%3Crect x='44' y='30' width='2' height='2'/%3E%3Crect x='70' y='8' width='2' height='2'/%3E%3Crect x='102' y='22' width='2' height='2'/%3E%3Crect x='138' y='12' width='2' height='2'/%3E%3Crect x='24' y='58' width='2' height='2'/%3E%3Crect x='88' y='52' width='2' height='2'/%3E%3Crect x='124' y='70' width='2' height='2'/%3E%3Crect x='150' y='40' width='2' height='2'/%3E%3Crect x='60' y='78' width='2' height='2'/%3E%3Crect x='27' y='36' width='8' height='2'/%3E%3Crect x='30' y='33' width='2' height='8'/%3E%3Crect x='111' y='46' width='8' height='2'/%3E%3Crect x='114' y='43' width='2' height='8'/%3E%3C/svg%3E") 0 0 / 160px 160px repeat;
 }
+
+/* a toast with a button (after sharing to the chat: «Open chat») */
+.toast.has-action { display: flex; align-items: center; gap: var(--s-3); padding-right: var(--s-2); pointer-events: auto; }
+.toast-action { min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-pill); font-size: var(--t-label); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); white-space: nowrap; }
+
+/* ───── shared things in the chat: live cards, and «share to chat» ───── */
+.bubble.has-card { width: min(280px, 78vw); padding: var(--s-3); }
+.chat-card { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.chat-card + .bubble-text { display: block; margin-top: var(--s-2); }
+.chat-card-head { display: flex; gap: var(--s-3); align-items: flex-start; }
+.chat-card-ico { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, currentColor 12%, transparent); }
+.chat-card-kind { font-size: var(--t-label); opacity: 0.75; letter-spacing: 0.04em; }
+.chat-card-title { font-weight: 700; font-size: var(--t-body); line-height: 1.3; overflow-wrap: anywhere; }
+.chat-card-sub { font-size: var(--t-meta); opacity: 0.8; margin-top: 2px; }
+.chat-card-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.chat-card-actions > .btn, .chat-card-actions .row > .btn { flex: 1; }
+.chat-card-actions .invite-answer { width: 100%; }
+.chat-card-actions .invite-done { width: 100%; }
+.bubble-row.mine .chat-card .btn.ghost { color: inherit; border-color: color-mix(in srgb, currentColor 30%, transparent); background: color-mix(in srgb, currentColor 8%, transparent); }
+.chat-card .invite-chip { align-self: flex-start; margin: 0; }
+.chat-card.gone { flex-direction: row; align-items: center; opacity: 0.75; font-style: italic; }
+.sheet-share, .mission-share { display: flex; margin-top: var(--s-3); }
+.goal-foot { display: flex; align-items: center; gap: var(--s-2); margin-top: 6px; }
+.goal-foot .goal-tracks { flex: 1; margin-top: 0; }
+.goal-actions { display: flex; align-items: center; gap: var(--s-2); margin-top: 10px; }
+.share-chat.icon-only { flex: none; }

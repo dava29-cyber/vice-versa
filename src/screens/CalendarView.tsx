@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ShareToChat } from '../components/ShareToChat';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { Sheet } from '../components/Sheet';
@@ -12,8 +13,9 @@ import { InviteAnswer } from './ActivitySheet';
 import { formatMoney } from '../game/money';
 import { fill, plural, useT } from '../i18n';
 import { fmtClock, fmtMonthYear, fmtWeekdays } from '../i18n/format';
+import { CAL_FOCUS, focusCalendar } from '../lib/calendarFocus';
 
-const FOCUS = 'vv-cal-focus';
+const FOCUS = CAL_FOCUS;
 export const today = () => localDay(new Date().toISOString());
 
 const shiftMonth = (month: string, by: number) => {
@@ -23,11 +25,7 @@ const shiftMonth = (month: string, by: number) => {
 };
 const monthTitle = (month: string) => fmtMonthYear(`${month}-01`);
 
-/** Open the calendar on a day, from anywhere (the Phone screen's Next up line). */
-export function focusCalendar(day: string) {
-  localStorage.setItem('vv-jobs-view', 'calendar');
-  sessionStorage.setItem(FOCUS, day);
-}
+export { focusCalendar };
 
 type Editing = { day: string; event?: CalEvent } | null;
 
@@ -263,6 +261,7 @@ function EventSheet({ day: day0, event, onClose }: { day: string; event?: CalEve
           {event && (
             <div className="row" style={{ gap: 10 }}>
               <button className="btn ghost grow" onClick={toMission}><Icon name="target" size={16} /> {t.calendar.makeMission}</button>
+              <ShareToChat type="plan" id={event.id} title={event.title} className="lg" />
               <button className="btn ghost" aria-label={t.common.delete} onClick={() => void remove()}><Icon name="trash" size={18} /></button>
             </div>
           )}

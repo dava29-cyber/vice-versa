@@ -118,7 +118,12 @@ function Toasts() {
   const { toasts } = useStore();
   return (
     <div className="toasts">
-      {toasts.map((t) => <div key={t.id} className={`toast panel ${t.tone ?? ''}`}>{t.text}</div>)}
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast panel ${t.tone ?? ''} ${t.action ? 'has-action' : ''}`} role="status">
+          <span>{t.text}</span>
+          {t.action && <button className="toast-action hud" onClick={t.action.run}>{t.action.label}</button>}
+        </div>
+      ))}
     </div>
   );
 }

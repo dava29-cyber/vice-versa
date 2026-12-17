@@ -1,6 +1,7 @@
 // Memories: the couple's timeline. It fills itself from what already happened (missions, daily photos, anniversaries,
 // goals reached, decisions made); the couple adds the rest by hand: a trip, a first date, a photo with a few words.
 // Organized by date, place and kind. Only the two of them see it. No points for memories.
+import { ShareToChat } from '../components/ShareToChat';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { backend } from '../backend';
@@ -227,6 +228,7 @@ function ItemView({ item, world, onBack, onEdit, onPreset, onPhoto }: {
       </div>
       <div className="display mem-head">{itemTitle(item, t)}</div>
       <div className="hud dim">{dayRange(item)}{who ? ` · ${who}` : ''}</div>
+      {memory && <div className="sheet-share"><ShareToChat type="memory" id={memory.id} title={memory.title} /></div>}
       {item.source === 'decision' && item.detail && <div className="card mem-chose">{fill(t.memories.chose, { option: item.detail })}</div>}
       {item.note && <p className="mem-note">{item.note}</p>}
       {item.place && (

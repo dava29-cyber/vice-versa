@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ShareToChat } from './ShareToChat';
 import { useStore } from '../store';
 import { backend } from '../backend';
 import { Sheet } from './Sheet';
@@ -24,6 +25,7 @@ export function PlaceSheet() {
       <div className="sheet-body place-sheet">
         <div className="display" style={{ fontSize: 28 }}>{d.id ? t.map.editPlace : t.map.newPlace}</div>
         <div className="row dim" style={{ gap: 6, marginTop: 4 }}><Icon name="pin" size={16} /> <span className="ellipsis">{d.address || t.composer.droppedPin}</span></div>
+        {d.id && <div className="sheet-share"><ShareToChat type="place" id={d.id} title={d.name} /></div>}
         <div className="col" style={{ marginTop: 12 }}>
           <div className="field"><label>{t.map.name}</label>
             <input className="input" maxLength={40} placeholder={t.map.namePh} value={name} onChange={(e) => setName(e.target.value)} data-autofocus /></div>

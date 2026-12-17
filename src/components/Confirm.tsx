@@ -12,7 +12,7 @@ export interface Ask {
   cancel?: string;
   tone?: 'bad' | 'primary';
   /** Ask for a line of text as well, e.g. a reason. The answer is the text (possibly empty). */
-  input?: { label: string; placeholder?: string; suggestions?: string[]; max?: number };
+  input?: { label: string; placeholder?: string; suggestions?: string[]; max?: number; className?: string };
 }
 
 type Pending = Ask & { resolve: (answer: string | null) => void };
@@ -59,7 +59,7 @@ export function ConfirmHost() {
         {p.input && (
           <form className="field confirm-field" onSubmit={(e) => { e.preventDefault(); close(text.trim()); }}>
             <label htmlFor="confirm-input">{p.input.label}</label>
-            <input id="confirm-input" ref={inputRef} className="input" value={text} maxLength={p.input.max ?? 140}
+            <input id="confirm-input" ref={inputRef} className={`input ${p.input.className ?? ''}`} value={text} maxLength={p.input.max ?? 140}
               placeholder={p.input.placeholder} onChange={(e) => setText(e.target.value)} />
             {!!p.input.suggestions?.length && (
               <div className="confirm-chips">

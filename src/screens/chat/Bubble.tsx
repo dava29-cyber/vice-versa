@@ -4,6 +4,7 @@
 import { useRef } from 'react';
 import { Icon } from '../../components/Icon';
 import { Photo } from '../../components/Photo';
+import { Card } from './Card';
 import { useT } from '../../i18n';
 import { fmtClock } from '../../i18n/format';
 import type { ChatMessage } from '../../game/types';
@@ -62,7 +63,7 @@ export function Bubble(p: BubbleProps) {
     <div className={`bubble-row ${mine ? 'mine' : 'theirs'} ${first ? 'first' : ''} ${last ? 'last' : ''}`}>
       <div
         ref={el}
-        className={`bubble ${deleted ? 'deleted' : ''} ${m.media && !m.body ? 'media-only' : ''}`}
+        className={`bubble ${deleted ? 'deleted' : ''} ${m.media && !m.body ? 'media-only' : ''} ${m.card_type && !deleted ? 'has-card' : ''}`}
         data-id={m.id} data-mine={String(mine)} data-first={String(first)} data-last={String(last)}
         data-pending={pending ? 'true' : undefined} data-failed={failed ? 'true' : undefined}
         onTouchStart={(e) => {
@@ -120,6 +121,7 @@ export function Bubble(p: BubbleProps) {
             {m.media_kind === 'gif' && <span className="bubble-gif hud">GIF</span>}
           </div>
         )}
+        {m.card_type && !deleted && <Card m={m} />}
         {deleted ? <span className="bubble-text dim">{t.chat.deleted}</span> : m.body && <span className="bubble-text">{m.body}</span>}
         <span className="bubble-meta">
           {m.edited_at && !deleted && <span className="edited">{t.chat.edited}</span>}

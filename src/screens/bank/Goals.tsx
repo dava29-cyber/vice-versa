@@ -1,5 +1,6 @@
 // Savings goals: several at once, shared or personal, each with an amount and an optional date.
 // Progress is real (money put aside, or real balances); the pace and the date are estimates and say so.
+import { ShareToChat } from '../../components/ShareToChat';
 import { useMemo, useState } from 'react';
 import { useStore } from '../../store';
 import { backend } from '../../backend';
@@ -63,6 +64,8 @@ function GoalCard({ v, world, uid, onEdit, onMove }: { v: GoalView; world: World
   const g = v.goal;
   const mine = g.owner == null || g.owner === uid;
   const title = g.title.trim() || t.bank.savingsGoal;
+  const share = g.owner == null ? <ShareToChat type="goal" id={g.id} title={title} className="icon-only" /> : null;
+  const canMove = g.tracks === 'set_aside' && mine && !g.done_at;
   return (
     <div className={`card goal-card ${v.reached ? 'reached' : ''}`}>
       <button className="goal-head" disabled={!mine} onClick={onEdit} aria-label={fill(t.bank.change, { what: title })}>
@@ -77,7 +80,10 @@ function GoalCard({ v, world, uid, onEdit, onMove }: { v: GoalView; world: World
         {v.reached && <span className="goal-badge"><Icon name="check" size={14} /> {t.finance.goalReached}</span>}
       </div>
       <XpBar progress={v.pct} height={8} color="linear-gradient(90deg,#2fa8d0,#7fe0ff)" />
-      <div className="hud dim goal-tracks">{t.finance.tracks[g.tracks]}{g.tracks === 'account' ? ` · ${g.owner ? fill(t.finance.personalOf, { name: world.profiles.find((p) => p.id === g.owner)?.name ?? '' }) : t.bank.joint}` : ''}</div>
+      <div className="goal-foot">
+        <div className="hud dim goal-tracks">{t.finance.tracks[g.tracks]}{g.tracks === 'account' ? ` · ${g.owner ? fill(t.finance.personalOf, { name: world.profiles.find((p) => p.id === g.owner)?.name ?? '' }) : t.bank.joint}` : ''}</div>
+        {!canMove && share}
+      </div>
       {!v.reached && (
         <div className="goal-estimate">
           <div className="hud">
@@ -94,8 +100,11 @@ function GoalCard({ v, world, uid, onEdit, onMove }: { v: GoalView; world: World
         </div>
       )}
       {g.note && <div className="dim goal-note">{g.note}</div>}
-      {g.tracks === 'set_aside' && mine && !g.done_at && (
-        <button className="btn sm block" style={{ marginTop: 10, background: SAVED_COLOR, color: '#fff' }} onClick={onMove}><Icon name="piggy" size={16} /> {t.finance.putAside}</button>
+      {canMove && (
+        <div className="goal-actions">
+          <button className="btn sm grow" style={{ background: SAVED_COLOR, color: '#fff' }} onClick={onMove}><Icon name="piggy" size={16} /> {t.finance.putAside}</button>
+          {share}
+        </div>
       )}
       {v.reached && mine && !g.done_at && <DoneButton goal={g} />}
     </div>

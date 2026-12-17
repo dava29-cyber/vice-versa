@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ShareToChat } from '../components/ShareToChat';
 import { createPortal } from 'react-dom';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -189,8 +190,8 @@ export function MapScreen({ visible }: { visible: boolean }) {
   const { mapFocus } = s;
   useEffect(() => {
     if (!mapFocus || !ready) return;
-    setShowHistory(true);
-    setPlaceId(null);
+    setShowHistory(!mapFocus.placeId);
+    setPlaceId(mapFocus.placeId ?? null);
     setTimeout(() => { mapRef.current?.resize(); flyTo(mapFocus.lat, mapFocus.lng); }, 80);
   }, [mapFocus?.at, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -272,6 +273,7 @@ export function MapScreen({ visible }: { visible: boolean }) {
                 </div>
                 <div className="place-card-actions">
                   <button className="btn sm primary grow" onClick={() => { setPlaceId(null); s.openComposer({ lat: selectedPlace.lat, lng: selectedPlace.lng, place_name: selectedPlace.name }); }}>{t.map.planHere}</button>
+                  <ShareToChat type="place" id={selectedPlace.id} title={selectedPlace.name} className="icon-only" />
                 </div>
               </div>
             )}
