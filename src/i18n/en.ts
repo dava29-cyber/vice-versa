@@ -2,6 +2,7 @@
 // the build. Placeholders are {name}; plurals are { one, other } here and { one, few, many, other } in uk/ru.
 // User content (mission titles, plans, notes, places, names) never goes in here.
 import { betaEn } from './beta.en';
+import { vgameEn } from './vgame.en';
 import type { Plural } from './index';
 import { vEn, type VDict } from './v.en';
 
@@ -1772,6 +1773,7 @@ export const en = {
   },
   v: vEn as VDict,
   beta: betaEn,
+  vgame: vgameEn,
 };
 
 export type Dict = typeof en;

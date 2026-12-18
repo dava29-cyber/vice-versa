@@ -9,12 +9,18 @@ export const HEAD_Y = L * 0.75; // the cue ball starts behind this line
 export const FOOT_Y = L * 0.25; // the rack's apex
 
 const DT = 1 / 1000;
-const ROLL = 420; // rolling resistance, mm/s²
-const DRAG = 0.22; // speed-proportional loss, 1/s
+// The cloth: a struck ball first slides (high friction) until its spin matches its speed, then rolls (low friction).
+const SLIDE = 0.2 * 9810; // sliding friction, mm/s² (μ ≈ 0.2)
+const ROLL = 150; // rolling resistance, mm/s²
+const DRAG = 0.1; // speed-proportional loss (air, cloth nap), 1/s
+const SPIN_DECAY = 900; // side spin dies down against the cloth, mm/s²
+const TIP = 1.25; // a full-offset tip hit (half a radius) gives spin of 1.25× the ball's speed
 const BALL_E = 0.94;
 const RAIL_E = 0.72;
+const RAIL_TANGENT = 0.94; // how much running speed the cushion keeps
+const ENGLISH = 0.22; // how strongly side spin bends the bounce
 const STOP = 6;
-export const MAX_SPEED = 6200;
+export const MAX_SPEED = 8000; // a strong break, about 18 mph
 
 export interface Ball { n: number; x: number; y: number; in?: boolean }
 export interface Vec { x: number; y: number }
@@ -76,7 +82,8 @@ export function rackBalls(rand: () => number): Ball[] {
   const dy = R * 2 * 0.8661 + 0.4;
   rows.forEach((n, row) => {
     for (let i = 0; i < n; i++) {
-      out.push({ n: order[k++], x: round(W / 2 + (i - (n - 1) / 2) * (2 * R + 0.4)), y: round(FOOT_Y - row * dy) });
+      // a real rack is never perfect: tiny uneven gaps are what make the balls scatter on the break
+      out.push({ n: order[k++], x: round(W / 2 + (i - (n - 1) / 2) * (2 * R + 0.4) + rand() * 0.15), y: round(FOOT_Y - row * dy - rand() * 0.2) });
     }
   });
   return out.sort((a, b) => a.n - b.n);
@@ -86,7 +93,8 @@ export const round = (v: number) => Math.round(v * 100) / 100;
 
 // ─── a shot ───
 
-export interface ShotInput { vx: number; vy: number; spin: number }
+/** spin: follow (+1) to draw (−1); side: right english (+1) to left (−1). */
+export interface ShotInput { vx: number; vy: number; spin: number; side?: number }
 export interface ShotEvent { t: number; kind: 'clack' | 'cushion' | 'pocket'; v: number; n?: number }
 export interface ShotResult {
   balls: Ball[];
@@ -101,19 +109,28 @@ export interface ShotResult {
   railAfterContact: boolean;
   /** Did the cue ball touch a cushion before its first contact (for the break count, not a rule here). */
   duration: number;
+  /** With opts.trace: the cue ball's velocity at each 1/60 s and whether it has started rolling. */
+  trace?: { vx: number; vy: number; rolling: boolean }[];
 }
 
-interface Body { n: number; x: number; y: number; vx: number; vy: number; on: boolean }
+/** A ball in motion. (wx, wy) is its roll: the speed it would have if it were rolling without slipping;
+ *  a centre hit starts it at 0 (pure slide), follow ahead of the speed, draw behind it. wz is side spin. */
+interface Body { n: number; x: number; y: number; vx: number; vy: number; wx: number; wy: number; wz: number; on: boolean }
 
 /** Run a shot to rest. Pure: same balls and shot, same result. */
-export function simulate(start: Ball[], shot: ShotInput, opts: { maxSeconds?: number; frames?: boolean } = {}): ShotResult {
-  const bodies: Body[] = start.filter((b) => !b.in).map((b) => ({ n: b.n, x: b.x, y: b.y, vx: 0, vy: 0, on: true }));
+export function simulate(start: Ball[], shot: ShotInput, opts: { maxSeconds?: number; frames?: boolean; trace?: boolean } = {}): ShotResult {
+  const bodies: Body[] = start.filter((b) => !b.in).map((b) => ({ n: b.n, x: b.x, y: b.y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, on: true }));
   const cue = bodies.find((b) => b.n === 0);
   const speed = Math.sqrt(shot.vx * shot.vx + shot.vy * shot.vy);
   const scale = speed > MAX_SPEED ? MAX_SPEED / speed : 1;
-  if (cue) { cue.vx = shot.vx * scale; cue.vy = shot.vy * scale; }
-  const dirX = speed ? shot.vx / speed : 0, dirY = speed ? shot.vy / speed : 0;
-  let spinLeft = cue ? Math.max(-1, Math.min(1, shot.spin)) : 0;
+  const clamp = (v: number) => (v > 1 ? 1 : v < -1 ? -1 : v || 0);
+  if (cue) {
+    cue.vx = shot.vx * scale; cue.vy = shot.vy * scale;
+    const top = clamp(shot.spin) * TIP, side = clamp(shot.side ?? 0) * TIP;
+    cue.wx = cue.vx * top; cue.wy = cue.vy * top;
+    cue.wz = speed * scale * side;
+  }
+  const trace: { vx: number; vy: number; rolling: boolean }[] = [];
 
   const events: ShotEvent[] = [];
   const pocketed: { n: number; pocket: number }[] = [];
@@ -135,49 +152,76 @@ export function simulate(start: Ball[], shot: ShotInput, opts: { maxSeconds?: nu
 
   for (; step < maxSteps; step++) {
     let moving = false;
-    // move and slow down
+    // move, slide, roll and slow down
     for (const b of bodies) {
       if (!b.on) continue;
+      const sx = b.vx - b.wx, sy = b.vy - b.wy;
+      const slip = Math.sqrt(sx * sx + sy * sy);
+      if (slip > 1) {
+        // the cloth pulls the speed and the roll towards each other; the roll changes 2.5× as fast (a solid ball)
+        const dv = SLIDE * DT;
+        if (dv * 3.5 >= slip) {
+          b.vx -= sx / 3.5; b.vy -= sy / 3.5;
+          b.wx = b.vx; b.wy = b.vy;
+        } else {
+          const ux = sx / slip, uy = sy / slip;
+          b.vx -= ux * dv; b.vy -= uy * dv;
+          b.wx += ux * dv * 2.5; b.wy += uy * dv * 2.5;
+        }
+      } else {
+        b.wx = b.vx; b.wy = b.vy;
+      }
       const v = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+      if (b.wz !== 0) {
+        const d = SPIN_DECAY * DT;
+        b.wz = b.wz > d ? b.wz - d : b.wz < -d ? b.wz + d : 0;
+      }
       if (v === 0) continue;
-      const nv = v - (ROLL + DRAG * v) * DT;
-      if (nv <= STOP) { b.vx = 0; b.vy = 0; continue; }
-      const k = nv / v;
-      b.vx *= k; b.vy *= k;
+      const rolling = slip <= 1;
+      if (rolling) {
+        const nv = v - (ROLL + DRAG * v) * DT;
+        if (nv <= STOP) { b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0; b.wz = 0; continue; }
+        const k = nv / v;
+        b.vx *= k; b.vy *= k; b.wx = b.vx; b.wy = b.vy;
+      } else {
+        const k = 1 - DRAG * DT;
+        b.vx *= k; b.vy *= k;
+      }
       b.x += b.vx * DT; b.y += b.vy * DT;
       moving = true;
     }
-    // balls on balls
-    for (let i = 0; i < bodies.length; i++) {
-      const a = bodies[i];
-      if (!a.on) continue;
-      for (let j = i + 1; j < bodies.length; j++) {
-        const b = bodies[j];
-        if (!b.on) continue;
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 >= 4 * R * R || d2 === 0) continue;
-        const d = Math.sqrt(d2);
-        const nx = dx / d, ny = dy / d;
-        const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-        // push apart
-        const over = (2 * R - d) / 2;
-        a.x -= nx * over; a.y -= ny * over; b.x += nx * over; b.y += ny * over;
-        if (rel <= 0) continue;
-        const jmp = ((1 + BALL_E) / 2) * rel;
-        a.vx -= jmp * nx; a.vy -= jmp * ny; b.vx += jmp * nx; b.vy += jmp * ny;
-        if (firstHit === null && (a.n === 0 || b.n === 0)) {
-          firstHit = a.n === 0 ? b.n : a.n;
-          // follow or draw: the cue ball's spin takes over after the first contact
-          const c = a.n === 0 ? a : b;
-          if (spinLeft !== 0) {
-            const push = spinLeft * rel * 0.55;
-            c.vx += dirX * push; c.vy += dirY * push;
-            spinLeft = 0;
-          }
+    // balls on balls: touching balls (a rack) pass a hit straight through, so resolve the contacts a few times
+    for (let pass = 0; pass < 6; pass++) {
+      let hit = false;
+      // alternate the order each pass so no ball number gets the hit first every time
+      const nb = bodies.length;
+      for (let ii = 0; ii < nb; ii++) {
+        const i = pass % 2 ? nb - 1 - ii : ii;
+        const a = bodies[i];
+        if (!a.on) continue;
+        for (let jj = ii + 1; jj < nb; jj++) {
+          const b = bodies[pass % 2 ? nb - 1 - jj : jj];
+          if (!b.on) continue;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= 4 * R * R || d2 === 0) continue;
+          const d = Math.sqrt(d2);
+          const nx = dx / d, ny = dy / d;
+          const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+          // push apart
+          const over = (2 * R - d) / 2;
+          a.x -= nx * over; a.y -= ny * over; b.x += nx * over; b.y += ny * over;
+          if (rel <= 0) continue;
+          hit = true;
+          const jmp = ((1 + BALL_E) / 2) * rel;
+          a.vx -= jmp * nx; a.vy -= jmp * ny; b.vx += jmp * nx; b.vy += jmp * ny;
+          // only the speed along the line of centres passes on: each ball keeps its own spin, which is what
+          // makes a centre hit stop, follow carry on and draw come back once the cloth takes over
+          if (firstHit === null && (a.n === 0 || b.n === 0)) firstHit = a.n === 0 ? b.n : a.n;
+          events.push({ t: step * DT, kind: 'clack', v: rel, n: a.n === 0 || b.n === 0 ? 0 : a.n });
         }
-        events.push({ t: step * DT, kind: 'clack', v: rel, n: a.n === 0 || b.n === 0 ? 0 : a.n });
       }
+      if (!hit) break;
     }
     // cushions and jaws
     for (const b of bodies) {
@@ -197,8 +241,16 @@ export function simulate(start: Ball[], shot: ShotInput, opts: { maxSeconds?: nu
         const vn = b.vx * nx + b.vy * ny;
         if (vn >= 0) continue;
         const tx = b.vx - vn * nx, ty = b.vy - vn * ny;
-        b.vx = tx * 0.94 - vn * RAIL_E * nx;
-        b.vy = ty * 0.94 - vn * RAIL_E * ny;
+        b.vx = tx * RAIL_TANGENT - vn * RAIL_E * nx;
+        b.vy = ty * RAIL_TANGENT - vn * RAIL_E * ny;
+        // side spin grips the cushion and throws the ball along it (running or reverse english)
+        if (b.wz !== 0) {
+          b.vx += -ny * b.wz * ENGLISH; b.vy += nx * b.wz * ENGLISH;
+          b.wz *= 0.55;
+        }
+        // the cushion's nose kills most of the roll into it and turns a little of it back
+        const wn = b.wx * nx + b.wy * ny;
+        b.wx -= wn * 1.4 * nx; b.wy -= wn * 1.4 * ny;
         if (firstHit !== null) railAfter = true;
         if (-vn > 40) events.push({ t: step * DT, kind: 'cushion', v: -vn, n: b.n });
       }
@@ -226,6 +278,10 @@ export function simulate(start: Ball[], shot: ShotInput, opts: { maxSeconds?: nu
       }
     }
     if (wantFrames && step % perFrame === 0) snap();
+    if (opts.trace && cue && step % perFrame === 0) {
+      const sx = cue.vx - cue.wx, sy = cue.vy - cue.wy;
+      trace.push({ vx: cue.vx, vy: cue.vy, rolling: sx * sx + sy * sy <= 1 && (cue.vx !== 0 || cue.vy !== 0) });
+    }
     if (!moving && step > 2) break;
   }
   if (wantFrames) snap();
@@ -236,7 +292,7 @@ export function simulate(start: Ball[], shot: ShotInput, opts: { maxSeconds?: nu
     const body = bodies.find((x) => x.n === b.n)!;
     return gone.has(b.n) ? { n: b.n, x: round(body.x), y: round(body.y), in: true } : { n: b.n, x: round(body.x), y: round(body.y) };
   });
-  return { balls, frames, events, firstHit, pocketed, railAfterContact: railAfter || pocketed.length > 0, duration: step * DT };
+  return { balls, frames, events, firstHit, pocketed, railAfterContact: railAfter || pocketed.length > 0, duration: step * DT, ...(opts.trace ? { trace } : {}) };
 }
 
 // ─── placing the cue ball ───

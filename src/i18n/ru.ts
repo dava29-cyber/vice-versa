@@ -1,5 +1,6 @@
 // Русский. Typed as Dict: every key from en.ts must be here.
 import { betaRu } from './beta.ru';
+import { vgameRu } from './vgame.ru';
 import type { Dict } from './en';
 import { vRu } from './v.ru';
 
@@ -1765,4 +1766,5 @@ export const ru: Dict = {
   },
   v: vRu,
   beta: betaRu,
+  vgame: vgameRu,
 };

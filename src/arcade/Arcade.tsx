@@ -15,6 +15,9 @@ import { startTower, type SkylineState } from './skyline';
 import { SkylineGame, SkylinePractice } from './SkylineGame';
 import { SeaGame } from './SeaGame';
 import { FLEET, type SeaState } from './sea';
+import { VMatchView, VSays } from './VGame';
+import { vLine } from './vtalk';
+import { useVSummary } from '../screens/v/VApp';
 import { PoolGame } from './PoolGame';
 import { rackBalls } from './pool';
 import { startPool } from './poolRules';
@@ -71,6 +74,7 @@ export default function Arcade() {
   if (r.view === 'match') return <MatchView key={r.id} id={r.id} />;
   if (r.view === 'practice') return <SkylinePractice onBack={() => s.openArcade({ view: 'hub' })} />;
   if (r.view === 'start') return <StartGame kind={r.game} />;
+  if (r.view === 'vs-v') return <VMatchView key={r.game} kind={r.game} />;
   return <Hub />;
 }
 
@@ -167,6 +171,9 @@ function Hub() {
                 {!g && <button className="btn primary" disabled={busy !== null} onClick={() => void challenge(kind)}>{busy === kind ? t.composer.sending : kind === 'skyline' ? t.arcade.challenge : fill(t.arcade.challengeName, { name: partner?.name ?? t.common.partner })}</button>}
                 {g && <MatchStatus g={g} uid={uid} partner={partner} onOpen={() => s.openArcade({ view: 'match', id: g.id })} onAnswer={(a) => void answer(g, a)} />}
                 {g && !(g.status === 'invited' && g.opponent === uid) && <ShareToChat type="game" id={g.id} title={GAME_NAMES[kind]} className="icon-only" />}
+                {kind !== 'skyline' && (
+                  <button className="btn ghost play-v" onClick={() => s.openArcade({ view: 'vs-v', game: kind })}>{t.vgame.playV}</button>
+                )}
                 {kind === 'skyline' && (
                   <button className="btn ghost" onClick={() => s.openArcade({ view: 'practice', game: 'skyline' })}>
                     {t.arcade.practice}{best > 0 ? ` · ${fill(t.arcade.bestN, { n: best })}` : ''}
@@ -241,6 +248,9 @@ export interface GameApi {
   fire: (cell: number) => Promise<import('./sea').SeaMove | null>;
   reload: () => Promise<void>;
   toast: (t: string, tone?: 'good' | 'bad' | 'info') => void;
+  /** Sea Battle against V: fleets kept on this phone instead of the server. */
+  fleets?: () => Promise<{ player: string; ships: import('./sea').Ship[] }[]>;
+  place?: (ships: import('./sea').Ship[]) => Promise<void>;
 }
 
 function MatchView({ id }: { id: string }) {
@@ -250,6 +260,19 @@ function MatchView({ id }: { id: string }) {
   const partnerP = s.partner;
   const { match, reload, partnerHere } = useGame(id, me.id);
   const seen = useRef<{ turn: string | null; status: string } | null>(null);
+  // V, when it's on, has a word about the partner's big moments
+  const v = useVSummary();
+  const [vSaid, setVSaid] = useState<{ text: string; n: number } | null>(null);
+  const lastSeq = useRef<number | null>(null);
+  useEffect(() => {
+    if (!match || !partnerP) return;
+    const first = lastSeq.current === null;
+    if (!first && match.seq > lastSeq.current! && v?.enabled && localStorage.getItem('vv-vgame-quiet') !== '1') {
+      const text = vLine(match, me.id, { partner: partnerP.name });
+      if (text) setVSaid((x) => ({ text, n: (x?.n ?? 0) + 1 }));
+    }
+    lastSeq.current = match.seq;
+  }, [match, me.id, partnerP, v?.enabled]);
 
   // a sound when it becomes my turn or the game ends while I am watching
   useEffect(() => {
@@ -359,6 +382,7 @@ function MatchView({ id }: { id: string }) {
         </>}
       />
       <div className="arcade-stage">
+        {vSaid && <VSays key={vSaid.n} text={vSaid.text} look={v?.look} />}
         {match.game === 'skyline' && <SkylineGame api={api} />}
         {match.game === 'sea' && <SeaGame api={api} />}
         {match.game === 'pool' && <PoolGame api={api} />}

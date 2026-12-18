@@ -39,7 +39,7 @@ export function SeaGame({ api }: { api: GameApi }) {
 
   useEffect(() => {
     let on = true;
-    backend.seaFleets(match.id).then((f) => on && setFleets(f)).catch(() => on && setFleets([]));
+    (api.fleets ? api.fleets() : backend.seaFleets(match.id)).then((f) => on && setFleets(f)).catch(() => on && setFleets([]));
     return () => { on = false; };
   }, [match.id, ready, match.status]);
 
@@ -253,7 +253,7 @@ function Harbor({ api, onPlaced }: { api: GameApi; onPlaced: (ships: Ship[]) => 
   const go = async () => {
     setBusy(true);
     try {
-      await backend.seaPlace(match.id, ships);
+      await (api.place ? api.place(ships) : backend.seaPlace(match.id, ships));
       sfx.splash();
       haptic('success');
       onPlaced(ships);

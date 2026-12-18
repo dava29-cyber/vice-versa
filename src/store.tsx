@@ -47,7 +47,9 @@ export type Overlay =
 
 export type ArcadeRoute = { view: 'hub' } | { view: 'match'; id: string } | { view: 'practice'; game: 'skyline' }
   /** Straight into a game from the safehouse: its live match, or a challenge to the partner. */
-  | { view: 'start'; game: 'sea' | 'pool' | 'skyline' };
+  | { view: 'start'; game: 'sea' | 'pool' | 'skyline' }
+  /** A game against V, on this phone. */
+  | { view: 'vs-v'; game: 'sea' | 'pool' };
 
 function arcadeFromUrl(): ArcadeRoute | null {
   const q = new URLSearchParams(location.search);

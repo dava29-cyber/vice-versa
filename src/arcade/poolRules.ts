@@ -20,6 +20,8 @@ export interface PoolMove {
   /** Where the cue ball was placed first (ball in hand). */
   place: { x: number; y: number } | null;
   vx: number; vy: number; spin: number;
+  /** Side spin, −1 (left) to 1 (right); older moves have none. */
+  side?: number;
   /** The pocket called for the 8. */
   call: number | null;
   /** What happened, for the message on the other phone. */

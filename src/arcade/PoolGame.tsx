@@ -24,7 +24,8 @@ export function PoolGame({ api }: { api: GameApi }) {
   const [shown, setShown] = useState<{ seq: number; state: PoolState }>({ seq: match.seq, state: st });
   const [aim, setAim] = useState<Vec>({ x: 0, y: -1 });
   const [power, setPower] = useState(0);
-  const [spin, setSpin] = useState(0);
+  // where the cue hits the cue ball: x is side spin (right +), y is follow (+) or draw (−)
+  const [tip, setTip] = useState<Vec>({ x: 0, y: 0 });
   const [call, setCall] = useState<number | null>(null);
   const [cuePos, setCuePos] = useState<Vec | null>(null); // ball in hand: where I put it
   const [busy, setBusy] = useState(false);
@@ -190,7 +191,7 @@ export function PoolGame({ api }: { api: GameApi }) {
     if (match.seq === shown.seq + 1 && mv && mv.by === partner.id && typeof mv.vx === 'number' && !anim.current) {
       const start = shown.state.balls.map((b) => (b.n === 0 && mv.place ? { n: 0, x: mv.place.x, y: mv.place.y } : { ...b }));
       sfx.cue(Math.min(1, Math.hypot(mv.vx, mv.vy) / MAX_SPEED));
-      play(simulate(start, { vx: mv.vx, vy: mv.vy, spin: mv.spin }), () => {
+      play(simulate(start, { vx: mv.vx, vy: mv.vy, spin: mv.spin, side: mv.side ?? 0 }), () => {
         setShown(next);
         const pt = tr().arcade.pool;
         setNote(next.state.ballInHand && match.turn === me.id ? fill(pt.partnerFouled, { name: partner.name, foul: poolNote(mv.note).toLocaleLowerCase(intl()) }) : fill(pt.partnerNote, { name: partner.name, note: poolNote(mv.note) }));
@@ -274,13 +275,13 @@ export function PoolGame({ api }: { api: GameApi }) {
 
   const shoot = async (pw: number) => {
     if (!cue) return;
-    const speed = 250 + Math.pow(pw, 1.25) * (MAX_SPEED - 250);
+    const speed = 250 + Math.pow(pw, 1.6) * (MAX_SPEED - 250); // fine control low down, a full break at the top
     const vx = round(aim.x * speed), vy = round(aim.y * speed);
     const start = balls.map((b) => ({ ...b }));
     const before = shown;
-    const res = simulate(start, { vx, vy, spin });
+    const res = simulate(start, { vx, vy, spin: tip.y, side: tip.x });
     const j = judge(shown.state, { shooter: me.id, other: partner.id, firstHit: res.firstHit, pocketed: res.pocketed, railAfterContact: res.railAfterContact, balls: res.balls, call });
-    const mv: PoolMove = { by: me.id, place: shown.state.ballInHand && cuePos ? cuePos : null, vx, vy, spin, call, note: j.note };
+    const mv: PoolMove = { by: me.id, place: shown.state.ballInHand && cuePos ? cuePos : null, vx, vy, spin: tip.y, side: tip.x, call, note: j.note };
     setBusy(true);
     setPower(0);
     sfx.cue(pw);
@@ -293,6 +294,26 @@ export function PoolGame({ api }: { api: GameApi }) {
       setShown(ok ? { seq: before.seq + 1, state: j.state } : before);
       setBusy(false);
     });
+  };
+
+  // the spin pad: touch where on the cue ball to hit it
+  const tipPad = useRef<HTMLSpanElement>(null);
+  const tipAt = (e: React.PointerEvent) => {
+    const r = tipPad.current?.getBoundingClientRect();
+    if (!r) return;
+    let x = ((e.clientX - r.left) / r.width - 0.5) * 2, y = -((e.clientY - r.top) / r.height - 0.5) * 2;
+    const d = Math.hypot(x, y);
+    if (d > 1) { x /= d; y /= d; }
+    if (d < 0.2) { x = 0; y = 0; }
+    const next = { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 };
+    if (Math.round(next.x * 3) !== Math.round(tip.x * 3) || Math.round(next.y * 3) !== Math.round(tip.y * 3)) { sfx.click(); haptic('light'); }
+    setTip(next);
+  };
+  const tipName = (v: Vec) => {
+    const vg = tr().vgame;
+    const top = v.y > 0.3 ? pt.follow : v.y < -0.3 ? pt.draw : '';
+    const side = v.x > 0.3 ? vg.english.right : v.x < -0.3 ? vg.english.left : '';
+    return [top, side].filter(Boolean).join(' · ') || pt.centre;
   };
 
   useEffect(() => { if (!anim.current) draw(); }, [draw]);
@@ -341,11 +362,12 @@ export function PoolGame({ api }: { api: GameApi }) {
         </div>
       </div>
       <div className="pool-tools">
-        <button className="pool-spin" disabled={!canShoot} onClick={() => { setSpin((x) => (x === 0 ? 1 : x === 1 ? -1 : 0)); sfx.click(); }}
-          aria-label={fill(pt.spinAria, { spin: (spin === 0 ? pt.centre : spin > 0 ? pt.follow : pt.draw).toLocaleLowerCase(intl()) })}>
-          <span className="pool-spin-ball"><i style={{ top: `${50 - spin * 30}%` }} /></span>
-          <span className="hud">{spin === 0 ? pt.centre : spin > 0 ? pt.follow : pt.draw}</span>
-        </button>
+        <div className={`pool-spin ${canShoot ? '' : 'off'}`} role="group" aria-label={fill(pt.spinAria, { spin: tipName(tip).toLocaleLowerCase(intl()) })}
+          onPointerDown={(e) => { if (!canShoot) return; tipAt(e); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
+          onPointerMove={(e) => { if (e.buttons) tipAt(e); }}>
+          <span className="pool-spin-ball" ref={tipPad}><i style={{ left: `${50 + tip.x * 32}%`, top: `${50 - tip.y * 32}%` }} /></span>
+          <span className="hud">{tipName(tip)}</span>
+        </div>
         <div className={`pool-fine ${canShoot ? '' : 'off'}`} aria-label={pt.fineAria}
           onPointerDown={(e) => { if (!canShoot) return; fine.current = { x: e.clientX }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
           onPointerMove={(e) => { if (!fine.current) return; const dx = e.clientX - fine.current.x; fine.current.x = e.clientX; turn(dx * 0.0018); }}

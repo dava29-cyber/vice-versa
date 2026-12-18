@@ -1,5 +1,6 @@
 // Українська. Typed as Dict: every key from en.ts must be here.
 import { betaUk } from './beta.uk';
+import { vgameUk } from './vgame.uk';
 import type { Dict } from './en';
 import { vUk } from './v.uk';
 
@@ -1765,4 +1766,5 @@ export const uk: Dict = {
   },
   v: vUk,
   beta: betaUk,
+  vgame: vgameUk,
 };

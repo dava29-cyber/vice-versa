@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { L, POCKETS, R, W, aimLine, freeSpot, rackBalls, simulate, type Ball } from './pool';
+import { L, MAX_SPEED, POCKETS, R, W, aimLine, freeSpot, rackBalls, simulate, type Ball } from './pool';
 
 const seeded = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
@@ -11,23 +11,46 @@ describe('pool rack', () => {
   });
   it('puts the 8 in the middle of the third row and a solid and a stripe in the back corners', () => {
     const objs = balls.filter((b) => b.n);
-    const rows = [...new Set(objs.map((b) => b.y))].sort((a, b) => b - a);
-    const row3 = objs.filter((b) => b.y === rows[2]).sort((a, b) => a.x - b.x);
+    // rows to the nearest centimetre: a real rack is a hair uneven
+    const row = (b: { y: number }) => Math.round(b.y / 10);
+    const rows = [...new Set(objs.map(row))].sort((a, b) => b - a);
+    const row3 = objs.filter((b) => row(b) === rows[2]).sort((a, b) => a.x - b.x);
     expect(row3[1].n).toBe(8);
-    const back = objs.filter((b) => b.y === rows[4]).sort((a, b) => a.x - b.x);
+    const back = objs.filter((b) => row(b) === rows[4]).sort((a, b) => a.x - b.x);
     const kinds = [back[0].n < 8, back[4].n < 8];
     expect(kinds[0]).not.toBe(kinds[1]);
   });
 });
 
 describe('pool physics', () => {
-  it('a straight hit passes the speed on: the cue ball stops, the object ball rolls on', () => {
-    const balls: Ball[] = [{ n: 0, x: W / 2, y: 1800 }, { n: 1, x: W / 2, y: 1400 }];
+  it('a stun shot: hit in the centre from close, the cue ball stops dead and the object ball rolls on', () => {
+    const balls: Ball[] = [{ n: 0, x: W / 2, y: 1520 }, { n: 1, x: W / 2, y: 1400 }];
     const r = simulate(balls, { vx: 0, vy: -2000, spin: 0 });
     expect(r.firstHit).toBe(1);
     const cue = r.balls.find((b) => b.n === 0)!, one = r.balls.find((b) => b.n === 1)!;
-    expect(Math.abs(cue.y - (1400 + 2 * R))).toBeLessThan(80);
-    expect(one.y).toBeLessThan(1000);
+    expect(Math.abs(cue.y - (1400 + 2 * R))).toBeLessThan(40);
+    expect(r.events.some((e) => e.kind === 'cushion' && e.n === 1)).toBe(true);
+    expect(one.y).not.toBe(1400);
+  });
+  it('a centre hit from far away picks up natural roll and follows through', () => {
+    const balls: Ball[] = [{ n: 0, x: W / 2, y: 2300 }, { n: 1, x: W / 2, y: 1000 }];
+    const cue = simulate(balls, { vx: 0, vy: -2000, spin: 0 }).balls[0];
+    expect(cue.y).toBeLessThan(1000 + 2 * R - 100);
+  });
+  it('a struck ball slides first, then rolls at five sevenths of its speed', () => {
+    const r = simulate([{ n: 0, x: W / 2, y: 2400 }], { vx: 0, vy: -1400, spin: 0 }, { trace: true });
+    const v = r.trace!.map((t) => -t.vy);
+    const rolling = r.trace!.findIndex((t) => t.rolling);
+    expect(rolling).toBeGreaterThan(0);
+    expect(v[rolling]).toBeGreaterThan(1400 * 5 / 7 - 60);
+    expect(v[rolling]).toBeLessThan(1400 * 5 / 7 + 10);
+  });
+  it('side spin bends the bounce off a cushion: left and right english go opposite ways', () => {
+    const shot = (side: number) => simulate([{ n: 0, x: W / 2, y: 900 }], { vx: 0, vy: -1800, spin: 0, side }).balls[0].x;
+    const left = shot(-1), none = shot(0), right = shot(1);
+    expect(Math.abs(none - W / 2)).toBeLessThan(2);
+    expect(Math.sign(left - W / 2)).toBe(-Math.sign(right - W / 2));
+    expect(Math.abs(right - W / 2)).toBeGreaterThan(80);
   });
   it('bounces off a cushion and comes back', () => {
     const r = simulate([{ n: 0, x: W / 2, y: 600 }], { vx: 0, vy: -1500, spin: 0 });
@@ -49,6 +72,16 @@ describe('pool physics', () => {
     const follow = simulate(balls, { vx: 0, vy: -2500, spin: 1 }).balls[0].y;
     expect(draw).toBeGreaterThan(1500 + 2 * R + 50);
     expect(follow).toBeLessThan(1500);
+  });
+  it('a full break spreads the rack: on average most balls leave the spot', () => {
+    let still = 0;
+    const seeds = [3, 11, 17, 23, 29, 31];
+    for (const seed of seeds) {
+      const balls = rackBalls(seeded(seed));
+      const r = simulate(balls, { vx: 10, vy: -MAX_SPEED, spin: 0 }, { frames: false });
+      still += r.balls.filter((b) => b.n && !b.in && Math.hypot(b.x - balls.find((x) => x.n === b.n)!.x, b.y - balls.find((x) => x.n === b.n)!.y) < 100).length;
+    }
+    expect(still / seeds.length).toBeLessThan(5);
   });
   it('is deterministic', () => {
     const balls = rackBalls(seeded(3));

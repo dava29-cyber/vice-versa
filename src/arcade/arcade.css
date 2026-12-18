@@ -209,13 +209,69 @@
   background: linear-gradient(180deg, #2a170f 0%, #a0663a 60%, #d8b07a 96%, #4fd0ff 97%, #e9e2d0 100%); border-radius: 4px; opacity: 0.9; }
 .pool-power-label { position: absolute; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 13px; letter-spacing: 0.06em; pointer-events: none; }
 .pool-tools { display: flex; gap: 10px; align-items: stretch; }
-.pool-spin { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); color: inherit; font-size: 14px; }
-.pool-spin:disabled { opacity: 0.4; }
-.pool-spin-ball { position: relative; width: 26px; height: 26px; border-radius: 50%; background: #f7f3ea; box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.15); }
-.pool-spin-ball i { position: absolute; left: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #ff4d5e; transition: top 0.15s; }
+.pool-spin { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); color: inherit; font-size: 14px; touch-action: none; user-select: none; min-height: 52px; }
+.pool-spin.off { opacity: 0.4; pointer-events: none; }
+.pool-spin-ball { position: relative; flex: none; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #efe8da 60%, #cfc6b4); box-shadow: inset -3px -4px 0 rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.35); }
+.pool-spin-ball::before, .pool-spin-ball::after { content: ''; position: absolute; background: rgba(0, 0, 0, 0.12); }
+.pool-spin-ball::before { left: 50%; top: 12%; bottom: 12%; width: 1px; }
+.pool-spin-ball::after { top: 50%; left: 12%; right: 12%; height: 1px; }
+.pool-spin-ball i { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 0 2px rgba(255, 77, 94, 0.3); transition: top 0.12s, left 0.12s; z-index: 1; }
 .pool-fine {
   flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 12px; border-radius: 14px;
   background: rgba(255, 255, 255, 0.06); touch-action: none; cursor: ew-resize; font-size: 12px; color: var(--mute); letter-spacing: 0.06em;
 }
 .pool-fine.off { opacity: 0.4; }
 .pool-fine-ticks { height: 14px; background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 8px); background-size: 8px 100%; border-radius: 4px; }
+
+/* ───── moving water under the Sea Battle grid ───── */
+.sea-grid::before, .sea-grid::after {
+  content: ''; position: absolute; inset: -20%; z-index: 0; pointer-events: none;
+}
+/* swell: long soft bands drifting across */
+.sea-grid::before {
+  background:
+    repeating-linear-gradient(172deg, transparent 0 14px, rgba(120, 210, 255, 0.07) 14px 16px, transparent 16px 34px),
+    repeating-linear-gradient(8deg, transparent 0 22px, rgba(255, 255, 255, 0.04) 22px 23px, transparent 23px 46px);
+  animation: sea-swell 9s ease-in-out infinite alternate;
+}
+/* glints: light catching the crests */
+.sea-grid::after {
+  background:
+    radial-gradient(ellipse 18px 3px at 20% 30%, rgba(200, 240, 255, 0.22), transparent 70%),
+    radial-gradient(ellipse 14px 2px at 70% 55%, rgba(200, 240, 255, 0.18), transparent 70%),
+    radial-gradient(ellipse 22px 3px at 40% 80%, rgba(200, 240, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 12px 2px at 85% 15%, rgba(200, 240, 255, 0.2), transparent 70%);
+  background-size: 50% 50%;
+  animation: sea-glint 6s linear infinite, sea-shimmer 2.4s ease-in-out infinite alternate;
+}
+@keyframes sea-swell { from { transform: translate3d(-4%, -2%, 0); } to { transform: translate3d(4%, 2%, 0); } }
+@keyframes sea-glint { from { background-position: 0 0, 0 0, 0 0, 0 0; } to { background-position: 100% 50%, -100% 50%, 50% 100%, -50% -100%; } }
+@keyframes sea-shimmer { from { opacity: 0.55; } to { opacity: 1; } }
+/* a miss leaves rings on the water */
+.sea-fx.miss::after {
+  content: ''; position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid rgba(190, 235, 255, 0.7); animation: sea-ring 1.3s ease-out 0.15s forwards; opacity: 0;
+}
+@keyframes sea-ring { from { transform: scale(0.3); opacity: 0.9; } to { transform: scale(2.6); opacity: 0; } }
+/* ships ride the swell */
+.sea-ship:not(.ghost) { animation: sea-bob 3.2s ease-in-out infinite; }
+.sea-ship.sunk { animation: none; filter: saturate(0.4) brightness(0.7); }
+@keyframes sea-bob { 50% { transform: translateY(1.5px); } }
+@media (prefers-reduced-motion: reduce) {
+  .sea-grid::before, .sea-grid::after, .sea-ship:not(.ghost) { animation: none; }
+}
+
+/* ───── V at the arcade ───── */
+.v-says {
+  position: absolute; left: 50%; top: 8px; z-index: 30; transform: translate(-50%, -8px); opacity: 0; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; max-width: min(92%, 420px); padding: 6px 14px 6px 6px; border-radius: 999px;
+  background: rgba(20, 12, 36, 0.92); border: 1px solid rgba(94, 242, 230, 0.45); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 16px rgba(94, 242, 230, 0.18);
+  transition: opacity 0.2s, transform 0.25s;
+}
+.v-says.on { opacity: 1; transform: translate(-50%, 0); }
+.v-says-face { flex: none; border-radius: 50%; background: #1d1430; }
+.v-says-text { font-size: 14px; line-height: 1.3; }
+.v-says-text b { color: #5ef2e6; margin-right: 4px; }
+.arcade-stage { position: relative; }
+.play-v { border-color: rgba(94, 242, 230, 0.45); }
+.sea-ship.dragging, .sea-ship.selected { animation: none; }
