@@ -2,9 +2,25 @@
  * V as an opponent. Every move is worked out on the phone (no AI service, nothing spent):
  * Sea Battle by where ships can still be, 8-Ball by trying the promising shots on the same physics the table uses.
  */
+import { BASE, axisFor, dropBlock, sideFor, slidePos, speedAt, type SkylineMove, type SkylineState } from './skyline';
 import { FLEET, SIZE, type SeaShot } from './sea';
 import { FOOT_Y, L, MAX_SPEED, POCKETS, R, W, aimLine, freeSpot, round, simulate, type Ball, type Vec } from './pool';
 import { groupOf, judge, onEight, type PoolState } from './poolRules';
+
+// Aim for the first crossing with up to 130 ms of timing error. Faster floors amplify
+// the error, and a narrow ledge can cost V the game. Replay the exact same slide.
+export function skylinePick(st: SkylineState, by: string, rand = Math.random) {
+  const level = st.floors.length;
+  const t = Math.round((1.5 * BASE / speedAt(level) + (rand() - rand()) * 0.13) * 1000) / 1000;
+  const offset = Math.round(sideFor(level) * slidePos(t, level) * 100) / 100;
+  const move: SkylineMove = { by, level, t, offset };
+  const drop = dropBlock(st.floors[level - 1], axisFor(level), offset);
+  const state: SkylineState = {
+    floors: drop.placed ? [...st.floors, drop.placed] : st.floors,
+    perfects: drop.perfect ? st.perfects + 1 : 0,
+  };
+  return { move, state, missed: !drop.placed };
+}
 
 // ─── Sea Battle ───
 

@@ -1,4 +1,4 @@
-// Playing against V: Sea Battle or 8-Ball on this phone alone. The same screens and rules as a duel with the
+// Playing against V: all three arcade games on this phone alone. The same screens and rules as a duel with the
 // partner, with V's moves worked out here (vbot.ts) and nothing sent anywhere. The game is kept on this phone,
 // so it can be picked up later.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,18 +17,22 @@ import * as rules from './matchLogic';
 import { randomFleet, shipNames, FLEET, shipCells, type SeaState, type Ship } from './sea';
 import { rackBalls, simulate } from './pool';
 import { judge, startPool, type PoolMove, type PoolState } from './poolRules';
-import { poolPick, seaPick } from './vbot';
+import { SkylineGame } from './SkylineGame';
+import { startTower, type SkylineState } from './skyline';
+import { poolPick, seaPick, skylinePick } from './vbot';
 import { V_ID, vLine } from './vtalk';
 import { useVSummary } from '../screens/v/VApp';
 import { vFaceUrl, DEFAULT_LOOK } from '../art/vAvatar';
 import './arcade.css';
 
-type Kind = 'sea' | 'pool';
+type Kind = GameMatch['game'];
 interface Saved { match: GameMatch; fleets: Record<string, Ship[]> }
 const KEY = (kind: Kind, me: string) => `vv-vgame-${kind}-${me}`;
 
 function fresh(kind: Kind, me: string): Saved {
-  const m = rules.newDuel(kind, 'local', me, V_ID, [], kind === 'pool' ? startPool(rackBalls(Math.random)) : {});
+  const initial = kind === 'skyline' ? { floors: startTower(), perfects: 0 }
+    : kind === 'pool' ? startPool(rackBalls(Math.random)) : {};
+  const m = rules.newDuel(kind, 'local', me, V_ID, [], initial);
   const fleets: Record<string, Ship[]> = {};
   if (kind === 'sea') {
     // V hides its fleet first; the game starts when yours is in the water
@@ -133,6 +137,13 @@ export function VMatchView({ kind }: { kind: Kind }) {
         say(m);
         return;
       }
+      if (kind === 'skyline') {
+        const { move, state, missed } = skylinePick(m.state as SkylineState, V_ID);
+        rules.move(m, V_ID, m.seq, move, state, me.id, missed ? me.id : null);
+        commit({ match: m, fleets });
+        say(m);
+        return;
+      }
       const st = m.state as PoolState;
       const shot = poolPick(st, V_ID, me.id);
       const start = st.balls.map((b) => (b.n === 0 && shot.place ? { n: 0, x: shot.place.x, y: shot.place.y } : { ...b }));
@@ -195,7 +206,8 @@ export function VMatchView({ kind }: { kind: Kind }) {
       />
       <div className="arcade-stage">
         <VSays key={line?.n ?? 0} text={line?.text ?? null} look={v?.look} />
-        {kind === 'sea' ? <SeaGame key={match.id} api={api} /> : <PoolGame key={match.id} api={api} />}
+        {kind === 'skyline' ? <SkylineGame key={match.id} api={api} />
+          : kind === 'sea' ? <SeaGame key={match.id} api={api} /> : <PoolGame key={match.id} api={api} />}
         {match.status === 'done' && (
           <div className={`arcade-result ${match.winner === me.id ? 'won' : 'lost'}`} role="status">
             <div className="display arcade-result-title">{match.winner === me.id ? t.arcade.youWin : fill(t.arcade.nameWins, { name: 'V' })}</div>

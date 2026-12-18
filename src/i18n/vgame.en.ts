@@ -10,7 +10,7 @@ export const vgameEn = {
   talk: 'Let V talk',
   english: { left: 'Left spin', right: 'Right spin' },
   lines: {
-    start: { sea: ['Hide them well. I always find them.', 'Five ships each. May the better admiral win.', 'I’ve already picked my first square. Your move.'], pool: ['Rack’s ready. You break, I’ll watch.', 'Chalk up. I don’t go easy.', 'Your break. Make it loud.'] },
+    start: { skyline: ['You lay the first floor. I’ll take the next.'], sea: ['Hide them well. I always find them.', 'Five ships each. May the better admiral win.', 'I’ve already picked my first square. Your move.'], pool: ['Rack’s ready. You break, I’ll watch.', 'Chalk up. I don’t go easy.', 'Your break. Make it loud.'] },
     v: {
       hit: ['Got something.', 'Ha, metal.', 'There you are.'],
       sank: ['Down goes your {ship}.', 'One less boat for you.', 'Glub glub, {ship}.'],

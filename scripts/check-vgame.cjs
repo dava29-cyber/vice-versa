@@ -20,7 +20,25 @@ const shot = (p, n) => (SHOTS ? p.screenshot({ path: `${SHOTS}/${n}.png` }) : nu
   const r = p.locator('.recap .btn.primary'); if (await r.isVisible({ timeout: 2500 }).catch(() => false)) await r.click();
   await p.waitForSelector('.cabinet');
   ok(await p.locator('.cabinet-sea .play-v').isVisible() && await p.locator('.cabinet-pool .play-v').isVisible(), 'Sea Battle and 8-Ball offer a game with V');
-  ok(await p.locator('.cabinet-skyline .play-v').count() === 0, 'Skyline keeps its practice mode');
+  ok(await p.locator('.cabinet-skyline >> text=Practice').isVisible(), 'Skyline keeps its practice mode');
+  await p.click('.cabinet-skyline .play-v');
+  await p.waitForSelector('.vs-v .sky-stage');
+  await p.waitForTimeout(1000);
+  await p.locator('.sky-stage').dispatchEvent('pointerdown');
+  await p.waitForSelector('.sky-score:text-is("1")');
+  ok(await p.getAttribute('.turn-pill', 'data-turn') === 'them', 'V gets the second floor');
+  await p.waitForSelector('.sky-score:text-is("2")');
+  await p.waitForSelector('.sky-sub >> text=Your floor');
+  ok(await p.getAttribute('.turn-pill', 'data-turn') === 'me', 'V stacks on your tower and hands it back');
+  await p.click('.vs-v [aria-label="Back"]');
+  await p.click('.cabinet-skyline .play-v');
+  await p.waitForSelector('.sky-score:text-is("2")');
+  await p.locator('.sky-stage').dispatchEvent('pointerdown');
+  await p.waitForSelector('.vs-v[data-status="done"]');
+  ok(await p.isVisible('.arcade-result-title >> text=V wins'), 'an immediate miss on the resumed tower gives V the win');
+  await p.click('.vs-v-again');
+  ok(await p.textContent('.sky-score') === '0', 'rematch resets the tower');
+  await p.click('.vs-v [aria-label="Back"]');
 
   // ── Sea Battle ──
   await p.click('.cabinet-sea .play-v');

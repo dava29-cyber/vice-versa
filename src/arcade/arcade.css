@@ -275,3 +275,4 @@
 .arcade-stage { position: relative; }
 .play-v { border-color: rgba(94, 242, 230, 0.45); }
 .sea-ship.dragging, .sea-ship.selected { animation: none; }
+.game-skyline .v-says { top: auto; bottom: max(20px, env(safe-area-inset-bottom)); width: max-content; }

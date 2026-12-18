@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { poolPick, seaPick } from './vbot';
+import { startTower, sideFor, slidePos } from './skyline';
+import { poolPick, seaPick, skylinePick } from './vbot';
 import { fireAt, randomFleet, shipCells, type SeaShot } from './sea';
 import { HEAD_Y, R, W, freeSpot, rackBalls, simulate, type Ball } from './pool';
 import { judge, startPool, type PoolState } from './poolRules';
@@ -70,5 +71,26 @@ describe('V at 8-Ball', () => {
     expect(Math.hypot(shot.vx, shot.vy)).toBeGreaterThan(4500);
     expect(st.balls[0].y).toBe(HEAD_Y);
     expect(W).toBeGreaterThan(R);
+  });
+});
+
+describe('V at Skyline', () => {
+  it('replays a real slide, stacks on the shared tower and keeps a perfect streak', () => {
+    const floors = startTower();
+    const { move, state, missed } = skylinePick({ floors, perfects: 2 }, 'V', () => 0.5);
+    expect(move.by).toBe('V');
+    expect(move.offset).toBeCloseTo(sideFor(1) * slidePos(move.t, 1), 2);
+    expect(missed).toBe(false);
+    expect(state.perfects).toBe(3);
+    expect(state.floors).toHaveLength(2);
+    expect(floors).toHaveLength(1);
+  });
+
+  it('can miss on the z axis and never adds a missed floor', () => {
+    const floors = [...startTower(), { x: 0, z: 0, w: 100, d: 6 }];
+    const timing = [0.95, 0.05];
+    const result = skylinePick({ floors, perfects: 1 }, 'V', () => timing.shift()!);
+    expect(result.missed).toBe(true);
+    expect(result.state).toEqual({ floors, perfects: 0 });
   });
 });
