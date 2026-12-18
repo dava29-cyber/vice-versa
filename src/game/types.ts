@@ -28,8 +28,19 @@ export interface Crew {
   mode?: RelationshipMode | null;
   /** Memories: the photo in the Safehouse frame (a path in the couple's photo folder); null: the latest one */
   frame_photo?: string | null;
+  /** When the second person came; null while one of you waits. Older data may lack it. */
+  paired_at?: string | null;
+  /** Someone left this city: it takes no one new. */
+  left_at?: string | null;
+  /** If one of us leaves: 'stays' = what we shared stays with the one who stays; 'leaves' = each takes their own. */
+  after_breakup?: BreakupRule;
+  /** A change one of us proposed, waiting for the other to agree. */
+  after_breakup_proposal?: BreakupRule | null;
+  after_breakup_by?: string | null;
   created_at: string;
 }
+
+export type BreakupRule = 'stays' | 'leaves';
 
 export interface Profile {
   id: string;

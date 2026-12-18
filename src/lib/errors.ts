@@ -15,6 +15,9 @@ type Auth = keyof ReturnType<typeof tr>['errors']['auth'];
 type Code = keyof ReturnType<typeof tr>['errors']['code'];
 const BY_MESSAGE: [RegExp, Auth][] = [
   [/invalid login credentials/i, 'wrongPassword'],
+  // the closed beta: a sign-up the database refused (the server hides why) or a city with no beta code
+  [/beta_full/i, 'betaFull'],
+  [/database error saving new user|invite_required/i, 'inviteBad'],
   [/user already registered|already been registered/i, 'emailTaken'],
   [/email not confirmed/i, 'confirmEmail'],
   [/rate limit|too many requests/i, 'tooMany'],

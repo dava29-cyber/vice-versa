@@ -177,50 +177,35 @@ export function LocationAsk() {
   );
 }
 
-/** Delete my account: first what stays with the partner (asked now, not at sign-up), then DELETE typed out. */
+/** Delete my account: what stays with the partner follows the couple's rule (Settings › If one of you leaves), then DELETE typed out. */
 export function LeaveCard({ startOpen }: { startOpen?: boolean } = {}) {
   const t = useT();
   const s = useStore();
   const partner = s.partner;
   const [open, setOpen] = useState(!!startOpen);
-  const [keep, setKeep] = useState<boolean | null>(null);
+  const rule = s.world?.crew.after_breakup ?? 'stays';
   const [typed, setTyped] = useState('');
   const demo = backend.mode === 'demo';
   if (!open) return <button className="btn bad block" onClick={() => setOpen(true)}><Icon name="trash" size={18} /> {t.privacy.deleteBtn}</button>;
   const name = partner?.name ?? t.common.partner;
-  const ready = (keep !== null || !partner) && typed.trim().toUpperCase() === 'DELETE';
+  const ready = typed.trim().toUpperCase() === 'DELETE';
   async function go() {
     if (!ready || demo) return;
     if (!(await confirmAsk({ title: t.privacy.deleteTitle, body: partner ? fill(t.privacy.deleteCommon, { name }) : t.privacy.deleteAlone, ok: t.privacy.deleteOk, tone: 'bad' }))) return;
-    await s.run(() => backend.deleteAccount(!!partner && keep === true));
+    await s.run(() => backend.deleteAccount(!!partner && rule === 'stays'));
   }
   return (
     <div className="card leave-card col" style={{ gap: 10 }}>
       <div className="display" style={{ fontSize: 20 }}>{t.privacy.deleteTitle}</div>
-      {partner && (<>
-        <div className="section-title" style={{ margin: 0 }}>{fill(t.privacy.deleteChoice, { name })}</div>
-        <div className="col" role="radiogroup" aria-label={fill(t.privacy.deleteChoice, { name })} style={{ gap: 8 }}>
-          {([true, false] as const).map((k) => (
-            <button key={String(k)} role="radio" aria-checked={keep === k} className={`level-card card ${keep === k ? 'on' : ''}`} data-keep={k ? 'partner' : 'none'} onClick={() => setKeep(k)}>
-              <Icon name={k ? 'heart' : 'trash'} />
-              <span className="grow">
-                <span className="level-name">{fill(k ? t.privacy.keepShared : t.privacy.removeShared, { name })}</span>
-                <span className="dim level-hint">{fill(k ? t.privacy.keepSharedHint : t.privacy.removeSharedHint, { name })}</span>
-              </span>
-              <span className={`radio ${keep === k ? 'on' : ''}`} aria-hidden="true" />
-            </button>
-          ))}
-        </div>
-      </>)}
+      {partner && <p className="leave-rule" data-rule={rule} style={{ margin: 0 }}>{fill(rule === 'stays' ? t.beta.leaveStays : t.beta.leaveLeaves, { name })}</p>}
       <p className="dim" style={{ fontSize: 14, margin: 0 }}>{partner ? fill(t.privacy.deleteCommon, { name }) : t.privacy.deleteAlone}</p>
       <div className="field" style={{ margin: 0 }}>
         <label htmlFor="leave-type">{t.privacy.deleteType}</label>
         <input id="leave-type" className="input" placeholder="DELETE" maxLength={12} autoCapitalize="characters" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
-      {partner && keep === null && typed.trim() && <div className="mute" style={{ fontSize: 14 }}>{t.privacy.deletePick}</div>}
       {demo ? <p className="mute privacy-note" style={{ margin: 0 }}>{t.privacy.deleteDemoFinal}</p> : null}
       <div className="sheet-actions" style={{ marginTop: 0 }}>
-        <button className="btn ghost" onClick={() => { setOpen(false); setKeep(null); setTyped(''); }}>{t.common.cancel}</button>
+        <button className="btn ghost" onClick={() => { setOpen(false); setTyped(''); }}>{t.common.cancel}</button>
         <button className="btn bad grow" disabled={!ready || demo} onClick={() => void go()}>{t.privacy.deleteOk}</button>
       </div>
     </div>

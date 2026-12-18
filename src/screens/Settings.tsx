@@ -18,6 +18,7 @@ import { useChatWallpaper } from '../lib/chatWallpaper';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { LeaveCard, PrivacyBody } from './PrivacySheet';
 import { NotifyBody } from './NotifySettings';
+import { FeedbackBody, LeaveCoupleBody, RuleBody } from './settings/BetaPages';
 import { setThemePref, THEME_PREFS, useTheme } from '../lib/theme';
 import { collectChat, exportMine, levelOf } from '../game/privacy';
 import { rankTitle } from '../game/progression';
@@ -26,7 +27,7 @@ import { fill, setLang, tr, useT } from '../i18n';
 
 const COLORS = ['#ff7eb6', '#ffa26b', '#ffd47a', '#6ff2b2', '#6fe3e8', '#5ec8ff', '#b99bff', '#ffffff'];
 
-type Page = null | 'notify' | 'privacy' | 'leave';
+type Page = null | 'notify' | 'privacy' | 'leave' | 'rule' | 'couple' | 'feedback';
 
 /** Opens with ?privacy in the address straight on the privacy page; the address then forgets it. */
 function startPage(): Page {
@@ -71,7 +72,7 @@ export function Settings() {
 
   if (!me || !world) return null;
 
-  const titles: Record<Exclude<Page, null>, string> = { notify: t.activity.set.title, privacy: t.privacy.title, leave: t.settings.deleteAccount };
+  const titles: Record<Exclude<Page, null>, string> = { notify: t.activity.set.title, privacy: t.privacy.title, leave: t.settings.deleteAccount, rule: t.beta.ruleTitle, couple: t.beta.leaveRow, feedback: t.beta.feedbackRow };
   const demo = backend.mode === 'demo';
 
   async function download() {
@@ -91,6 +92,9 @@ export function Settings() {
   let body: ReactNode;
   if (page === 'notify') body = <NotifyBody page />;
   else if (page === 'privacy') body = <PrivacyBody page />;
+  else if (page === 'rule') body = <RuleBody />;
+  else if (page === 'couple') body = <LeaveCoupleBody onDownload={() => void download()} />;
+  else if (page === 'feedback') body = <FeedbackBody onSent={back} />;
   else if (page === 'leave') body = <div className="page-body"><p className="dim settings-lead">{partner ? fill(t.privacy.deleteCommon, { name: partner.name }) : t.privacy.deleteAlone}</p><LeaveCard startOpen /></div>;
   else body = (
     <div className="settings-list">
@@ -104,6 +108,10 @@ export function Settings() {
 
       <Group label={t.settings.groups.couple} className="settings-group" data-group="couple" footer={t.privacy.modeHint}>
         <CrewForm />
+        <Row icon="heart" className="rule-row" title={t.beta.ruleTitle}
+          detail={world.crew.after_breakup_proposal ? fill(world.crew.after_breakup_by === me.id ? t.beta.ruleProposedByMe : t.beta.ruleProposedByPartner,
+            { name: partner?.name ?? t.common.partner, rule: t.beta.rules[world.crew.after_breakup_proposal] }) : t.beta.rules[world.crew.after_breakup ?? 'stays']}
+          chevron onClick={() => open('rule')} />
       </Group>
 
       <Group label={t.settings.groups.notify} className="settings-group" data-group="notify">
@@ -143,7 +151,12 @@ export function Settings() {
 
       <Group label={t.settings.groups.data} className="settings-group" data-group="data">
         <Row icon="download" tint="var(--green)" className="export-row" title={t.settings.export} detail={t.settings.exportHint} onClick={download} />
+        <Row icon="logout" tone="bad" className="leave-couple-row" title={t.beta.leaveRow} detail={t.beta.leaveRowHint} chevron onClick={() => open('couple')} />
         <Row icon="trash" tone="bad" className="leave-row" title={t.settings.deleteAccount} chevron onClick={() => open('leave')} />
+      </Group>
+
+      <Group label={t.beta.feedbackRow} className="settings-group" data-group="feedback">
+        <Row icon="chat" tint="var(--cyan)" className="feedback-row" title={t.beta.feedbackRow} detail={t.beta.feedbackHint} chevron onClick={() => open('feedback')} />
       </Group>
 
       <div className="settings-version">VICE VERSA · {demo ? t.phone.footerDemo : t.phone.footerLive} · {fill(t.phone.version, { v: __BUILD__ })}</div>

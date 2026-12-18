@@ -1,4 +1,5 @@
 // Русский. Typed as Dict: every key from en.ts must be here.
+import { betaRu } from './beta.ru';
 import type { Dict } from './en';
 import { vRu } from './v.ru';
 
@@ -42,6 +43,8 @@ export const ru: Dict = {
     generic: 'Что-то пошло не так. Попробуй ещё раз.',
     offline: 'Нет связи. Проверь интернет и попробуй ещё раз.',
     auth: {
+      inviteBad: 'Код приглашения не подошёл или места в бете пока закончились. Сверьте код с тем, кто его прислал.',
+      betaFull: 'Места в бете пока закончились. Напишем, когда появятся.',
       wrongPassword: 'Неверная почта или пароль.',
       emailTaken: 'На эту почту уже есть игрок. Лучше войди.',
       confirmEmail: 'Сначала подтверди почту: открой ссылку из письма.',
@@ -58,6 +61,11 @@ export const ru: Dict = {
     },
     /** The server's own sentences (supabase/schema.sql `raise exception`), by their exact English text. */
     server: {
+      'invite_required': 'Код приглашения не подошёл. Сверьте его с тем, кто прислал.',
+      'beta_full': 'Места в бете пока закончились.',
+      'Bad rule': 'Такого варианта нет.',
+      'No crew': 'Вы не в паре',
+      'Thanks! That’s enough for today.': 'Спасибо! На сегодня достаточно.',
       'Message is empty': 'Сообщение пустое',
       'Only your own messages change': 'Менять можно только свои сообщения',
       'That can’t be shared': 'Этим нельзя поделиться',
@@ -1753,4 +1761,5 @@ export const ru: Dict = {
     daysLeft: { one: 'остался {n} день', few: 'осталось {n} дня', many: 'осталось {n} дней', other: 'осталось {n} дня' },
   },
   v: vRu,
+  beta: betaRu,
 };

@@ -63,15 +63,12 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
 
   const zone = await D.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   ok((await D.locator('.privacy .card.row >> nth=-1').textContent()).includes(zone) && (await meOf(D, 'David')).time_zone === zone, 'the clock follows this phone (' + zone + ')');
-  // deleting: what stays with the partner is asked now; nothing is chosen for you; DELETE typed out
+  // deleting: what stays with the partner follows the couple's rule (Settings › If one of you leaves); DELETE typed out
   await D.click('.privacy .btn.bad >> text=Delete my account');
-  ok(await D.locator('.leave-card [data-keep]').count() === 2, 'two choices: keep what we share for the partner, or delete it for both');
-  ok(await D.locator('.leave-card [data-keep][aria-checked="true"]').count() === 0, 'neither is picked for you');
-  ok(await D.isVisible('.leave-card >> text=Keep what we share for Aislinn') && await D.isVisible('.leave-card >> text=Delete it for Aislinn too'), 'named for the partner');
+  ok(await D.locator('.leave-card [data-keep]').count() === 0, 'no choice asked here: the couple decided it together');
+  ok(await D.isVisible('.leave-card .leave-rule[data-rule="stays"] >> text=Aislinn keeps what you shared'), 'the rule, named for the partner');
+  ok(await D.isDisabled('.leave-card .btn.bad.grow'), 'nothing typed: cannot delete');
   await D.fill('#leave-type', 'delete');
-  ok(await D.isDisabled('.leave-card .btn.bad.grow'), 'typed but nothing chosen: cannot delete');
-  ok(await D.isVisible('.leave-card >> text=Choose what stays first'), 'and it says why');
-  await D.click('.leave-card [data-keep="partner"]');
   ok(await D.isVisible('.leave-card >> text=The demo has no real account'), 'the demo says nothing is deleted');
   ok(await D.isDisabled('.leave-card .btn.bad.grow'), 'and keeps the button off');
   await shot(D, 'privacy-leave');

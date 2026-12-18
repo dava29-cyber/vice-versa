@@ -1637,3 +1637,28 @@ button.today-row:active { background: var(--surface-press); }
 .empty-state.compact .empty-ico { flex: none; }
 .empty-state.compact p { font-size: var(--t-meta); max-width: none; }
 .empty-state.compact .empty-ico { width: 40px; height: 40px; }
+
+/* closed beta: invites, first steps, leaving */
+.ok-note { color: var(--green); font-size: 14px; }
+.forgot-link { align-self: center; }
+.new-password { position: fixed; inset: 0; z-index: 300; background: var(--bg); overflow-y: auto; }
+.invite-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.invite-share { min-height: 44px; }
+.left-city { gap: 10px; margin-top: 8px; }
+.start-card { margin-top: 10px; padding: 12px 14px; }
+.start-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.start-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; }
+.start-step { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 6px 0; cursor: pointer; }
+.start-step:disabled { cursor: default; }
+.start-steps li.done .grow { color: var(--dim); text-decoration: line-through; }
+.start-tick { width: 22px; height: 22px; border-radius: 50%; border: 2px solid currentColor; display: inline-flex; align-items: center; justify-content: center; flex: none; opacity: .6; }
+.start-tick.on { background: var(--green); border-color: var(--green); color: #fff; opacity: 1; }
+.rule-proposal { gap: 10px; margin-bottom: 12px; }
+.leave-couple .sheet-actions, .rule-page .rule-picker { margin-top: 12px; }
+.feedback-text { min-height: 140px; resize: vertical; }
+.feedback-page { gap: 12px; }
+.rule-picker .level-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; }
+.rule-picker .level-card.on { border-color: rgba(255, 111, 177, 0.55); background: linear-gradient(160deg, rgba(255, 111, 177, 0.16), rgb(var(--fg) / 0.03)); }
+.rule-picker .level-card .grow { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rule-picker .level-name { font-weight: 700; font-size: 15px; line-height: 1.3; }
+.rule-picker .level-hint { font-size: 14px; line-height: 1.35; }

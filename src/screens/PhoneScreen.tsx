@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Avatar } from '../components/Avatar';
-import { Icon } from '../components/Icon';
 import { GameCash, Group, IconButton, Row } from '../components/ui';
 import { XpBar } from '../components/XpBar';
 import { arcadeNews } from '../arcade/news';
@@ -28,6 +27,7 @@ import { fill, plural, useT } from '../i18n';
 import { fmtNum } from '../i18n/format';
 import { Bell } from '../components/Bell';
 import { ChatButton } from '../components/ChatButton';
+import { InviteBlock, LeftCity, StartCard } from './phone/StartTogether';
 
 type Open = null | 'profile' | 'places' | 'rewards' | 'decide' | 'v';
 
@@ -111,12 +111,8 @@ export function PhoneScreen() {
         </div>
         <IconButton icon="edit" label={t.phone.editProfile} onClick={() => setOpen('profile')} className="me-edit" plain size={18} />
       </section>
-      {!partner && (
-        <div className="invite me-invite">
-          <div className="hud dim">{t.phone.inviteHint}</div>
-          <button className="display invite-code" onClick={() => { void navigator.clipboard?.writeText(world.crew.invite_code); s.toast(t.phone.codeCopied); }}>{world.crew.invite_code} <Icon name="copy" size={18} /></button>
-        </div>
-      )}
+      {world.crew.left_at ? <LeftCity /> : !partner && <InviteBlock />}
+      <StartCard onInvite={() => document.querySelector<HTMLButtonElement>('.invite-share')?.click()} onPlan={() => jobs('plan')} />
 
       <Today onDecide={() => setOpen('decide')} />
 

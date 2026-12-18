@@ -1,7 +1,7 @@
 import type { VBackend } from '../v/types';
 import type { GameKind, GameMatch } from '../arcade/types';
 import type { SeaMove, Ship } from '../arcade/sea';
-import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, NotificationPrefs, CardType, ChatMessage, ChatReaction, ChatRead } from '../game/types';
+import type { Mission, MoneyEntry, Profile, ShopItem, World, Crew, Place, Gift, SavingsSnapshot, CalEvent, MoneyCategoryRow, Budget, Recurring, SavingsGoal, GoalMove, Task, TaskList, FutureGoal, Decision, DecisionOption, DecisionAnswer, Memory, NotificationPrefs, CardType, ChatMessage, ChatReaction, ChatRead, BreakupRule } from '../game/types';
 
 export interface Session {
   userId: string;
@@ -47,11 +47,25 @@ export interface Backend {
   getSession(): Promise<Session | null>;
   onAuthChange(cb: (s: Session | null) => void): () => void;
   signIn(email: string, password: string): Promise<void>;
-  signUp(email: string, password: string, name: string): Promise<{ needsConfirm: boolean }>;
+  /** invite: a beta code, or the couple code of the partner who is waiting (the closed beta asks for one). */
+  signUp(email: string, password: string, name: string, invite: string): Promise<{ needsConfirm: boolean }>;
+  /** Email a link to set a new password. */
+  resetPassword(email: string): Promise<void>;
+  /** Set a new password: after the link from resetPassword signed me in. */
+  updatePassword(password: string): Promise<void>;
   signOut(): Promise<void>;
 
   myProfile(): Promise<Profile | null>;
-  createCrew(name: string, startedOn: string | null): Promise<void>;
+  /** rule: what happens to what we share if one of us leaves. beta: a beta code typed now (sign-up's is used otherwise). */
+  createCrew(name: string, startedOn: string | null, rule: BreakupRule, beta?: string): Promise<void>;
+  /** Leave the couple and keep my account; what stays follows the couple's rule. */
+  leaveCrew(): Promise<void>;
+  /** Alone: sets the rule. Two of us: proposes it, or agrees to my partner's proposal. */
+  setAfterBreakup(rule: BreakupRule): Promise<void>;
+  /** Words for the people who make the app; nothing else is sent. */
+  sendFeedback(body: string): Promise<void>;
+  /** The app was opened today (a day and a couple, nothing else): for the owner's weekly active couples. */
+  markSeen(): Promise<void>;
   joinCrew(code: string): Promise<void>;
   /** Everything the crew can see. Null when the player has no crew yet. */
   load(): Promise<World | null>;

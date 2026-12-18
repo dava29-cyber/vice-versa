@@ -1,4 +1,5 @@
 // Українська. Typed as Dict: every key from en.ts must be here.
+import { betaUk } from './beta.uk';
 import type { Dict } from './en';
 import { vUk } from './v.uk';
 
@@ -42,6 +43,8 @@ export const uk: Dict = {
     generic: 'Щось пішло не так. Спробуй ще раз.',
     offline: 'Немає звʼязку. Перевір інтернет і спробуй ще раз.',
     auth: {
+      inviteBad: 'Код запрошення не підійшов або місця в беті поки закінчилися. Звірте код із тим, хто його надіслав.',
+      betaFull: 'Місця в беті поки закінчилися. Напишемо, коли з’являться.',
       wrongPassword: 'Неправильна пошта або пароль.',
       emailTaken: 'Ця пошта вже має гравця. Краще увійди.',
       confirmEmail: 'Спершу підтверди пошту: відкрий посилання з листа.',
@@ -58,6 +61,11 @@ export const uk: Dict = {
     },
     /** The server's own sentences (supabase/schema.sql `raise exception`), by their exact English text. */
     server: {
+      'invite_required': 'Код запрошення не підійшов. Звірте його з тим, хто надіслав.',
+      'beta_full': 'Місця в беті поки закінчилися.',
+      'Bad rule': 'Такого варіанта немає.',
+      'No crew': 'Ви не в парі',
+      'Thanks! That’s enough for today.': 'Дякуємо! На сьогодні досить.',
       'Message is empty': 'Повідомлення порожнє',
       'Only your own messages change': 'Змінювати можна лише свої повідомлення',
       'That can’t be shared': 'Цим не можна поділитися',
@@ -1753,4 +1761,5 @@ export const uk: Dict = {
     daysLeft: { one: 'лишився {n} день', few: 'лишилося {n} дні', many: 'лишилося {n} днів', other: 'лишилося {n} дня' },
   },
   v: vUk,
+  beta: betaUk,
 };

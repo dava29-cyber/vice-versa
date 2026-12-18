@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useStore, type Tab } from './store';
 import { JobsScreen } from './screens/JobsScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
@@ -9,7 +9,9 @@ import { Composer } from './screens/Composer';
 import { Safehouse } from './screens/Safehouse';
 import { Memories } from './screens/Memories';
 import { PlaceSheet } from './components/PlaceSheet';
-import { Auth, Boot, CrewSetup, OfflineBoot } from './screens/Onboarding';
+import { Auth, Boot, CrewSetup, NewPassword, OfflineBoot } from './screens/Onboarding';
+import { isRecovery } from './lib/invite';
+import { backend } from './backend';
 import { Overlays } from './overlays/Overlays';
 import { LocationAsk } from './screens/PrivacySheet';
 import { Intro, shouldPlayIntro } from './screens/Intro';
@@ -35,6 +37,20 @@ export default function App() {
   // On a cold launch, play the intro over everything while the app loads underneath.
   const [intro, setIntro] = useState(shouldPlayIntro);
   const booting = s.phase === 'boot';
+  // opened from the password email: once the link has signed me in, ask for the new password
+  const [recovery, setRecovery] = useState(() => isRecovery(location.search, location.hash));
+  const endRecovery = () => {
+    setRecovery(false);
+    const q = new URLSearchParams(location.search); q.delete('reset');
+    history.replaceState(history.state, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+  };
+  // once a day: "opened today", for the owner's count of active couples (a day and a couple, nothing else)
+  useEffect(() => {
+    if (s.phase !== 'ready') return;
+    const today = new Date().toISOString().slice(0, 10);
+    try { if (localStorage.getItem('vv-seen') === today) return; localStorage.setItem('vv-seen', today); } catch { /* private mode */ }
+    void backend.markSeen().catch(() => {});
+  }, [s.phase]);
   return (
     <div className="app" onPointerDown={() => sfx.unlock()}>
       {intro && <Intro mode={intro} onDone={() => setIntro(null)} />}
@@ -42,6 +58,7 @@ export default function App() {
       {!booting && s.phase === 'signed-out' && <Auth />}
       {!booting && s.phase === 'no-crew' && <CrewSetup />}
       {!booting && s.phase === 'ready' && <Game deferMap={!!intro} />}
+      {recovery && (s.phase === 'ready' || s.phase === 'no-crew') && <NewPassword onDone={endRecovery} />}
       {s.phase === 'offline' && <OfflineBoot onRetry={() => void s.refresh()} />}
       {s.phase === 'ready' && s.offline && <div className="offline-bar hud" role="status">{t.nav.offline}</div>}
       <ConfirmHost />

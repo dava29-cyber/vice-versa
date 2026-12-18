@@ -22,6 +22,12 @@ describe('friendlyError', () => {
     expect(friendlyError(new Error('email rate limit exceeded'))).toBe('Too many tries. Wait a minute and try again.');
     expect(friendlyError(new Error('JWT expired'))).toBe('Your session expired. Sign in again.');
   });
+  it('explains the closed beta, without saying whether a code exists', () => {
+    // a sign-up the database refused: the auth server hides the reason
+    expect(friendlyError(new Error('Database error saving new user'))).toMatch(/^That invite code doesn’t work, or the beta is full/);
+    expect(friendlyError({ message: 'invite_required', code: '42501' })).toMatch(/^That invite code doesn’t work/);
+    expect(friendlyError({ message: 'beta_full', code: '42501' })).toBe('The beta is full for now. We’ll write when there is room.');
+  });
   it('never shows database internals', () => {
     expect(friendlyError({ message: 'new row violates row-level security policy for table "missions"', code: '42501' })).toBe("That isn't yours to change.");
     expect(friendlyError({ message: 'permission denied for function buy_item', code: '42501' })).toBe("That isn't yours to change.");

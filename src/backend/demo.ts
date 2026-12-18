@@ -579,6 +579,15 @@ export function createDemoBackend(): Backend {
     },
     async myProfile() { return read().profiles.find((p) => p.id === me()) ?? null; },
     async createCrew() {},
+    async resetPassword() {},
+    async updatePassword() {},
+    async leaveCrew() { await this.signOut(); }, // the demo couple lives only in this browser
+    async setAfterBreakup(rule) {
+      // the demo partner is played on this phone too: a change applies at once
+      write((db) => Object.assign(db.crew, { after_breakup: rule, after_breakup_proposal: null, after_breakup_by: null }));
+    },
+    async sendFeedback() {},
+    async markSeen() {},
     async joinCrew() {},
     async load() {
       // like the server: the chat is loaded on its own, page by page

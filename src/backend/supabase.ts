@@ -57,10 +57,18 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) throw fail(error);
     },
-    async signUp(email, password, name) {
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name } } });
+    async signUp(email, password, name, invite) {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { name, invite: invite.trim().toUpperCase() }, emailRedirectTo: location.origin } });
       if (error) throw fail(error);
       return { needsConfirm: !data.session };
+    },
+    async resetPassword(email) {
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/?reset=1` });
+      if (error) throw fail(error);
+    },
+    async updatePassword(password) {
+      const { error } = await sb.auth.updateUser({ password });
+      if (error) throw fail(error);
     },
     async signOut() {
       await sb.auth.signOut();
@@ -70,8 +78,26 @@ export function createSupabaseBackend(url: string, anonKey: string): Backend {
       const id = await uid();
       return check(await sb.from('profiles').select('*').eq('id', id).maybeSingle()) as Profile | null;
     },
-    async createCrew(name, startedOn) {
-      check(await sb.rpc('create_crew', { crew_name: name, started: startedOn }));
+    async createCrew(name, startedOn, rule, beta) {
+      check(await sb.rpc('create_crew', { crew_name: name, started: startedOn, rule, beta: beta?.trim().toUpperCase() || null }));
+    },
+    async leaveCrew() {
+      // my photos first (the storage API must remove the files; the database can't); the couple's rule decides which
+      const paths = check(await sb.rpc('my_photo_paths', { keep_for_partner: false })) as string[] | null;
+      for (let i = 0; i < (paths ?? []).length; i += 100) {
+        const { error } = await sb.storage.from('photos').remove((paths as string[]).slice(i, i + 100));
+        if (error) throw error;
+      }
+      check(await sb.rpc('leave_crew'));
+    },
+    async setAfterBreakup(rule) {
+      check(await sb.rpc('set_after_breakup', { rule }));
+    },
+    async sendFeedback(body) {
+      check(await sb.rpc('send_feedback', { body, app_version: __BUILD__ }));
+    },
+    async markSeen() {
+      check(await sb.rpc('mark_seen'));
     },
     async joinCrew(code) {
       const data = check(await sb.rpc('join_crew', { code }));

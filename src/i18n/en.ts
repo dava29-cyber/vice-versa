@@ -1,6 +1,7 @@
 // English: the source of every text in the app. Other languages are typed as `Dict`, so a missing or extra key fails
 // the build. Placeholders are {name}; plurals are { one, other } here and { one, few, many, other } in uk/ru.
 // User content (mission titles, plans, notes, places, names) never goes in here.
+import { betaEn } from './beta.en';
 import type { Plural } from './index';
 import { vEn, type VDict } from './v.en';
 
@@ -46,6 +47,8 @@ export const en = {
     generic: 'Something went wrong. Try again.',
     offline: 'No connection. Check your internet and try again.',
     auth: {
+      inviteBad: 'That invite code doesn’t work, or the beta is full for now. Check the code with whoever sent it.',
+      betaFull: 'The beta is full for now. We’ll write when there is room.',
       wrongPassword: 'Wrong email or password.',
       emailTaken: 'That email already has a player. Sign in instead.',
       confirmEmail: 'Confirm your email first: open the link we sent you.',
@@ -62,6 +65,11 @@ export const en = {
     },
     /** The server's own sentences (supabase/schema.sql `raise exception`), by their exact English text. */
     server: {
+      'invite_required': 'That invite code doesn’t work. Check it with whoever sent it.',
+      'beta_full': 'The beta is full for now.',
+      'Bad rule': 'That choice doesn’t exist.',
+      'No crew': 'You’re not in a couple',
+      'Thanks! That’s enough for today.': 'Thanks! That’s enough for today.',
       'Message is empty': 'Message is empty',
       'Only your own messages change': 'Only your own messages can be changed',
       'That can’t be shared': 'That can’t be shared',
@@ -1760,6 +1768,7 @@ export const en = {
     daysLeft: p({ one: '{n} day left', other: '{n} days left' }),
   },
   v: vEn as VDict,
+  beta: betaEn,
 };
 
 export type Dict = typeof en;

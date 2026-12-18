@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:4173/?demo';
 let failed = 0;
 const ok = (c, label) => { console.log((c ? '✓ ' : '✗ ') + label); if (!c) failed++; };
-const GROUPS = ['profile', 'couple', 'notify', 'privacy', 'appearance', 'language', 'data'];
+const GROUPS = ['profile', 'couple', 'notify', 'privacy', 'appearance', 'language', 'data', 'feedback'];
 
 (async () => {
   const b = await chromium.launch();
