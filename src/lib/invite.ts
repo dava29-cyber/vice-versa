@@ -12,6 +12,7 @@ export function inviteFromSearch(search: string): string | null {
   return CODE.test(raw) ? raw : null;
 }
 
+export const isInviteCode = (code: string) => CODE.test(code.trim().toUpperCase());
 export const isCoupleCode = (code: string) => COUPLE.test(code.trim().toUpperCase());
 
 export const inviteLink = (origin: string, code: string) => `${origin}/?join=${encodeURIComponent(code.trim().toUpperCase())}`;
@@ -34,8 +35,14 @@ export function forgetInvite() {
 }
 
 /** Opened from the "reset your password" email. */
+export function recoveryError(search: string, hash: string) {
+  const q = new URLSearchParams(search);
+  const fragment = new URLSearchParams(hash.replace(/^#/, ''));
+  return q.get('reset') === '1' && [q, fragment].some((p) => p.has('error') || p.has('error_code'));
+}
+
 export const isRecovery = (search: string, hash: string) =>
-  new URLSearchParams(search).get('reset') === '1' || /(^|[#&])type=recovery(&|$)/.test(hash);
+  !recoveryError(search, hash) && (new URLSearchParams(search).get('reset') === '1' || /(^|[#&])type=recovery(&|$)/.test(hash));
 
 /** The three first steps of a new couple, from what the world already holds (nothing is tracked for it). */
 export function startSteps(w: { partner: boolean; missions: number; events: number }) {

@@ -4,6 +4,7 @@ export const betaEn = {
   invitePh: 'From your partner or from us',
   inviteHint: 'VICE VERSA is in a closed beta: you need a code to come in.',
   forgot: 'Forgot password?',
+  resetExpired: 'This reset link has expired or is invalid. Request a new link below.',
   forgotTitle: 'Reset your password',
   forgotHint: 'We’ll email you a link to set a new one.',
   sendLink: 'Send link',

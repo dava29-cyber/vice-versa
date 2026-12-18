@@ -110,6 +110,7 @@ export const en = {
       'Missions go to your partner': 'Missions go to your partner',
       'Next turn must be one of you': 'Next turn must be one of you',
       'Not enough mission cash yet': 'Not enough mission cash yet',
+      'Profile missing': 'Profile not found. Sign in again.',
       'Not signed in': 'Not signed in',
       'Objectives can only be ticked off by the player doing the mission': 'Objectives can only be ticked off by the player doing the mission',
       'Only its owner can cash in a voucher': 'Only its owner can cash in a voucher',

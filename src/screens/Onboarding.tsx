@@ -8,7 +8,7 @@ import { CoverHeart } from '../art/PixelHeart';
 import { friendlyError } from '../lib/errors';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { markPendingLang, setLang, tr, useT } from '../i18n';
-import { forgetInvite, isCoupleCode, pendingInvite, rememberInvite } from '../lib/invite';
+import { forgetInvite, isCoupleCode, isInviteCode, pendingInvite, recoveryError, rememberInvite } from '../lib/invite';
 import type { BreakupRule } from '../game/types';
 
 export function Logo({ size = 64 }: { size?: number }) {
@@ -58,13 +58,14 @@ export function OfflineBoot({ onRetry }: { onRetry: () => void }) {
 
 export function Auth() {
   const t = useT();
-  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('up');
+  const [expired] = useState(() => recoveryError(location.search, location.hash));
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>(expired ? 'forgot' : 'up');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [invite, setInvite] = useState(pendingInvite);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState(expired ? t.beta.resetExpired : '');
   const [note, setNote] = useState('');
   const { refresh } = useStore();
 
@@ -90,7 +91,7 @@ export function Auth() {
     } finally { setBusy(false); }
   };
   const go = (m: typeof mode) => { setMode(m); setMsg(''); setNote(''); };
-  const ready = !!email.trim() && (mode === 'forgot' || password.length >= 6) && (mode !== 'up' || !!name.trim());
+  const ready = !!email.trim() && (mode === 'forgot' || password.length >= 6) && (mode !== 'up' || (!!name.trim() && isInviteCode(invite)));
 
   return (
     <div className="onboard">
@@ -207,10 +208,12 @@ export function CrewSetup() {
   const [needBeta, setNeedBeta] = useState(false);
   const [busy, setBusy] = useState(couple);
   const [msg, setMsg] = useState('');
+  const joining = useRef(false);
   const done = async () => { forgetInvite(); sfx.levelUp(); await refresh(); };
   // came with a partner's link: join at once, nothing to choose
   useEffect(() => {
-    if (!couple) return;
+    if (!couple || joining.current) return;
+    joining.current = true;
     void backend.joinCrew(invite.current).then(done, (e) => { setMsg(friendlyError(e)); setBusy(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

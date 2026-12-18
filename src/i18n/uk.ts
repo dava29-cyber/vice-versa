@@ -106,6 +106,7 @@ export const uk: Dict = {
       'Missions go to your partner': 'Місії надсилаються партнеру',
       'Next turn must be one of you': 'Наступний хід — за одним із вас',
       'Not enough mission cash yet': 'Поки замало грошей за місії',
+      'Profile missing': 'Профіль не знайдено. Увійдіть знову.',
       'Not signed in': 'Вхід не виконано',
       'Objectives can only be ticked off by the player doing the mission': 'Пункти відмічає лише той, хто виконує місію',
       'Only its owner can cash in a voucher': 'Ваучер може використати лише його власник',

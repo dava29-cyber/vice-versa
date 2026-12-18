@@ -5,6 +5,7 @@ export const betaRu: BetaDict = {
   invitePh: 'От партнёра или от нас',
   inviteHint: 'VICE VERSA в закрытой бете: чтобы войти, нужен код.',
   forgot: 'Забыли пароль?',
+  resetExpired: 'Ссылка недействительна или устарела. Запросите новую ниже.',
   forgotTitle: 'Сброс пароля',
   forgotHint: 'Пришлём на почту ссылку, чтобы задать новый.',
   sendLink: 'Отправить ссылку',

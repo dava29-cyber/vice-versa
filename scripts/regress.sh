@@ -23,7 +23,7 @@ run build npm run build
 run sql bash scripts/test-sql.sh
 run sql-upgrade bash scripts/test-sql-upgrade.sh
 run v-docs npx tsx scripts/v-library-doc.mjs --check
-for c in check-activity check-arcade check-calendar check-chat check-decide check-finance check-future check-hub check-jobs check-map check-memories check-privacy check-safehouse check-settings check-theme check-today check-together check-v11 check-v; do
+for c in check-activity check-arcade check-vgame check-calendar check-chat check-decide check-finance check-future check-hub check-jobs check-map check-memories check-privacy check-safehouse check-settings check-theme check-today check-together check-v11 check-v; do
   run $c env BASE_URL=$P node scripts/$c.cjs
 done
 for c in check-composer check-crash check-sheets e2e-features e2e-demo; do run $c env BASE_URL=$P0 node scripts/$c.cjs; done
@@ -31,6 +31,7 @@ run check-planner env BASE_URL=$D node scripts/check-planner.cjs
 run check-intro-map env BASE_URL=$D0 node scripts/check-intro-map.cjs
 VITE_SUPABASE_URL=https://offline-test.supabase.co VITE_SUPABASE_ANON_KEY=dummy npx vite --port $OP --strictPort --bypass-lock > "$R/offline-dev.log" 2>&1 &
 OPID=$!; sleep 7
+run check-beta env BASE_URL="http://localhost:$OP/" DEMO_URL=$P node scripts/check-beta.cjs
 run check-offline-boot env BASE_URL="http://localhost:$OP/" node scripts/check-offline-boot.cjs
 kill $OPID 2>/dev/null; pkill -f "vite --port $OP" 2>/dev/null
 run check-i18n env BASE_URL=$P node scripts/check-i18n.cjs
