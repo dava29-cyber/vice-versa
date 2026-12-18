@@ -928,7 +928,7 @@ export const en = {
   },
   arcade: {
     games: { sea: 'Sea Battle', pool: '8-Ball', skyline: 'Skyline' },
-    blurb: { sea: 'Hide five ships, then take turns firing. First to sink the other fleet wins.', pool: 'Solids or stripes, then the 8. Aim with your finger, pull to shoot.', skyline: 'Take turns stacking floors on one tower. Whoever misses loses.' },
+    blurb: { sea: 'Hide five ships and take turns firing: a hit fires again, a miss passes the turn. Sink the whole fleet to win.', pool: 'Solids or stripes, then the 8. Aim with your finger, pull to shoot.', skyline: 'Take turns stacking floors on one tower. Whoever misses loses.' },
     needPartner: 'Your partner needs to join first.',
     playTitle: 'Play {game}?',
     getsInvite: '{name} gets an invite.',
@@ -1034,6 +1034,9 @@ export const en = {
       missAt: 'Miss at {cell}.',
       yourShot: 'Your shot: tap a square in their waters',
       aiming: '{name} is aiming…',
+      fireAgain: 'Fire again.',
+      firesAgain: '{name} fires again.',
+      yourShotNow: 'Your shot.',
       shipsLeft: p({ one: 'Their waters · {n} ship left', other: 'Their waters · {n} ships left' }),
       afloat: 'Your fleet · {n} afloat',
       noRoom: 'No room to turn it there.',

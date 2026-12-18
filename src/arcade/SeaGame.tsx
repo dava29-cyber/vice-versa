@@ -79,34 +79,46 @@ function Battle({ api, mine, theirs }: { api: GameApi; mine: Ship[] | null; thei
     if (mv.sunk) { sfx.sink(); haptic('heavy'); } else if (mv.hit) { sfx.boom(); haptic('medium'); } else { sfx.splash(); haptic('light'); }
   };
 
-  // the partner fired: show it on my fleet
+  // the partner fired: show every shot of their streak on my fleet, one after another
+  const seenTheirs = useRef(theirShots.length);
   useEffect(() => {
+    const fresh = theirShots.slice(seenTheirs.current);
+    seenTheirs.current = theirShots.length;
+    seq.current = Math.max(seq.current, match.seq);
+    if (!fresh.length) return;
+    const timers = fresh.map((s, i) => setTimeout(() => boom(s.c, { hit: s.hit, sunk: s.sunk ? [] : null }, 'me'), i * 450));
     const mv = match.last_move as SeaMove | null;
-    if (match.seq > seq.current && mv && mv.by === partner.id && typeof mv.c === 'number') {
-      boom(mv.c, mv, 'me');
+    if (mv && mv.by === partner.id && typeof mv.c === 'number') {
       const sea = tr().arcade.sea;
       const vars = { name: partner.name, cell: cellName(mv.c) };
-      setNews(mv.sunk ? fill(sea.firedSank, { ...vars, ship: nameFor(mv.sunk, mine) }) : fill(mv.hit ? sea.firedHit : sea.firedMiss, vars));
-      const t = setTimeout(() => setNews(null), 3200);
-      seq.current = match.seq;
-      return () => clearTimeout(t);
+      const what = mv.sunk ? fill(sea.firedSank, { ...vars, ship: nameFor(mv.sunk, mine) }) : fill(mv.hit ? sea.firedHit : sea.firedMiss, vars);
+      const next = match.status === 'done' ? '' : match.turn === partner.id ? fill(sea.firesAgain, { name: partner.name }) : sea.yourShotNow;
+      setNews(next ? `${what} ${next}` : what);
+      timers.push(setTimeout(() => setNews(null), 3200));
     }
-    seq.current = match.seq;
+    return () => timers.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match.seq]);
+  }, [theirShots.length]);
 
+  // after a shot, wait for the server's answer before the next one: a miss hands the turn over
+  const waitSeq = useRef<number | null>(null);
+  const answered = waitSeq.current === null || match.seq >= waitSeq.current;
+  const canFire = myTurn && answered;
   const fire = async (cell: number) => {
-    if (!myTurn || aiming !== null || myShots.some((s) => s.c === cell)) return;
+    if (!canFire || aiming !== null || myShots.some((s) => s.c === cell)) return;
     setAiming(cell);
     sfx.tap();
     haptic('light');
+    waitSeq.current = match.seq + 1;
     const mv = await api.fire(cell);
     seq.current = Math.max(seq.current, match.seq + 1);
     setAiming(null);
-    if (!mv) return;
+    if (!mv) { waitSeq.current = null; return; }
     boom(cell, mv, 'them');
     const sea = tr().arcade.sea;
-    setNews(mv.sunk ? fill(sea.youSank, { ship: nameFor(mv.sunk, null) }) : fill(mv.hit ? sea.hitAt : sea.missAt, { cell: cellName(cell) }));
+    const won = !!mv.sunk && (st.sunk?.[me.id] ?? []).length + 1 >= FLEET.length;
+    const what = mv.sunk ? fill(sea.youSank, { ship: nameFor(mv.sunk, null) }) : fill(mv.hit ? sea.hitAt : sea.missAt, { cell: cellName(cell) });
+    setNews(mv.hit && !won ? `${what} ${sea.fireAgain}` : what);
     setTimeout(() => setNews(null), 2600);
   };
 
@@ -121,7 +133,7 @@ function Battle({ api, mine, theirs }: { api: GameApi; mine: Ship[] | null; thei
       </div>
       <Board label={plural(t.arcade.sea.shipsLeft, enemyLeft)} big
         shots={myShots} sunk={enemySunk} ghosts={done ? theirs ?? [] : []} fx={fx.filter((f) => f.board === 'them')}
-        aiming={aiming} onCell={myTurn && !done ? fire : undefined} active={myTurn && !done} />
+        aiming={aiming} onCell={canFire && !done ? fire : undefined} active={canFire && !done} />
       <Board label={fill(t.arcade.sea.afloat, { n: fmtNum(FLEET.length - mySunk) })} ships={mine ?? []} shots={theirShots}
         sunk={(st.sunk?.[partner.id] ?? []).map(shipFromCells)} fx={fx.filter((f) => f.board === 'me')} small />
     </div>

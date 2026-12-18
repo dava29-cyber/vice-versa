@@ -461,30 +461,51 @@ do $$ begin assert (select status = 'active' and turn = '22222222-2222-2222-2222
 do $$ begin assert (select count(*) from public.game_secrets) = 1 and (select player from public.game_secrets) = auth.uid(), 'only my own fleet'; end $$;
 select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 0)$$, 'fire out of turn');
 
+-- the rules of a turn: a hit or a sunk ship fires again; only a miss (or the last ship) ends the turn
+create or replace function pg_temp.sea_turn() returns uuid language sql as $$ select turn from public.game_matches where id = (select id from sea_ids) $$;
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 do $$ begin assert (public.sea_fire((select id from sea_ids), 99))->>'hit' = 'false', 'water'; end $$;
-select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 50)$$, 'fire twice in a row');
+do $$ begin assert pg_temp.sea_turn() = '11111111-1111-1111-1111-111111111111', 'a miss passes the turn'; end $$;
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 50)$$, 'fire again after a miss');
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 do $$ begin assert (public.sea_fire((select id from sea_ids), 0))->>'hit' = 'true', 'a hit'; end $$;
+do $$ begin assert pg_temp.sea_turn() = '11111111-1111-1111-1111-111111111111', 'a hit fires again'; end $$;
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 50)$$, 'the other player fires during a streak');
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+do $$
+declare r jsonb; c int;
+begin
+  foreach c in array array[1, 2, 3] loop
+    r := public.sea_fire((select id from sea_ids), c);
+    assert r->>'hit' = 'true' and pg_temp.sea_turn() = auth.uid(), 'still firing after hitting ' || c;
+  end loop;
+  r := public.sea_fire((select id from sea_ids), 4);
+  assert jsonb_array_length(r->'sunk') = 5, 'carrier sunk';
+  assert pg_temp.sea_turn() = auth.uid(), 'sinking a ship fires again';
+  r := public.sea_fire((select id from sea_ids), 10);
+  assert r->>'hit' = 'true' and pg_temp.sea_turn() = auth.uid(), 'a hit on another ship fires again';
+  r := public.sea_fire((select id from sea_ids), 98);
+  assert r->>'hit' = 'false' and pg_temp.sea_turn() = '22222222-2222-2222-2222-222222222222', 'the miss ends the streak';
+end $$;
+select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 11)$$, 'fire after missing');
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 99)$$, 'the same cell again');
 select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 100)$$, 'off the map');
--- the challenger sinks everything; the other player keeps missing
+do $$ begin assert pg_temp.sea_turn() = auth.uid(), 'a refused shot keeps the turn'; end $$;
+-- the challenger sinks the whole fleet in one streak, ships revealed as they go
 do $$
-declare cells int[] := array[50,51,52,53,54, 60,61,62,63, 70,71,72, 80,81,82, 90,91]; miss int := 10; r jsonb; i int;
+declare cells int[] := array[50,51,52,53,54, 60,61,62,63, 70,71,72, 80,81,82, 90,91]; r jsonb; i int;
 begin
   for i in 1 .. array_length(cells, 1) loop
-    perform set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
     r := public.sea_fire((select id from sea_ids), cells[i]);
     assert r->>'hit' = 'true', 'hit ' || cells[i];
     if cells[i] = 54 then assert jsonb_array_length(r->'sunk') = 5, 'carrier sunk and revealed'; end if;
-    exit when i = array_length(cells, 1);
-    perform set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
-    perform public.sea_fire((select id from sea_ids), 40 + i);
+    if i < array_length(cells, 1) then assert pg_temp.sea_turn() = auth.uid(), 'the streak goes on at ' || cells[i]; end if;
   end loop;
 end $$;
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
-do $$ begin assert (select status = 'done' and winner = '22222222-2222-2222-2222-222222222222' from public.game_matches where id = (select id from sea_ids)), 'last ship sunk: game over'; end $$;
+do $$ begin assert (select status = 'done' and winner = '22222222-2222-2222-2222-222222222222' and turn is null from public.game_matches where id = (select id from sea_ids)), 'last ship sunk: game over'; end $$;
 do $$ begin assert (select count(*) from public.game_secrets) = 2, 'after the game both fleets are shown'; end $$;
 select pg_temp.refused($$select public.sea_fire((select id from sea_ids), 33)$$, 'fire after the end');
 

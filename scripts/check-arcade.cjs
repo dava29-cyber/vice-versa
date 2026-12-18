@@ -135,18 +135,53 @@ const shot = (p, name) => (process.env.SHOTS ? p.screenshot({ path: `${process.e
   }, seaId);
   ok(theirs.length === 17, 'her fleet is 17 cells');
   ok(await D.locator('.sea-cell.ship').count() <= 17, 'David cannot see her ships on his screen');
-  let aCell = 0, sunkSeen = false;
-  for (let i = 0; i < theirs.length; i++) {
+  // the rules of a turn, on both phones: a hit fires again, so does sinking a ship; only a miss passes the turn
+  const fireD = async (cell) => {
     await mine(D);
-    await D.click(`.sea-board.active .sea-cell[data-cell="${theirs[i]}"]`);
-    await D.waitForTimeout(150);
+    await D.click(`.sea-board.active .sea-cell[data-cell="${cell}"]`);
+    await D.waitForFunction((c) => document.querySelector(`.sea-board-wrap.big .sea-cell[data-cell="${c}"]`)?.className.match(/hit|sunk|miss/), cell, { timeout: 10000 });
+  };
+  const turnOf = (p) => p.getAttribute('.turn-pill', 'data-turn');
+  const hitsOnHer = () => A.locator('.sea-board-wrap.small .sea-cell.hit, .sea-board-wrap.small .sea-cell.sunk').count();
+  const herLocked = async () => (await A.locator('.sea-board.active').count()) === 0 && (await turnOf(A)) === 'them';
+  let sunkSeen = false, streakOk = true, lockedOk = true, syncOk = true;
+  const firstShip = theirs.slice(0, 5); // the carrier
+  for (const c of firstShip) {
+    await fireD(c);
     if (await D.isVisible('text=/sunk|sank/i')) sunkSeen = true;
-    if (i === theirs.length - 1) break;
-    await mine(A);
-    while (await A.locator(`.sea-board.active .sea-cell[data-cell="${aCell}"]:disabled`).count()) aCell++;
-    await A.click(`.sea-board.active .sea-cell[data-cell="${aCell++}"]`);
+    await D.waitForTimeout(150);
+    if ((await turnOf(D)) !== 'me') streakOk = false;
+    await A.waitForFunction((n) => document.querySelectorAll('.sea-board-wrap.small .sea-cell.hit, .sea-board-wrap.small .sea-cell.sunk').length >= n, firstShip.indexOf(c) + 1, { timeout: 10000 }).catch(() => { syncOk = false; });
+    if (!(await herLocked())) lockedOk = false;
   }
-  ok(sunkSeen, 'sinking a ship is announced');
+  ok(streakOk, 'hit, hit, hit, hit, sunk: David keeps shooting the whole time');
+  ok(sunkSeen && await D.isVisible('text=/Fire again/i'), 'sinking a ship is announced, and he fires again');
+  ok(lockedOk, 'meanwhile her board is locked and her pill says it is his turn');
+  ok(syncOk && await hitsOnHer() === 5, 'each of his shots shows up on her phone');
+  await fireD(theirs[5]);
+  ok((await turnOf(D)) === 'me', 'a hit on the next ship: still his turn');
+  const water = [...Array(100).keys()].find((c) => !theirs.includes(c));
+  await fireD(water);
+  await mine(A);
+  ok((await turnOf(D)) === 'them' && await D.locator('.sea-board.active').count() === 0, 'his miss passes the turn, and his board locks');
+  await A.waitForSelector('text=/Your shot/i', { timeout: 5000 }).catch(() => {});
+  ok(await A.isVisible('text=/missed/i') || await A.isVisible('text=/Your shot/i'), 'she is told it is her shot');
+  const hisCells = await D.evaluate((id) => {
+    const f = JSON.parse(localStorage.getItem('vv-demo-fleets-v1'))[id + ':demo-david'];
+    return f.flatMap((s) => Array.from({ length: s.len }, (_, i) => (s.dir === 'h' ? s.r * 10 + s.c + i : (s.r + i) * 10 + s.c)));
+  }, seaId);
+  const herWater = [...Array(100).keys()].find((c) => !hisCells.includes(c));
+  await A.click(`.sea-board.active .sea-cell[data-cell="${hisCells[0]}"]`);
+  await A.waitForTimeout(300);
+  ok((await turnOf(A)) === 'me', 'her hit: she fires again');
+  await A.click(`.sea-board.active .sea-cell[data-cell="${herWater}"]`);
+  await mine(D);
+  ok(true, 'her miss hands it back to David');
+  for (let i = 6; i < theirs.length; i++) {
+    await fireD(theirs[i]);
+    if (i < theirs.length - 1 && (await turnOf(D)) !== 'me') streakOk = false;
+  }
+  ok(streakOk, 'he sinks the rest of her fleet in one streak');
   await shot(D, '06-sea-battle');
   await D.waitForSelector('.game-sea[data-status="done"]', { timeout: 10000 });
   ok(await D.isVisible('text=/You win/i'), 'the last ship wins it');

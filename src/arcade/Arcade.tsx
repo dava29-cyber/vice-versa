@@ -14,6 +14,7 @@ import { gameThumb } from './art';
 import { startTower, type SkylineState } from './skyline';
 import { SkylineGame, SkylinePractice } from './SkylineGame';
 import { SeaGame } from './SeaGame';
+import { FLEET, type SeaState } from './sea';
 import { PoolGame } from './PoolGame';
 import { rackBalls } from './pool';
 import { startPool } from './poolRules';
@@ -300,7 +301,10 @@ function MatchView({ id }: { id: string }) {
       try {
         const r = await backend.seaFire(match.id, cell);
         await reload();
-        tellPartner(null, null);
+        // a hit fires again, so the partner hears only when the turn is theirs or the game is over
+        const sunkBefore = ((match.state as SeaState).sunk?.[me.id] ?? []).length;
+        if (!r.hit) tellPartner(null, null);
+        else if (r.sunk && sunkBefore + 1 >= FLEET.length) tellPartner(null, me.id);
         return r;
       } catch (e) {
         s.toast(friendlyError(e), 'bad');

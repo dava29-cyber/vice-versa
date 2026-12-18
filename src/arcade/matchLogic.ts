@@ -88,7 +88,8 @@ export function seaFire(m: GameMatch, me: string, cell: number, fleets: Record<s
   if (res.sunk) st.sunk = { ...st.sunk, [me]: [...(st.sunk[me] ?? []), res.sunk] };
   const mv: SeaMove = { by: me, c: cell, hit: res.hit, sunk: res.sunk };
   m.last_move = mv; m.seq++; m.updated_at = now();
-  if (res.won) { m.status = 'done'; m.winner = me; m.turn = null; } else m.turn = opp;
+  // a hit (sinking a ship included) fires again; only a miss passes the turn
+  if (res.won) { m.status = 'done'; m.winner = me; m.turn = null; } else m.turn = res.hit ? me : opp;
   return mv;
 }
 
