@@ -45,7 +45,7 @@ export function LeftCity() {
   }
   return (
     <div className="card left-city col" role="status">
-      <div className="display" style={{ fontSize: 20 }}>{t.beta.leftTitle}</div>
+      <div className="display" style={{ fontSize: 20 }}>{s.world?.crew.legacy_invite_locked ? t.beta.lockedTitle : t.beta.leftTitle}</div>
       <p className="dim" style={{ margin: 0 }}>{t.beta.leftBody}</p>
       <div className="sheet-actions" style={{ marginTop: 0 }}>
         <button className="btn ghost" onClick={() => s.openSettings(true)}>{t.settings.export}</button>

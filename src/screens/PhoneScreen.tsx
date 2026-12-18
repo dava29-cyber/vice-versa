@@ -111,8 +111,10 @@ export function PhoneScreen() {
         </div>
         <IconButton icon="edit" label={t.phone.editProfile} onClick={() => setOpen('profile')} className="me-edit" plain size={18} />
       </section>
-      {world.crew.left_at ? <LeftCity /> : !partner && <InviteBlock />}
-      <StartCard onInvite={() => document.querySelector<HTMLButtonElement>('.invite-share')?.click()} onPlan={() => jobs('plan')} />
+      {world.crew.left_at || world.crew.legacy_invite_locked ? <LeftCity /> : <>
+        {!partner && <InviteBlock />}
+        <StartCard onInvite={() => document.querySelector<HTMLButtonElement>('.invite-share')?.click()} onPlan={() => jobs('plan')} />
+      </>}
 
       <Today onDecide={() => setOpen('decide')} />
 

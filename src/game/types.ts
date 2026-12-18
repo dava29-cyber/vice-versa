@@ -31,6 +31,7 @@ export interface Crew {
   /** When the second person came; null while one of you waits. Older data may lack it. */
   paired_at?: string | null;
   /** Someone left this city: it takes no one new. */
+  legacy_invite_locked?: boolean;
   left_at?: string | null;
   /** If one of us leaves: 'stays' = what we shared stays with the one who stays; 'leaves' = each takes their own. */
   after_breakup?: BreakupRule;

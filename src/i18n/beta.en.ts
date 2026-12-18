@@ -35,6 +35,7 @@ export const betaEn = {
   shareInvite: 'Send invite',
   shareText: '{name} invites you to VICE VERSA, a city for the two of you. Open the link to join:',
   linkCopied: 'Link copied',
+  lockedTitle: 'Invitations closed for this older city',
   leftTitle: 'Your partner left',
   leftBody: 'This city stays with you. To start with someone new, start a new city. Download your data first if you want to keep it.',
   newCity: 'Start a new city',
